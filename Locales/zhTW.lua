@@ -301,7 +301,7 @@ L["Commands (alerts: %s):"] = "指令（提醒：%s）："
 L["  /sha - open or close the options window"] = "  /sha - 開啟或關閉選項視窗"
 L["  /sha test [alert] - preview for 3 seconds, with the sound"] = "  /sha test [提醒] - 預覽 3 秒，並播放音效"
 L["  /sha set <alert> <field> <value> - e.g. /sha set maelstrom threshold 4"] = "  /sha set <提醒> <欄位> <數值> - 例如 /sha set maelstrom threshold 4"
-L["     Fields: enabled, threshold, size, alpha, texture, color, additive, pulse, icon, combatonly, needusable, needaggro, needplayer, noplayer, needtarget, needrange, needenemies, minenemies, enemyrange, needfiretotem, needcasting, castfirst, needready, lead, refresh, duration, yieldto, behind, placelike, minhealth, maxmana, bossalways, specs, reachdim, needreach, totemhint, offhand, mainimbue, offimbue, sound, soundfile, name"] = "     欄位：enabled, threshold, size, alpha, texture, color, additive, pulse, icon, combatonly, needusable, needaggro, needplayer, noplayer, needtarget, needrange, needenemies, minenemies, enemyrange, needfiretotem, needcasting, castfirst, needready, lead, refresh, duration, yieldto, behind, placelike, minhealth, maxmana, bossalways, specs, reachdim, needreach, totemhint, offhand, mainimbue, offimbue, sound, soundfile, name"
+L["     Fields: enabled, threshold, size, alpha, texture, color, additive, pulse, icon, combatonly, needusable, needaggro, needplayer, noplayer, needtarget, needrange, needenemies, minenemies, enemyrange, needfiretotem, needcasting, castfirst, needready, lead, refresh, duration, yieldto, behind, placelike, minhealth, minmana, maxmana, bossalways, specs, reachdim, needreach, totemhint, offhand, mainimbue, offimbue, sound, soundfile, name"] = "     欄位：enabled, threshold, size, alpha, texture, color, additive, pulse, icon, combatonly, needusable, needaggro, needplayer, noplayer, needtarget, needrange, needenemies, minenemies, enemyrange, needfiretotem, needcasting, castfirst, needready, lead, refresh, duration, yieldto, behind, placelike, minhealth, minmana, maxmana, bossalways, specs, reachdim, needreach, totemhint, offhand, mainimbue, offimbue, sound, soundfile, name"
 L["     Display: display (icon, texture), iconzoom, iconborder, bordercolor, iconspell (spell ID, name, path or auto)"] = "     顯示：display (icon, texture), iconzoom, iconborder, bordercolor, iconspell (法術ID、名稱、路徑或 auto)"
 L["     Layout: layout (center, bottom, top, left, right, sides, topbottom, around), count, distance, spread, rotate, angle, flip, perstack, x, y"] = "     版面：layout (center, bottom, top, left, right, sides, topbottom, around), count, distance, spread, rotate, angle, flip, perstack, x, y"
 L["  /sha new [title] - create your own alert; /sha delete <alert> - delete one of your own alerts"] = "  /sha new [標題] - 建立你自己的提醒；/sha delete <提醒> - 刪除你自己的提醒"
@@ -1036,3 +1036,8 @@ L["No other addon offers pictures through LibSharedMedia. A picture of another a
 
 -- 2.73.0: Rechtsklick in der Alarmliste
 L["Right-click: switch on or off."] = "右鍵：開啟或關閉。"
+
+-- 2.73.0: Mindest-Mana
+L["Own mana at least"] = "自身法力不低於"
+L["  Only with at least %d %% mana: %s."] = "  僅在法力不低於 %d %% 時：%s。"
+L["The alert only appears while your own mana is at or above this share, so it does not ask for a spell you cannot afford. 0 switches the condition off."] = "僅當自身法力不低於此比例時才顯示警報，以免提示你施放法力不足的法術。0 關閉此條件。"

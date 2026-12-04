@@ -1474,6 +1474,14 @@ local function createFrame()
 		L["Below this health threshold of the target the alert stays invisible, because the spell is no longer worth it then."]), SLIDER, 4, RISE).visibleIf = function()
 			return selected.def.unit == "target" and selected.def.kind ~= "stacks"
 		end
+	right:add(tip(addSlider(rules, "MinMana", L["Own mana at least"], 0, 0, 0, 95, 5,
+		function(value) return value == 0 and L["(off)"] or (L["%d %% mana"]):format(value) end,
+		function() return cur().minMana or 0 end,
+		function(value) cur().minMana = value end),
+		L["The alert only appears while your own mana is at or above this share, so it does not ask for a spell you cannot afford. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
+			local kind = selected.def.kind
+			return selected.def.unit == "player" and (kind == "ready" or kind == "missing")
+		end
 	right:add(tip(addSlider(rules, "MaxMana", L["Own mana at most"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or (L["%d %% mana"]):format(value) end,
 		function() return cur().maxMana or 0 end,

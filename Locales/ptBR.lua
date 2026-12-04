@@ -1023,3 +1023,8 @@ L["No other addon offers pictures through LibSharedMedia. A picture of another a
 
 -- 2.73.0: Rechtsklick in der Alarmliste
 L["Right-click: switch on or off."] = "Clique direito: ligar ou desligar."
+
+-- 2.73.0: Mindest-Mana
+L["Own mana at least"] = "Mana próprio no mínimo"
+L["  Only with at least %d %% mana: %s."] = "  Só com no mínimo %d %% de mana: %s."
+L["The alert only appears while your own mana is at or above this share, so it does not ask for a spell you cannot afford. 0 switches the condition off."] = "O alerta só aparece enquanto sua mana estiver nesta porcentagem ou acima, para não pedir um feitiço que você não pode pagar. 0 desliga a condição."

@@ -1352,6 +1352,7 @@ local CUSTOM_DEFAULTS = {
 	needCasting = false, -- nur solange das Ziel etwas Unterbrechbares zaubert
 	castFirst = false, -- nur bei "Zauber bereit": Vorrang an seiner Stelle, solange das Ziel etwas Unterbrechbares zaubert
 	maxMana = 0, -- nur zeigen, solange das eigene Mana höchstens so viel Prozent hat (0 = immer)
+	minMana = 0, -- nur zeigen, solange das eigene Mana mindestens so viel Prozent hat (0 = immer)
 	specs = "", -- nur in diesen Spezialisierungen zeigen (Schlüssel durch Komma getrennt, "" = in jeder)
 	needPlayer = false, -- nur solange das Ziel ein Spieler ist (PvP)
 	noPlayer = false, -- nicht, solange das Ziel ein Spieler ist
@@ -3603,20 +3604,27 @@ function ns.specText(alert)
 	return table.concat(names, ", ")
 end
 
+-- Eine Stufenkurve für beide Mana-Schwellen: 1 zwischen "mindestens" und
+-- "höchstens", sonst 0. Das Mana ist geheim; das Spiel wertet die Kurve selbst aus.
 function ns.manaCurve(alert)
-	local threshold = alert.s.maxMana or 0
-	if threshold <= 0 or threshold >= 100 then return nil end
+	local low = alert.s.minMana or 0
+	local high = alert.s.maxMana or 0
+	if high >= 100 then high = 0 end
+	if low >= 100 then low = 0 end
+	if low <= 0 and high <= 0 then return nil end
 	if not (UnitPowerPercent and C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType) then return nil end
-	if alert.manaCurve == nil or alert.manaCurveAt ~= threshold then
+	local key = low .. ":" .. high
+	if alert.manaCurve == nil or alert.manaCurveAt ~= key then
 		local ok, curve = pcall(function()
 			local created = C_CurveUtil.CreateCurve()
 			created:SetType(Enum.LuaCurveType.Step)
-			created:AddPoint(0, 1)
-			created:AddPoint(threshold / 100, 0)
+			created:AddPoint(0, low > 0 and 0 or 1)
+			if low > 0 then created:AddPoint(low / 100, 1) end
+			if high > 0 then created:AddPoint(math.max(high, low + 1) / 100, 0) end
 			return created
 		end)
 		alert.manaCurve = ok and curve or false
-		alert.manaCurveAt = threshold
+		alert.manaCurveAt = key
 	end
 	return alert.manaCurve or nil
 end
@@ -4523,7 +4531,7 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 	elseif event == "UNIT_POWER_UPDATE" then
 		-- häufiges Ereignis: nur die Mana-Schwelle nachführen
 		for _, alert in ipairs(alerts) do
-			if (alert.s.maxMana or 0) > 0 and alert.current then applyHealthGate(alert) end
+			if ((alert.s.maxMana or 0) > 0 or (alert.s.minMana or 0) > 0) and alert.current then applyHealthGate(alert) end
 		end
 	elseif event == "UNIT_AURA" then
 		onAuraChanged()
@@ -4745,6 +4753,15 @@ local FIELDS = {
 		local value = toNumber(text)
 		if not value or value < 0 or value > 100 then return false, (L["Please enter a number from %s to %s."]):format(0, 100) end
 		alert.s.maxMana = math.floor(value + 0.5)
+		return true
+	end,
+	minmana = function(alert, text)
+		if alert.def.unit ~= "player" or (alert.def.kind ~= "ready" and alert.def.kind ~= "missing") then
+			return false, L["The mana threshold exists for spell-ready and missing alerts on yourself only."]
+		end
+		local value = toNumber(text)
+		if not value or value < 0 or value > 100 then return false, (L["Please enter a number from %s to %s."]):format(0, 100) end
+		alert.s.minMana = math.floor(value + 0.5)
 		return true
 	end,
 	specs = function(alert, text)
@@ -5081,6 +5098,7 @@ local function printStatus(rest)
 				msg(L["  Only while the target casts: %s (right now: %s)."], yesNo(settings.needCasting), casting == nil and L["the game does not tell"] or (casting and L["casting"] or L["not casting"]))
 				if settings.castFirst then msg(L["  Priority while the target casts: %s (right now: %s)."], yesNo(true), yesNo(ns.castPriority(alert))) end
 				if (settings.maxMana or 0) > 0 then msg(L["  Only with at most %d %% mana: %s."], settings.maxMana, ns.manaCurve(alert) and L["supported by the game"] or L["not possible in this client"]) end
+				if (settings.minMana or 0) > 0 then msg(L["  Only with at least %d %% mana: %s."], settings.minMana, ns.manaCurve(alert) and L["supported by the game"] or L["not possible in this client"]) end
 			end
 			if alert.def.kind == "missing" then
 				local ready = spellReady(alert)
@@ -5117,7 +5135,7 @@ local function printHelp()
 	print(L["  /sha - open or close the options window"])
 	print(L["  /sha test [alert] - preview for 3 seconds, with the sound"])
 	print(L["  /sha set <alert> <field> <value> - e.g. /sha set maelstrom threshold 4"])
-	print(L["     Fields: enabled, threshold, size, alpha, texture, color, additive, pulse, icon, combatonly, needusable, needaggro, needplayer, noplayer, needtarget, needrange, needenemies, minenemies, enemyrange, needfiretotem, needcasting, castfirst, needready, lead, refresh, duration, yieldto, behind, placelike, minhealth, maxmana, bossalways, specs, reachdim, needreach, totemhint, offhand, mainimbue, offimbue, sound, soundfile, name"])
+	print(L["     Fields: enabled, threshold, size, alpha, texture, color, additive, pulse, icon, combatonly, needusable, needaggro, needplayer, noplayer, needtarget, needrange, needenemies, minenemies, enemyrange, needfiretotem, needcasting, castfirst, needready, lead, refresh, duration, yieldto, behind, placelike, minhealth, minmana, maxmana, bossalways, specs, reachdim, needreach, totemhint, offhand, mainimbue, offimbue, sound, soundfile, name"])
 	print(L["     Display: display (icon, texture), iconzoom, iconborder, bordercolor, iconspell (spell ID, name, path or auto)"])
 	print(L["     Layout: layout (center, bottom, top, left, right, sides, topbottom, around), count, distance, spread, rotate, angle, flip, perstack, x, y"])
 	print(L["  /sha id <alert> <aura ID|-aura ID|reset> - add an aura ID, remove one (with a minus) or reset the IDs"])
