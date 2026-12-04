@@ -1029,3 +1029,6 @@ L["Position X %d, Y %d. The bar can be dragged with the mouse. While this page i
 -- 2.73.0: Bilder aus LibSharedMedia
 L["Other addons"] = "다른 애드온"
 L["No other addon offers pictures through LibSharedMedia. A picture of another addon can still be used: type its path into the custom path field."] = "LibSharedMedia로 그림을 제공하는 다른 애드온이 없습니다. 다른 애드온의 그림도 사용자 지정 경로 칸에 경로를 입력하면 쓸 수 있습니다."
+
+-- 2.73.0: Rechtsklick in der Alarmliste
+L["Right-click: switch on or off."] = "오른쪽 클릭: 켜기 또는 끄기."

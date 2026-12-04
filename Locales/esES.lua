@@ -1022,3 +1022,6 @@ L["Position X %d, Y %d. The bar can be dragged with the mouse. While this page i
 -- 2.73.0: Bilder aus LibSharedMedia
 L["Other addons"] = "Otros addons"
 L["No other addon offers pictures through LibSharedMedia. A picture of another addon can still be used: type its path into the custom path field."] = "Ningún otro addon ofrece imágenes mediante LibSharedMedia. Aun así puedes usar una imagen de otro addon: escribe su ruta en el campo de ruta personalizada."
+
+-- 2.73.0: Rechtsklick in der Alarmliste
+L["Right-click: switch on or off."] = "Clic derecho: activar o desactivar."

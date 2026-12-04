@@ -5,6 +5,8 @@
   that another addon offers through LibSharedMedia, chosen with one click like the own
   graphics. It is stored by its path, like a custom path, so whoever imports such a setup
   needs that addon too. Without such pictures the group says how to type a path instead
+- A right-click on an alert in the list on the left switches it on or off, without leaving the
+  page you are on. The tooltip of each alert says so
 
 ## 2.72.0
 - Stack alerts (Maelstrom Weapon, own "from X stacks" alerts) no longer offer the sound "At the

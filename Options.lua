@@ -830,18 +830,33 @@ local function createFrame()
 	divider:SetSize(1, HEIGHT - 38)
 	divider:SetPoint("TOPLEFT", window, "TOPLEFT", SIDE_X + SIDE_W + 7, -28)
 
+	-- Tooltip einer Alarmzeile: Name, Zustand und der Hinweis auf den Rechtsklick
+	local function showRowTip(self)
+		if not (GameTooltip and self.alert) then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(self.alert.def.title, 1, 0.82, 0)
+		GameTooltip:AddLine(STATE_TEXT[self.state] or "", 1, 1, 1, true)
+		GameTooltip:AddLine(L["Right-click: switch on or off."], 0.6, 0.6, 0.6, true)
+		GameTooltip:Show()
+	end
+
 	view.rows = {}
 	for index = 1, MAX_ROWS do
-		local row = addRow(window, LIST_TOP - (index - 1) * ROW_H, function(self)
-			if self.alert then selectAlert(self.alert) end
+		local row = addRow(window, LIST_TOP - (index - 1) * ROW_H, function(self, button)
+			if not self.alert then return end
+			-- Rechtsklick schaltet den Alarm an oder aus, ohne die Auswahl zu ändern.
+			if button == "RightButton" then
+				self.alert.s.enabled = not self.alert.s.enabled
+				ns.updateEngineSounds()
+				changed()
+				ns.RefreshOptions()
+				if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then showRowTip(self) end
+				return
+			end
+			selectAlert(self.alert)
 		end)
-		row:SetScript("OnEnter", function(self)
-			if not (GameTooltip and self.alert) then return end
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(self.alert.def.title, 1, 0.82, 0)
-			GameTooltip:AddLine(STATE_TEXT[self.state] or "", 1, 1, 1, true)
-			GameTooltip:Show()
-		end)
+		if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+		row:SetScript("OnEnter", showRowTip)
 		row:SetScript("OnLeave", hideTooltip)
 		-- Mausrad: bei mehr Alarmen, als Zeilen da sind, durch die Liste rollen
 		if row.EnableMouseWheel then row:EnableMouseWheel(true) end

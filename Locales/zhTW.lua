@@ -1033,3 +1033,6 @@ L["Position X %d, Y %d. The bar can be dragged with the mouse. While this page i
 -- 2.73.0: Bilder aus LibSharedMedia
 L["Other addons"] = "其他插件"
 L["No other addon offers pictures through LibSharedMedia. A picture of another addon can still be used: type its path into the custom path field."] = "沒有其他插件透過 LibSharedMedia 提供圖片。仍可使用其他插件的圖片：在自訂路徑欄中輸入其路徑。"
+
+-- 2.73.0: Rechtsklick in der Alarmliste
+L["Right-click: switch on or off."] = "右鍵：開啟或關閉。"
