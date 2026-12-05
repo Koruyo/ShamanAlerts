@@ -1045,3 +1045,8 @@ L["Healing potion"] = "Potion de soins"
 L["Mana potion"] = "Potion de mana"
 L["Healthstone"] = "Pierre de soins"
 L["Not there right now. It appears in the bar as soon as you wear or carry it."] = "Absent pour l'instant. Apparaît dans la barre dès que vous le portez ou l'avez dans vos sacs."
+
+-- 2.76.0: own sound files for alerts and supply warnings
+L["Custom sound"] = "Son personnalisé"
+L["Custom sound (path or file ID, Enter applies):"] = "Son personnalisé (chemin ou ID de fichier, Entrée valide) :"
+L["Type the path of your own sound file, for example Interface\\AddOns\\MySounds\\ding.ogg, or a file ID of the game. Put the file (OGG or MP3) into a folder of its own inside Interface\\AddOns, not into the folder of this addon, and restart the game once. The sound plays right away: if you hear nothing, the game did not find the file."] = "Saisissez le chemin de votre propre fichier son, par exemple Interface\\AddOns\\MySounds\\ding.ogg, ou un ID de fichier du jeu. Placez le fichier (OGG ou MP3) dans un dossier à part sous Interface\\AddOns, pas dans le dossier de cet addon, puis redémarrez le jeu une fois. Le son est joué aussitôt : si vous n'entendez rien, le jeu n'a pas trouvé le fichier."

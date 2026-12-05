@@ -1063,3 +1063,8 @@ L["Healing potion"] = "治療藥水"
 L["Mana potion"] = "法力藥水"
 L["Healthstone"] = "治療石"
 L["Not there right now. It appears in the bar as soon as you wear or carry it."] = "目前沒有。穿戴或放進背包後就會出現在列上。"
+
+-- 2.76.0: own sound files for alerts and supply warnings
+L["Custom sound"] = "自訂音效"
+L["Custom sound (path or file ID, Enter applies):"] = "自訂音效（路徑或檔案ID，按Enter套用）："
+L["Type the path of your own sound file, for example Interface\\AddOns\\MySounds\\ding.ogg, or a file ID of the game. Put the file (OGG or MP3) into a folder of its own inside Interface\\AddOns, not into the folder of this addon, and restart the game once. The sound plays right away: if you hear nothing, the game did not find the file."] = "輸入你自己的音效檔路徑，例如 Interface\\AddOns\\MySounds\\ding.ogg，或遊戲的檔案ID。把檔案（OGG 或 MP3）放進 Interface\\AddOns 下獨立的資料夾，不要放進本插件的資料夾，然後重新啟動一次遊戲。音效會立刻播放：如果什麼都聽不到，表示遊戲沒有找到該檔案。"

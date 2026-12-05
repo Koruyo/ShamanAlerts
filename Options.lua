@@ -1727,6 +1727,20 @@ local function createFrame()
 	hint.Refresh = function(self) self:SetText(SOUND_HINT[selected.def.kind]) end
 	widgets[#widgets + 1] = hint
 
+	-- Eigener Klang: ein Dateipfad oder eine Datei-ID, wie beim eigenen Bild
+	addText(sound, L["Custom sound (path or file ID, Enter applies):"], nil, 0, -138)
+	local soundBox = tip(addEditBox(sound, 320, 0, -154, function(_, text)
+		if text == "" then return end
+		selectSound(tonumber(text) or text)
+	end), L["Type the path of your own sound file, for example Interface\\AddOns\\MySounds\\ding.ogg, or a file ID of the game. Put the file (OGG or MP3) into a folder of its own inside Interface\\AddOns, not into the folder of this addon, and restart the game once. The sound plays right away: if you hear nothing, the game did not find the file."], L["Custom sound"])
+	soundBox.soundPath = true
+	soundBox.Refresh = function(self)
+		if self.HasFocus and self:HasFocus() then return end
+		-- leer, solange einer der Klänge aus der Liste gewählt ist
+		self:SetText(currentSoundIndex(soundChoices()) and "" or tostring(cur().soundFile))
+	end
+	widgets[#widgets + 1] = soundBox
+
 	-- Reiter "Zauber & Aura" ----------------------------------------------------
 	local aura = tabFrames.aura
 	local auraSection = {}
@@ -2440,6 +2454,23 @@ local function createFrame()
 	soundButton.supplySound = true
 	widgets[#widgets + 1] = soundButton
 	tip(addButton(supply, L["Play"], 110, RX + 258, -220, function() S.PlayKind(chosenKind) end), L["Plays the sound of this warning once."])
+	-- Eigener Klang für diesen Vorrat, rechts neben den Reglern
+	addText(supply, L["Custom sound (path or file ID, Enter applies):"], "GameFontHighlightSmall", RX + 196, -256, CONTENT_W - RX - 196)
+	local supplySoundBox = tip(addEditBox(supply, CONTENT_W - RX - 204, RX + 196, -284, function(_, text)
+		if text == "" then return end
+		chooseSound(chosenKind, tonumber(text) or text)
+	end), L["Type the path of your own sound file, for example Interface\\AddOns\\MySounds\\ding.ogg, or a file ID of the game. Put the file (OGG or MP3) into a folder of its own inside Interface\\AddOns, not into the folder of this addon, and restart the game once. The sound plays right away: if you hear nothing, the game did not find the file."], L["Custom sound"])
+	supplySoundBox.supplyField = "sound"
+	supplySoundBox.Refresh = function(self)
+		if self.HasFocus and self:HasFocus() then return end
+		local file = S.SoundFile(chosenKind)
+		local listed = false
+		for _, choice in ipairs(S.SoundChoices()) do
+			if choice.file == file then listed = true end
+		end
+		self:SetText(listed and "" or tostring(file))
+	end
+	widgets[#widgets + 1] = supplySoundBox
 
 	tip(addSlider(supply, "SupplyRepeats", L["Sound repeats"], RX + 4, -270, 0, 20, 1,
 		function(value) return value == 0 and L["again and again"] or ("%d×"):format(value) end,

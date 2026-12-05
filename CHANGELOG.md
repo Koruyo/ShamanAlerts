@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.76.0
+- Your own sound files: the sound tab of every alert and the supplies page have a field for a
+  custom sound. Type the path of an OGG or MP3 file (for example
+  `Interface\AddOns\MySounds\ding.ogg`) or a file ID of the game and press Enter; the sound
+  plays right away. Put the file into a folder of its own inside `Interface\AddOns` and
+  restart the game once. Until now this only worked for alerts and only by command
+
 ## 2.75.0
 - The cooldown row at the totem bar now also shows items: both trinkets (if they have a use
   effect), the strongest healing potion and mana potion in your bags with their number, and

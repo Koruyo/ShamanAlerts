@@ -106,6 +106,15 @@ Pictures added this way are not listed in the picture browser; they are chosen b
 The path is part of your profile and of an export, but the file itself is not: whoever imports
 your export needs the same file in the same place.
 
+### Using your own sounds
+
+Save the sound as **OGG** or **MP3** in a folder of its own inside `Interface\AddOns`, for
+example `Interface\AddOns\MySounds\ding.ogg` (not in the ShamanAlerts folder: an update replaces
+it), and restart the game completely. Then type the path into the field "Custom sound" on the
+sound tab of an alert or on the supplies page and press Enter. The sound plays right away; if
+you hear nothing, the game did not find the file. A file ID of the game works as well, and
+sounds that other addons offer through LibSharedMedia are in the sound list.
+
 ### If something does not show
 
 Type `/sha status` for the state of every alert. For a closer look, get into the situation

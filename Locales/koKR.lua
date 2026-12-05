@@ -1059,3 +1059,8 @@ L["Healing potion"] = "치유 물약"
 L["Mana potion"] = "마나 물약"
 L["Healthstone"] = "생명석"
 L["Not there right now. It appears in the bar as soon as you wear or carry it."] = "지금은 없습니다. 착용하거나 가방에 넣으면 바에 나타납니다."
+
+-- 2.76.0: own sound files for alerts and supply warnings
+L["Custom sound"] = "사용자 소리"
+L["Custom sound (path or file ID, Enter applies):"] = "사용자 소리 (경로 또는 파일 ID, Enter로 적용):"
+L["Type the path of your own sound file, for example Interface\\AddOns\\MySounds\\ding.ogg, or a file ID of the game. Put the file (OGG or MP3) into a folder of its own inside Interface\\AddOns, not into the folder of this addon, and restart the game once. The sound plays right away: if you hear nothing, the game did not find the file."] = "직접 준비한 소리 파일의 경로(예: Interface\\AddOns\\MySounds\\ding.ogg)나 게임의 파일 ID를 입력하세요. 파일(OGG 또는 MP3)은 이 애드온 폴더가 아니라 Interface\\AddOns 안의 별도 폴더에 넣고 게임을 한 번 다시 시작하세요. 소리는 바로 재생됩니다. 아무것도 들리지 않으면 게임이 파일을 찾지 못한 것입니다."
