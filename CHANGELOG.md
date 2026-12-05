@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.74.0
+- The spells of the cooldown row at the totem bar are picked by clicking icons instead of typing
+  names: the bright icons are in the row, the pale ones are offered on top (Nature's Swiftness,
+  Elemental Mastery, Stoneclaw Totem and your racial ability). A click adds or removes a
+  spell, a right click moves it forward. Other spells can still be added by name or ID, and a
+  button brings the preset back
+- Graphics that lie on top of each other: the one further back becomes fainter for every
+  graphic in front of it, so the front one stays readable. Front and back follow the order of
+  the layers. The share is set on the General page (30 % by default, 0 switches it off). Only
+  graphics the addon switches itself count as in front (spell ready, weapon); whether the
+  graphic of a buff or debuff is visible is decided by the game
+- The picture browser shows a large preview of the picture under the mouse
+- Every button that steps through choices has a small arrow that opens them as a list:
+  display, expected weapon enchants, counting radius, "stands behind", kind, unit and type of
+  your own alerts, font outline and the style of the totem bar
+- Options window: the open tab and the chosen picture group are highlighted instead of grayed
+  out, the picture group buttons are as wide as their text, the style and direction buttons
+  of the totem bar no longer squeeze their text, the General page keeps the hotkey settings
+  in a group of their own, and the Supplies page comes before the General page
+- A new own alert opens on the tab where its spell is entered
+- German: "Klang" everywhere instead of a mix of "Sound" and "Klang"
+
 ## 2.73.0
 - The picture browser has a new group "Other addons": every background and status bar picture
   that another addon offers through LibSharedMedia, chosen with one click like the own

@@ -634,6 +634,129 @@ function Totems.IsUnlocked() return unlocked end
 -- Start, Befehle
 -------------------------------------------------------------------------------
 
+-------------------------------------------------------------------------------
+-- Auswahl der Zauber im Optionsfenster: anklicken statt Namen tippen
+-------------------------------------------------------------------------------
+
+local QUESTION_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+-- Was zur Auswahl steht: die Totems der Voreinstellung, Schnelligkeit der Natur,
+-- Elementarbeherrschung, Totem der Steinklaue und die Fähigkeiten der Völker.
+local CHOICE_IDS = { 8177, 2484, 16190, 16188, 16166, 5730 }
+local RACIAL_IDS = { 20572, 20554, 20549 }
+
+local function spellIcon(id)
+	local texture = C_Spell and C_Spell.GetSpellTexture
+	local ok, icon = pcall(texture or error, id)
+	return (ok and icon ~= nil and not isSecret(icon) and icon) or QUESTION_ICON
+end
+
+-- Name -> ID, die Namen in ihrer Reihenfolge und welche davon Rassenfähigkeiten sind
+local function spellChoices()
+	local map, order, racial = {}, {}, {}
+	local lookup = C_Spell and C_Spell.GetSpellName
+	local function add(id, isRacial)
+		local ok, name = pcall(lookup or error, id)
+		if ok and type(name) == "string" and name ~= "" and not isSecret(name) and not map[name:lower()] then
+			map[name:lower()] = id
+			order[#order + 1] = name
+			if isRacial then racial[name:lower()] = true end
+		end
+	end
+	for _, id in ipairs(CHOICE_IDS) do add(id, false) end
+	for _, id in ipairs(RACIAL_IDS) do add(id, true) end
+	return map, order, racial
+end
+
+-- Alles, was in der Leiste steht (in ihrer Reihenfolge), und dahinter, was sonst
+-- noch zur Auswahl steht. Je Eintrag: key (so steht er in den Einstellungen),
+-- name, id, icon, active und known (im Zauberbuch).
+function Totems.SpellChoices()
+	local list, seen = {}, {}
+	local map, order, racial = spellChoices()
+	local spellName = C_Spell and C_Spell.GetSpellName
+	for _, name in ipairs(cooldownNames()) do
+		local id, shown, icon = lookupSpell(name)
+		local known = id ~= nil
+		if not id then
+			id = map[name:lower()] or tonumber(name)
+			icon = id and spellIcon(id)
+		end
+		shown = (type(shown) == "string" and not isSecret(shown) and shown) or name
+		if tonumber(shown) and spellName then
+			local ok, real = pcall(spellName, tonumber(shown))
+			if ok and type(real) == "string" and real ~= "" and not isSecret(real) then shown = real end
+		end
+		list[#list + 1] = { key = name, name = shown, id = id, icon = icon or QUESTION_ICON, active = true, known = known }
+		seen[name:lower()] = true
+		if id then seen[id] = true end
+	end
+	for _, name in ipairs(order) do
+		local id = map[name:lower()]
+		if not seen[name:lower()] and not seen[id] then
+			local known = lookupSpell(name) ~= nil
+			-- Rassenfähigkeiten anderer Völker stehen nicht zur Auswahl.
+			if known or not racial[name:lower()] then
+				list[#list + 1] = { key = name, name = name, id = id, icon = spellIcon(id), active = false, known = known }
+			end
+		end
+	end
+	return list
+end
+
+local function storeSpells(names)
+	settings.cdSpells = table.concat(names, ", ") -- leer bleibt leer: Wer alles abwählt, will keine Symbole
+	Totems.Apply()
+	if ns.RefreshTotemOptions then ns.RefreshTotemOptions() end
+end
+
+local function spellIndex(names, key)
+	key = tostring(key or ""):lower()
+	for index, name in ipairs(names) do
+		if name:lower() == key then return index end
+	end
+end
+
+-- Nimmt einen Zauber in die Leiste auf oder aus ihr heraus.
+function Totems.ToggleSpell(key)
+	if type(key) ~= "string" or key == "" then return end
+	local names = cooldownNames()
+	local index = spellIndex(names, key)
+	if index then table.remove(names, index) else names[#names + 1] = key end
+	storeSpells(names)
+end
+
+-- Rückt einen Zauber der Leiste um einen Platz nach vorn (-1) oder hinten (1).
+function Totems.MoveSpell(key, delta)
+	local names = cooldownNames()
+	local index = spellIndex(names, key)
+	local target = index and index + delta
+	if not target or target < 1 or target > #names then return end
+	names[index], names[target] = names[target], names[index]
+	storeSpells(names)
+end
+
+-- Hängt Zauber an, die nicht zur Auswahl stehen (Name oder ID, mehrere durch Komma).
+-- Liefert, wie viele dazugekommen sind.
+function Totems.AddSpells(text)
+	local names, added = cooldownNames(), 0
+	for name in tostring(text or ""):gmatch("[^,;\n]+") do
+		name = name:match("^%s*(.-)%s*$")
+		if name ~= "" and not spellIndex(names, name) then
+			names[#names + 1] = name
+			added = added + 1
+		end
+	end
+	if added > 0 then storeSpells(names) end
+	return added
+end
+
+-- Wieder die Zauber der Voreinstellung.
+function Totems.PresetSpells()
+	settings.cdSpells = DEFAULTS.cdSpells
+	Totems.Apply()
+	if ns.RefreshTotemOptions then ns.RefreshTotemOptions() end
+end
+
 function Totems.Init(db)
 	db.totems = type(db.totems) == "table" and db.totems or {}
 	settings = db.totems

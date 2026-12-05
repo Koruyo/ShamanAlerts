@@ -3353,7 +3353,7 @@ function ns.applyReach(alert)
 		alert.lastReach = reach
 	end
 	-- dieselben Rahmen tragen auch das Ausblenden nach dem Kampf
-	local alpha = reach * (alert.fadeFactor or 1)
+	local alpha = reach * (alert.fadeFactor or 1) * (alert.overlapFactor or 1)
 	if current.wrapAlpha == alpha then return end
 	current.wrapAlpha = alpha
 	if alert.def.kind == "stacks" then
@@ -3941,6 +3941,8 @@ local function updateConditions()
 			msg(L["Error in \"%s\". Please record /sha debug. Reason: %s"], alert.def.title, alert.runError:sub(1, 200))
 		end
 	end
+	-- Erst wenn feststeht, was gerade zu sehen ist: Verdeckte Grafiken werden blasser.
+	if ns.updateOverlap then pcall(ns.updateOverlap) end
 end
 
 -- Gemeinsame Lage: Ein Alarm kann Lage und Größe mit einem anderen teilen
@@ -4104,6 +4106,82 @@ ns.applyLayers = applyLayers
 
 -- Die Alarme von vorne nach hinten. Gleiche Ränge (neue Alarme, alte Werte)
 -- stehen in der Reihenfolge der Liste links.
+-------------------------------------------------------------------------------
+-- Überlagerung: Liegen mehrere Grafiken an derselben Stelle, wird die hintere
+-- blasser, je mehr Grafiken vor ihr liegen. So bleibt die vordere lesbar und
+-- man sieht trotzdem, dass dahinter noch etwas ansteht. Vorne und hinten gibt
+-- die Reihenfolge der Ebenen vor.
+-- Als "davor" zählt nur, was das Addon selbst ein- und ausblendet (Zauber
+-- bereit, Waffe). Ob die Grafik eines Buffs oder Debuffs gerade zu
+-- sehen ist, entscheidet im Kampf das Spiel und verrät es nicht.
+-------------------------------------------------------------------------------
+
+local OVERLAP_KINDS = { ready = true, weapon = true }
+local OVERLAP_FLOOR = 0.15 -- ganz verschwinden soll nichts
+local OVERLAP_NEAR = 0.6 -- Mitten näher als dieser Anteil der beiden Halbmesser: überdeckt
+
+-- Die Kreise, die ein Alarm auf dem Bildschirm belegt: { x, y, Halbmesser }.
+local function overlapCircles(alert)
+	local s = alert.s
+	local signature = table.concat({ tostring(s.layout), tostring(s.count), tostring(s.distance), tostring(s.spread), tostring(s.size), tostring(s.x), tostring(s.y) }, "|")
+	if alert.overlapSignature ~= signature then
+		local circles = {}
+		for _, spot in ipairs(computeSpots(s)) do
+			circles[#circles + 1] = { (s.x or 0) + spot.x, (s.y or 0) + spot.y, (s.size or 0) / 2 }
+		end
+		alert.overlapSignature, alert.overlapCircles = signature, circles
+	end
+	return alert.overlapCircles
+end
+
+function ns.alertsOverlap(first, second)
+	for _, a in ipairs(overlapCircles(first)) do
+		for _, b in ipairs(overlapCircles(second)) do
+			local dx, dy = a[1] - b[1], a[2] - b[2]
+			local near = (a[3] + b[3]) * OVERLAP_NEAR
+			if dx * dx + dy * dy < near * near then return true end
+		end
+	end
+	return false
+end
+
+-- Zeigt der Alarm gerade sicher etwas? Nur bei den Arten, die das Addon selbst schaltet.
+function ns.knownShowing(alert)
+	if not OVERLAP_KINDS[alert.def.kind] or alert.cooling then return false end
+	local current = alert.current
+	if not (current and current.visuals) then return false end
+	for _, visual in ipairs(ns.allVisuals(current)) do
+		if visual:IsShown() then return true end
+	end
+	for _, hint in ipairs(current.hints or {}) do
+		if hint:IsShown() then return true end
+	end
+	return false
+end
+
+function ns.updateOverlap()
+	local strength = tonumber(db and db.overlapDim) or 0
+	local order = ns.layerOrder()
+	local front = {} -- was weiter vorne liegt und gerade sicher zu sehen ist
+	for _, alert in ipairs(order) do
+		local factor = 1
+		if alert.current then
+			if strength > 0 and #front > 0 then
+				local covered = 0
+				for _, other in ipairs(front) do
+					if ns.alertsOverlap(other, alert) then covered = covered + 1 end
+				end
+				if covered > 0 then factor = math.max(OVERLAP_FLOOR, (1 - strength) ^ covered) end
+			end
+			if strength > 0 and ns.knownShowing(alert) then front[#front + 1] = alert end
+		end
+		if (alert.overlapFactor or 1) ~= factor then
+			alert.overlapFactor = factor ~= 1 and factor or nil
+			pcall(ns.applyReach, alert)
+		end
+	end
+end
+
 function ns.layerOrder()
 	local listed, position = {}, {}
 	for _, group in ipairs(ns.groupedAlerts and ns.groupedAlerts() or {}) do
@@ -4395,6 +4473,8 @@ local function initDB()
 	if not ns.HOTKEY_PLACE_NAMES[db.hotkeyPlace] then db.hotkeyPlace = "BOTTOMRIGHT" end
 	if type(db.fadeOut) ~= "number" or db.fadeOut < 0 or db.fadeOut > 15 then db.fadeOut = 5 end -- Sekunden, 0 = sofort ausblenden
 	if not ns.STRATA_NAMES[db.strata] then db.strata = "MEDIUM" end -- Schicht aller Alarme
+	-- Um diesen Anteil wird eine Grafik blasser je Grafik, die vor ihr liegt und sie überdeckt (0 = aus)
+	if type(db.overlapDim) ~= "number" or db.overlapDim < 0 or db.overlapDim > 0.8 then db.overlapDim = 0.3 end
 	-- Ein Zwischenstand von 2.52 hatte einen gemeinsamen Schalter für Grafiken und
 	-- Abklingzeit-Reihe und übernahm dabei den der Reihe. Das wird zurückgestellt.
 	if db.hotkeys == true and type(db.totems) == "table" and db.totems.hotkeys == nil and db.totems.enabled ~= nil then
@@ -5273,7 +5353,7 @@ end
 commands.new = function(rest)
 	local alert = createCustomAlert(rest)
 	updateEngineSounds()
-	if ns.SelectAlert then ns.SelectAlert(alert) end
+	if ns.SelectAlert then ns.SelectAlert(alert, "aura") end
 	msg(L["Custom alert \"%s\" created (key %s). Enter the name of the aura in the options window."], alert.def.title, alert.key)
 end
 

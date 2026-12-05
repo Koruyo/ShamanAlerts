@@ -1036,3 +1036,17 @@ L["Right-click: switch on or off."] = "Правый клик: включить �
 L["Own mana at least"] = "Своя мана не менее"
 L["  Only with at least %d %% mana: %s."] = "  Только при мане не менее %d %%: %s."
 L["The alert only appears while your own mana is at or above this share, so it does not ask for a spell you cannot afford. 0 switches the condition off."] = "Оповещение появляется, только пока ваша мана не ниже этой доли, чтобы не требовать заклинание, на которое не хватает маны. 0 отключает условие."
+
+-- 2.74.0: spell picker of the bar, fainter covered graphics, tidier options window
+L["Another spell (name or ID), Enter adds it:"] = "Другое заклинание (название или ID), Enter добавляет:"
+L["Fainter behind other graphics"] = "Бледнее позади других изображений"
+L["Hotkeys"] = "Клавиши"
+L["In the bar. Left click removes it, right click moves it one place forward."] = "На панели. Левый щелчок убирает, правый сдвигает на одно место вперёд."
+L["Not in the bar. Click to add it."] = "Не на панели. Щёлкните, чтобы добавить."
+L["Preset"] = "По умолчанию"
+L["Puts back the spells this class shows out of the box."] = "Возвращает заклинания, которые этот класс показывает по умолчанию."
+L["Show spell cooldowns at the bar"] = "Показывать восстановление заклинаний на панели"
+L["Sound"] = "Звук"
+L["Spells in the bar: click to add or remove, right-click to move forward."] = "Заклинания панели: щелчок добавляет или убирает, правый щелчок сдвигает вперёд."
+L["Where graphics lie on top of each other, the one further back becomes fainter by this share for every graphic in front of it. The front one stays readable and you still see that something else is waiting behind it. Front and back follow the order of the layers. Only graphics the addon switches itself count as in front (spell ready, weapon); whether the graphic of a buff or debuff is visible is decided by the game. 0 switches it off."] = "Там, где изображения накладываются, заднее бледнеет на эту долю за каждое изображение перед ним. Переднее остаётся читаемым, и всё же видно, что позади ждёт что-то ещё. Что впереди и что позади, определяет порядок слоёв. Впереди считаются только изображения, которые аддон показывает сам (заклинание готово, оружие); видно ли изображение баффа или дебаффа, решает игра. 0 отключает."
+L["Your character does not know this spell. It appears in the bar once learned."] = "Ваш персонаж не знает этого заклинания. Оно появится на панели, когда будет изучено."
