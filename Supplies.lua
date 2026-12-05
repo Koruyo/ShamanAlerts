@@ -149,6 +149,21 @@ local function ladderFloor(ladder, level)
 end
 Supplies.ladderFloor = ladderFloor
 
+-- Für die Totem-Leiste: der stärkste Heil- oder Manatrank im Gepäck, den der
+-- Charakter auf seiner Stufe schon nutzen kann, und wie viele er davon hat.
+function Supplies.BestPotion(which)
+	local level = playerLevel()
+	local best, bestLevel, count
+	for _, entry in ipairs(which == "mana" and MANA or HEALING) do
+		if entry[2] <= level then
+			local have = itemCount(entry[1])
+			if have > 0 and (not best or entry[2] >= bestLevel) then best, bestLevel, count = entry[1], entry[2], have end
+		end
+	end
+	return best, count
+end
+Supplies.itemCount = itemCount
+
 -- Wie viel von der Liste passt zur Stufe? Dazu, wie viel von einer
 -- schwächeren, älteren Sorte im Gepäck ist, die man auch noch nutzen kann.
 local function countFor(list, ladder, level)

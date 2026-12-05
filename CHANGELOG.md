@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.75.0
+- The cooldown row at the totem bar now also shows items: both trinkets (if they have a use
+  effect), the strongest healing potion and mana potion in your bags with their number, and
+  the healthstone. Each shows its cooldown like a spell. An item only takes a place while it
+  is there (worn or in the bags)
+- The items are part of the preset and are picked like spells on the totem bar page: click to
+  add or remove, right-click to move forward. A row set up before gets them appended once; a
+  row you emptied stays empty
+
 ## 2.74.0
 - The spells of the cooldown row at the totem bar are picked by clicking icons instead of typing
   names: the bright icons are in the row, the pale ones are offered on top (Nature's Swiftness,

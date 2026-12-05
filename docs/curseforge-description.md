@@ -29,7 +29,9 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
   sound comes, in or out of combat, in or out of instances, specialization.
 - **Totem bar** with your active totems and a row of cooldowns. Pick its spells by clicking
   their icons (Nature's Swiftness, Elemental Mastery, Stoneclaw Totem, your racial ability or
-  any other spell). The bar can be dragged at any time; a checkbox locks its position.
+  any other spell). The row also shows your trinkets, the best healing and mana potion in
+  your bags with their number and the healthstone, each with its cooldown. The bar can be
+  dragged at any time; a checkbox locks its position.
 - **One place for the shocks**: they follow an order (Interrupt, Frost Shock against players,
   Flame Shock, general shock), so only the most important one is shown and only the picture
   changes.
@@ -130,6 +132,7 @@ ist voll, der Flammenschock läuft gleich aus, Sturmschlag ist bereit, das Blitz
   Optionen schaltet einen Alarm an oder aus.
 - Totem-Leiste mit einer Reihe von Abklingzeiten, deren Zauber per Klick auf ihre Symbole gewählt
   werden. Die Leiste lässt sich jederzeit verschieben; ein Haken sperrt ihre Position.
+  Die Reihe zeigt auch Schmuckstücke, Heil- und Manatrank und den Gesundheitsstein.
 - Bedingungen wie „Eigenes Mana mindestens“ und „Eigenes Mana höchstens“, Gegner in der Nähe,
   Leben des Ziels, nur gegen Spieler und mehr.
 - Alarme für Reinigen, Totem-Reichweite und Buffs von anderen (Anregen, Seele der Macht,

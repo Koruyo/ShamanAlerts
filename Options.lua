@@ -2874,6 +2874,9 @@ function createTotemFrame(parent)
 		GameTooltip:SetText(entry.name, 1, 0.82, 0)
 		GameTooltip:AddLine(entry.active and L["In the bar. Left click removes it, right click moves it one place forward."]
 			or L["Not in the bar. Click to add it."], 1, 1, 1, true)
+		if entry.missing then
+			GameTooltip:AddLine(L["Not there right now. It appears in the bar as soon as you wear or carry it."], 0.7, 0.7, 0.7, true)
+		end
 		if entry.known == false then
 			GameTooltip:AddLine(L["Your character does not know this spell. It appears in the bar once learned."], 1, 0.4, 0.4, true)
 		end

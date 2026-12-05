@@ -1040,3 +1040,11 @@ L["Sound"] = "Suono"
 L["Spells in the bar: click to add or remove, right-click to move forward."] = "Incantesimi della barra: clic per aggiungere o togliere, clic destro per portare avanti."
 L["Where graphics lie on top of each other, the one further back becomes fainter by this share for every graphic in front of it. The front one stays readable and you still see that something else is waiting behind it. Front and back follow the order of the layers. Only graphics the addon switches itself count as in front (spell ready, weapon); whether the graphic of a buff or debuff is visible is decided by the game. 0 switches it off."] = "Dove le grafiche si sovrappongono, quella più indietro si attenua di questa quota per ogni grafica che ha davanti. Quella davanti resta leggibile e vedi comunque che dietro c'è altro in attesa. Davanti e dietro seguono l'ordine dei livelli. Contano come davanti solo le grafiche che l'addon mostra da sé (incantesimo pronto, arma); se la grafica di un beneficio o maleficio è visibile lo decide il gioco. 0 lo disattiva."
 L["Your character does not know this spell. It appears in the bar once learned."] = "Il tuo personaggio non conosce questo incantesimo. Apparirà nella barra una volta appreso."
+
+-- 2.75.0: trinkets, potions and healthstone in the cooldown row of the totem bar
+L["Trinket 1"] = "Monile 1"
+L["Trinket 2"] = "Monile 2"
+L["Healing potion"] = "Pozione di cura"
+L["Mana potion"] = "Pozione di mana"
+L["Healthstone"] = "Pietra della Salute"
+L["Not there right now. It appears in the bar as soon as you wear or carry it."] = "Al momento non c'è. Appare nella barra non appena lo indossi o lo hai nelle borse."

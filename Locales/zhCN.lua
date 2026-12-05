@@ -1050,3 +1050,11 @@ L["Sound"] = "音效"
 L["Spells in the bar: click to add or remove, right-click to move forward."] = "冷却条中的法术：点击添加或移除，右键前移。"
 L["Where graphics lie on top of each other, the one further back becomes fainter by this share for every graphic in front of it. The front one stays readable and you still see that something else is waiting behind it. Front and back follow the order of the layers. Only graphics the addon switches itself count as in front (spell ready, weapon); whether the graphic of a buff or debuff is visible is decided by the game. 0 switches it off."] = "图像重叠时，靠后的图像会按此比例变淡，前面每多一个图像就再变淡一次。前面的图像保持清晰，同时仍能看出后面还有内容。前后顺序取决于层级顺序。只有插件自己显示的图像（法术就绪、武器）才算在前面；增益或减益的图像是否可见由游戏决定。0 为关闭。"
 L["Your character does not know this spell. It appears in the bar once learned."] = "角色尚未学会此法术。学会后会出现在冷却条中。"
+
+-- 2.75.0: trinkets, potions and healthstone in the cooldown row of the totem bar
+L["Trinket 1"] = "饰品 1"
+L["Trinket 2"] = "饰品 2"
+L["Healing potion"] = "治疗药水"
+L["Mana potion"] = "法力药水"
+L["Healthstone"] = "治疗石"
+L["Not there right now. It appears in the bar as soon as you wear or carry it."] = "目前没有。穿戴或放进背包后就会出现在条上。"

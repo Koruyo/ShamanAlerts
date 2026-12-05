@@ -1050,3 +1050,11 @@ L["Sound"] = "Звук"
 L["Spells in the bar: click to add or remove, right-click to move forward."] = "Заклинания панели: щелчок добавляет или убирает, правый щелчок сдвигает вперёд."
 L["Where graphics lie on top of each other, the one further back becomes fainter by this share for every graphic in front of it. The front one stays readable and you still see that something else is waiting behind it. Front and back follow the order of the layers. Only graphics the addon switches itself count as in front (spell ready, weapon); whether the graphic of a buff or debuff is visible is decided by the game. 0 switches it off."] = "Там, где изображения накладываются, заднее бледнеет на эту долю за каждое изображение перед ним. Переднее остаётся читаемым, и всё же видно, что позади ждёт что-то ещё. Что впереди и что позади, определяет порядок слоёв. Впереди считаются только изображения, которые аддон показывает сам (заклинание готово, оружие); видно ли изображение баффа или дебаффа, решает игра. 0 отключает."
 L["Your character does not know this spell. It appears in the bar once learned."] = "Ваш персонаж не знает этого заклинания. Оно появится на панели, когда будет изучено."
+
+-- 2.75.0: trinkets, potions and healthstone in the cooldown row of the totem bar
+L["Trinket 1"] = "Аксессуар 1"
+L["Trinket 2"] = "Аксессуар 2"
+L["Healing potion"] = "Лечебное зелье"
+L["Mana potion"] = "Зелье маны"
+L["Healthstone"] = "Камень здоровья"
+L["Not there right now. It appears in the bar as soon as you wear or carry it."] = "Сейчас отсутствует. Появится на панели, как только вы наденете предмет или положите его в сумки."

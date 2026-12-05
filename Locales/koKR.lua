@@ -1051,3 +1051,11 @@ L["Sound"] = "소리"
 L["Spells in the bar: click to add or remove, right-click to move forward."] = "바의 주문: 클릭하여 추가 또는 제거, 우클릭하여 앞으로 이동."
 L["Where graphics lie on top of each other, the one further back becomes fainter by this share for every graphic in front of it. The front one stays readable and you still see that something else is waiting behind it. Front and back follow the order of the layers. Only graphics the addon switches itself count as in front (spell ready, weapon); whether the graphic of a buff or debuff is visible is decided by the game. 0 switches it off."] = "그래픽이 겹치는 곳에서는 뒤쪽 그래픽이 앞에 있는 그래픽 하나마다 이 비율만큼 흐려집니다. 앞쪽은 잘 보이고, 뒤에 다른 것이 기다리고 있다는 것도 알 수 있습니다. 앞뒤는 레이어 순서를 따릅니다. 애드온이 직접 표시하는 그래픽(주문 준비됨, 무기)만 앞에 있는 것으로 셉니다. 버프나 디버프 그래픽이 보이는지는 게임이 결정합니다. 0이면 끕니다."
 L["Your character does not know this spell. It appears in the bar once learned."] = "캐릭터가 이 주문을 모릅니다. 배우면 바에 나타납니다."
+
+-- 2.75.0: trinkets, potions and healthstone in the cooldown row of the totem bar
+L["Trinket 1"] = "장신구 1"
+L["Trinket 2"] = "장신구 2"
+L["Healing potion"] = "치유 물약"
+L["Mana potion"] = "마나 물약"
+L["Healthstone"] = "생명석"
+L["Not there right now. It appears in the bar as soon as you wear or carry it."] = "지금은 없습니다. 착용하거나 가방에 넣으면 바에 나타납니다."
