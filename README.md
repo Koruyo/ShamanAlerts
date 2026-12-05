@@ -36,7 +36,9 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
   potions, food, bandages, full bags and up to six supplies of your own (arrows, reagents ...).
   Drinks, potions and food count what suits your level. Per supply: threshold, how often the
   sound comes, in or out of combat, in or out of instances, specialization.
-- **Totem bar** with your active totems and a row of totem cooldowns
+- **Totem bar** with your active totems and a row of cooldowns. Pick its spells by clicking
+  their icons (Nature's Swiftness, Elemental Mastery, Stoneclaw Totem, your racial ability or
+  any other spell). The bar can be dragged at any time; a checkbox locks its position.
 - **One place for the shocks**: they follow an order (Interrupt, Frost Shock against players,
   Flame Shock, general shock), so only the most important one is shown and only the picture
   changes.
@@ -44,19 +46,23 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
   31 plain ones and 34 Maelstrom Weapon pictures that build up piece by piece with every stack.
   Every alert has a painted, a WoW-style and a plain picture to choose from. Place every alert
   in the center, as an arc, on both sides or all around your character, and set size, color,
-  glow, pulse, rotation and mirroring per alert.
+  glow, pulse, rotation and mirroring per alert. The picture browser shows a large preview of
+  the picture under the mouse and also lists the pictures that other addons offer through
+  LibSharedMedia.
 - **Layers**: drag the alerts into the order in which they overlap, and choose whether they lie
-  behind or in front of unit frames and bars.
+  behind or in front of unit frames and bars. A graphic that lies behind others becomes
+  fainter, so the front one stays readable.
 - **Sounds** per alert, with your LibSharedMedia sounds if you have them.
 - **Hotkeys**, optional: the key of the spell under the alert and on the cooldown icons.
 - **Fade out**: after combat or without a target the graphics fade out instead of vanishing.
-- **Conditions** per alert: in combat only, enough mana, own mana below a threshold, in range,
+- **Conditions** per alert: in combat only, enough mana, own mana above or below a threshold, in range,
   target is casting, number of enemies nearby, target health, only against players or never
   against players, only with a target in attack range, only in certain specializations
   (Elemental, Enhancement, Restoration). Optionally an alert grows fainter step by step the
   farther away the target is.
 - **Your own alerts** for any buff, debuff or spell: "is active", "is missing", "from X stacks"
   or "spell ready".
+- **Quick switch**: right-click an alert in the list of the options window to switch it on or off.
 - **Profiles and sharing**: save your setup as a profile, or export it as a short text and send
   it to a friend. Importing never runs code.
 - **Minimap button**, **Addon Compartment** entry and an entry under **Options > AddOns**.
@@ -138,14 +144,20 @@ ist voll, der Flammenschock läuft gleich aus, Sturmschlag ist bereit, das Blitz
 - `/sha` öffnet die Optionen, `/sha help` listet alle Befehle.
 - Die Schocks teilen sich eine Stelle und haben eine Rangfolge: Unterbrechen, Frostschock gegen
   Spieler, Flammenschock, allgemeiner Schock. Es wechselt nur das Bild.
-- Eigene Alarme für beliebige Buffs, Debuffs und Zauber, dazu eine Totem-Leiste.
+- Eigene Alarme für beliebige Buffs, Debuffs und Zauber. Ein Rechtsklick in der Liste der
+  Optionen schaltet einen Alarm an oder aus.
+- Totem-Leiste mit einer Reihe von Abklingzeiten, deren Zauber per Klick auf ihre Symbole gewählt
+  werden. Die Leiste lässt sich jederzeit verschieben; ein Haken sperrt ihre Position.
+- Bedingungen wie „Eigenes Mana mindestens“ und „Eigenes Mana höchstens“, Gegner in der Nähe,
+  Leben des Ziels, nur gegen Spieler und mehr.
 - Alarme für Reinigen, Totem-Reichweite und Buffs von anderen (Anregen, Seele der Macht,
   Segen des Schutzes, Segen der Freiheit).
 - Vorräte: eine große Warnung mit eigenem Klang, wenn Wasser, Ankh, Manatränke, Totems,
   Ruhestein, Wetzsteine oder die Haltbarkeit knapp werden, dazu bis zu sechs eigene Vorräte.
 - Ebenen: die Reihenfolge der Alarme per Ziehen festlegen und wählen, ob sie hinter oder vor
   Einheitenfenstern liegen.
-- 291 eigene Grafiken: gemalt, im Stil der WoW-Symbole und schlicht.
+- 291 eigene Grafiken: gemalt, im Stil der WoW-Symbole und schlicht, dazu die Bilder anderer
+  Addons über LibSharedMedia. Verdeckte Grafiken werden blasser, damit die vordere lesbar bleibt.
 - Profile speichern und laden, Einstellungen als kurzen Text exportieren und importieren.
 - Eigene Bilder: TGA oder BLP in einen eigenen Ordner unter `Interface\AddOns` legen, das Spiel
   neu starten und den Pfad im Reiter „Grafik" bei „Eigener Pfad" eintragen.
