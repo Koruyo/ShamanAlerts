@@ -283,12 +283,12 @@ end
 Supplies.KINDS = {
 	{
 		key = "water", icon = 159, label = L["Water"], text = L["Buy water!"], sound = "water_buy.ogg", color = { 0.35, 0.75, 1 },
-		enabled = true, at = 18, max = 100, step = 1,
+		enabled = false, at = 18, max = 100, step = 1,
 		measure = function(level) return countFor(DRINKS, LADDER.water, level) end,
 	},
 	{
 		key = "ankh", icon = 17030, label = L["Ankh"], text = L["Buy ankh!"], sound = "ankh_buy.ogg", color = { 1, 0.8, 0.25 },
-		enabled = true, at = 2, max = 10, step = 1,
+		enabled = false, at = 2, max = 10, step = 1,
 		measure = function(level)
 			if level < REINCARNATION_LEVEL then return nil end
 			return itemCount(ANKH)
@@ -301,7 +301,7 @@ Supplies.KINDS = {
 	},
 	{
 		key = "mana", icon = 3827, label = L["Mana potions"], text = L["Buy mana potions!"], sound = "mana_buy.ogg", color = { 0.45, 0.55, 1 },
-		enabled = true, at = 2, max = 20, step = 1,
+		enabled = false, at = 2, max = 20, step = 1,
 		measure = function(level) return countFor(MANA, LADDER.mana, level) end,
 	},
 	{
@@ -316,7 +316,7 @@ Supplies.KINDS = {
 	},
 	{
 		key = "totems", icon = 5175, label = L["Totems"], text = L["Totems missing!"], sound = "totems_missing.ogg", color = { 0.45, 1, 0.45 },
-		enabled = true, missing = true,
+		enabled = false, missing = true,
 		measure = function(level)
 			local absent, needed = {}, false
 			for _, totem in ipairs(TOTEMS) do
@@ -339,7 +339,7 @@ Supplies.KINDS = {
 	},
 	{
 		key = "hearth", icon = 6948, label = L["Hearthstone"], text = L["Hearthstone missing!"], sound = "hearth_missing.ogg", color = { 0.6, 0.8, 1 },
-		enabled = true, missing = true,
+		enabled = false, missing = true,
 		measure = function()
 			local count = itemCount(HEARTHSTONE)
 			return count == 0 and 1 or 0
@@ -347,7 +347,7 @@ Supplies.KINDS = {
 	},
 	{
 		key = "repair", icon = "Interface\\Icons\\Trade_BlackSmithing", label = L["Repair"], text = L["Repair your gear!"], sound = "repair_needed.ogg", color = { 1, 0.85, 0.3 },
-		enabled = true, at = 30, max = 60, step = 5, percent = true,
+		enabled = false, at = 30, max = 60, step = 5, percent = true,
 		measure = function() return lowestDurability() end,
 	},
 	{
@@ -358,7 +358,7 @@ Supplies.KINDS = {
 	{
 		-- Wetzsteine, Gewichtssteine (und Öle): nur dort, wo es darauf ankommt
 		key = "stones", icon = 12404, label = L["Weapon stones"], text = L["Apply a weapon stone!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
-		enabled = true, missing = true, instanceOnly = true, poll = true,
+		enabled = false, missing = true, instanceOnly = true, poll = true,
 		measure = function()
 			if not ns.weaponStone then return nil end
 			local absent, armed, info = {}, false, nil
@@ -380,7 +380,7 @@ Supplies.KINDS = {
 	{
 		-- Nachschub dafür: zählt, was zur angelegten Waffe und zur Spezialisierung passt
 		key = "weaponstock", icon = 12404, label = L["Weapon stone supply"], text = L["Buy weapon stones!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
-		enabled = true, at = 2, max = 40, step = 1,
+		enabled = false, at = 2, max = 40, step = 1,
 		measure = function(level)
 			local best, seen
 			for _, slot in ipairs({ 16, 17 }) do
@@ -427,10 +427,6 @@ local active = false -- steht gerade etwas an? Dann rechnet die Anzeige jede Sek
 local loading, quietUntil = false, 0
 local QUIET_AFTER_LOADING = 3
 local SOUND_GAP = 2.5 -- Sekunden zwischen den Klängen verschiedener Vorräte
-
--- Die eingebauten Warnungen sind ab Werk erst ab dieser Stufe an. Darunter
--- bleibt alles aus, bis man es selbst einschaltet.
-Supplies.DEFAULT_LEVEL = 60
 
 local BUILT_IN = #Supplies.KINDS
 Supplies.BUILT_IN = BUILT_IN
@@ -610,19 +606,11 @@ local function kindSettings(kind)
 		stored = {}
 		settings.kinds[kind.key] = stored
 	end
-	-- "auto": Der Schalter wurde nie angefasst und folgt der Voreinstellung, und
-	-- die gilt erst ab Stufe 60. Eigene Vorräte hat man selbst angelegt: die sind an.
-	if kind.custom then
-		stored.auto = nil
-		if type(stored.enabled) ~= "boolean" then stored.enabled = kind.enabled end
-	else
-		if type(stored.enabled) ~= "boolean" then stored.auto = true end
-		if stored.auto == true then
-			stored.enabled = kind.enabled == true and playerLevel() >= Supplies.DEFAULT_LEVEL
-		else
-			stored.auto = false
-		end
-	end
+	-- Ab Werk ist jede eingebaute Warnung aus: Man schaltet ein, was man haben will.
+	-- Eigene Vorräte hat man selbst angelegt, die sind an. Was schon gespeichert
+	-- ist, bleibt, wie es steht ("auto" gab es nur in einer Version, es fällt weg).
+	if type(stored.enabled) ~= "boolean" then stored.enabled = kind.enabled end
+	stored.auto = nil
 	-- je Vorrat: nur außerhalb des Kampfes, nie in Dungeons, Schlachtzügen, Schlachtfeldern und Arenen
 	-- (aus 2.57.0 gilt der gemeinsame Schalter weiter, bis er je Vorrat geändert wird)
 	if type(stored.combatHide) ~= "boolean" then stored.combatHide = settings.combatHide ~= false end
@@ -647,31 +635,11 @@ local function kindSettings(kind)
 end
 Supplies.kindSettings = kindSettings
 
--- Schaltet eine Warnung von Hand: ab da folgt sie nicht mehr der Voreinstellung.
+-- Schaltet eine Warnung ein oder aus.
 function Supplies.SetEnabled(kind, flag)
 	local stored = kindSettings(kind)
-	if kind.custom then stored.auto = nil else stored.auto = false end
 	stored.enabled = flag == true
 	return stored
-end
-
--- Folgt der Schalter noch der Voreinstellung (unter Stufe 60 aus)?
-function Supplies.IsAuto(kind)
-	return kindSettings(kind).auto == true
-end
-
--- Einmalig für Einstellungen von früher: Was noch auf der Voreinstellung steht,
--- gilt als nie angefasst und folgt ab jetzt der Stufe.
-function Supplies.MigrateLevel(saved)
-	if saved.levelRevision == 1 then return end
-	saved.levelRevision = 1
-	for index = 1, BUILT_IN do
-		local kind = Supplies.KINDS[index]
-		local stored = saved.kinds[kind.key]
-		if type(stored) == "table" and type(stored.enabled) == "boolean" and stored.auto == nil then
-			stored.auto = stored.enabled == kind.enabled
-		end
-	end
 end
 
 -- Stand eines Vorrats: { kind, value, detail, applies, low }
@@ -1081,7 +1049,6 @@ function Supplies.Reset()
 	settings.kinds = {}
 	settings.custom = custom -- eigene Vorräte bleiben, nur ihre Einstellungen gehen zurück
 	settings.migrated265 = true
-	settings.levelRevision = 1
 	rebuildKinds()
 	for _, kind in ipairs(Supplies.KINDS) do kindSettings(kind) end
 	if frame then position() end
@@ -1101,7 +1068,7 @@ function Supplies.Init(db)
 	if type(settings.kinds) ~= "table" then settings.kinds = {} end
 	if type(settings.custom) ~= "table" then settings.custom = {} end
 	Supplies.Migrate265(settings)
-	Supplies.MigrateLevel(settings)
+	settings.levelRevision = nil -- aus der einen Version mit der Stufenregel
 	rebuildKinds()
 	for _, kind in ipairs(Supplies.KINDS) do kindSettings(kind) end
 	settings.combatHide, settings.instanceHide, settings.interval = nil, nil, nil -- steht jetzt je Vorrat

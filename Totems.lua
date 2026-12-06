@@ -49,7 +49,9 @@ local DEFAULTS = {
 	cdItemRow = false, -- Gegenstände beginnen hinter den Zaubern eine eigene Reihe
 	-- Namen aus dem Zauberbuch, durch Komma getrennt. Unbekannte Zauber bleiben weg.
 	itemRevision = 1, -- die Gegenstände stehen schon in der Liste (siehe Totems.Init); ein geladenes Profil behält seine Liste
-	cdSpells = L["Grounding Totem, Earthbind Totem, Mana Tide Totem"] .. ", #trinket1, #trinket2, #healpotion, #manapotion, #healthstone",
+	-- Ab Werk leer: Welche Abklingzeiten die Reihe zeigt, wählt man selbst. Der
+	-- Knopf "Voreinstellung" trägt den Vorschlag ein (Totems.preset).
+	cdSpells = "",
 	hotkeys = true, -- die Taste des Zaubers auf den Symbolen der Abklingzeit-Reihe zeigen
 	hotkeySize = 0, -- Schriftgröße dieser Tasten (0 = passend zur Symbolgröße)
 	locked = false, -- gesperrt lässt sich die Leiste nur verschieben, solange ihre Seite offen ist
@@ -57,6 +59,9 @@ local DEFAULTS = {
 
 -- In anderen Sprachen als Deutsch und Englisch kommen die Namen der drei
 -- Totems aus dem Spiel selbst (über ihre IDs), damit die Reihe sicher gefunden wird.
+local PRESET_ITEMS = ", #trinket1, #trinket2, #healpotion, #manapotion, #healthstone"
+Totems.preset = L["Grounding Totem, Earthbind Totem, Mana Tide Totem"] .. PRESET_ITEMS
+Totems.START_EMPTY = true -- die Abklingzeit-Reihe ist ab Werk leer
 do
 	local lookup = C_Spell and C_Spell.GetSpellName
 	if lookup and ns.locale ~= "deDE" and ns.locale ~= "enUS" and ns.locale ~= "enGB" then
@@ -65,7 +70,7 @@ do
 			local ok, name = pcall(lookup, id)
 			if ok and type(name) == "string" and name ~= "" then names[#names + 1] = name end
 		end
-		if #names == 3 then DEFAULTS.cdSpells = table.concat(names, ", ") end
+		if #names == 3 then Totems.preset = table.concat(names, ", ") .. PRESET_ITEMS end
 	end
 end
 
@@ -905,9 +910,9 @@ function Totems.AddSpells(text)
 	return added
 end
 
--- Wieder die Zauber der Voreinstellung.
+-- Trägt den Vorschlag ein: die drei Totems und die Gegenstände.
 function Totems.PresetSpells()
-	settings.cdSpells = DEFAULTS.cdSpells
+	settings.cdSpells = Totems.preset
 	Totems.Apply()
 	if ns.RefreshTotemOptions then ns.RefreshTotemOptions() end
 end
@@ -915,6 +920,8 @@ end
 function Totems.Init(db)
 	db.totems = type(db.totems) == "table" and db.totems or {}
 	settings = db.totems
+	-- Für die Tests: als stünde der Vorschlag ab Werk in der Reihe.
+	DEFAULTS.cdSpells = Totems.START_EMPTY and "" or Totems.preset
 	-- Seit 2.75 stehen ab Werk auch Gegenstände in der Reihe. Wer schon eine Liste
 	-- hat, bekommt sie einmalig angehängt; eine leere Liste bleibt leer.
 	if (tonumber(settings.itemRevision) or 0) < 1 then
@@ -1086,7 +1093,7 @@ function Totems.SetField(field, value)
 		if not wanted then return false, L["Allowed: bottom, top, left, right."] end
 		settings.cdSide = wanted
 	elseif field == "cdspells" then
-		-- leer = wieder die Voreinstellung
+		-- leer = wieder die Voreinstellung (ab Werk: keine Symbole)
 		local list = (value or ""):match("^%s*(.-)%s*$")
 		settings.cdSpells = list ~= "" and list or DEFAULTS.cdSpells
 	else

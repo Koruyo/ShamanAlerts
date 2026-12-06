@@ -2309,7 +2309,7 @@ local function createFrame()
 				S.SetEnabled(kind, value)
 				S.Update()
 				ns.RefreshOptions()
-			end), L["Switches this warning on or off. Below level 60 the built-in warnings start switched off."])
+			end), L["Switches this warning on or off. The built-in warnings start switched off."])
 		enable:SetSize(20, 20)
 		enable.visibleIf = function() return kindAt() ~= nil end
 		local enableRefresh = enable.Refresh
@@ -3074,7 +3074,7 @@ function createTotemFrame(parent)
 	spellBox:SetPoint("TOPLEFT", addLabel, "BOTTOMLEFT", 6, -4)
 	spellBox.spellAdd = true
 	local presetButton = tip(addButton(window, L["Preset"], 104, 0, 0, function() totems.PresetSpells() end),
-		L["Puts back the spells this class shows out of the box."])
+		L["Fills in the suggested cooldowns of this class. The bar starts empty."])
 	presetButton:ClearAllPoints()
 	presetButton:SetPoint("LEFT", spellBox, "RIGHT", 8, 0)
 	local known = addText(window, "", nil, 0, 0, 316)

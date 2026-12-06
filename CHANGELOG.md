@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.77.2
+- Supply warnings: every built-in warning now starts switched off, at every level; switch on
+  the ones you want on the supplies page. This replaces the rule of 2.77.1 (on from level
+  60). Supplies of your own are on as before. Settings you already have stay as they are
+- The row of cooldowns at the totem bar starts empty. Pick what it shows by clicking the icons on its
+  page, or click Preset to fill in the three totems and the items. A bar you already have
+  keeps its list
+
 ## 2.77.1
 - Supply warnings are switched on by default only at level 60. Below that every built-in
   supply warning starts switched off, so a levelling character is not told to buy water or

@@ -46,12 +46,14 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
   potions, food, bandages, full bags and up to six supplies of your own (arrows, reagents ...).
   Drinks, potions and food count what suits your level. Per supply: threshold, how often the
   sound comes, in or out of combat, in or out of instances, specialization. The
-  built-in warnings are on by default from level 60; below that you switch on the ones you want.
+  built-in warnings start switched off: you switch on the ones you want.
 - **Totem bar** with your active totems and a row of cooldowns. Pick its spells by clicking
   their icons (Nature's Swiftness, Elemental Mastery, Stoneclaw Totem, your racial ability or
   any other spell). The row also shows your trinkets, the best healing and mana potion in
   your bags with their number and the healthstone, each with its cooldown. The bar can be
   dragged at any time; a checkbox locks its position.
+  The row of cooldowns starts empty: pick what it shows, or let the Preset button fill in the
+  three totems and the items.
 - **One place for the shocks**: they follow an order (Interrupt, Frost Shock against players,
   Flame Shock, general shock), so only the most important one is shown and only the picture
   changes.
@@ -169,13 +171,15 @@ ist voll, der Flammenschock läuft gleich aus, Sturmschlag ist bereit, das Blitz
 - Totem-Leiste mit einer Reihe von Abklingzeiten, deren Zauber per Klick auf ihre Symbole gewählt
   werden. Die Leiste lässt sich jederzeit verschieben; ein Haken sperrt ihre Position.
   Die Reihe zeigt auch Schmuckstücke, Heil- und Manatrank und den Gesundheitsstein.
+  Ab Werk ist die Reihe leer: Man wählt, was sie zeigt, oder lässt den Knopf „Voreinstellung“
+  die drei Totems und die Gegenstände eintragen.
 - Bedingungen wie „Eigenes Mana mindestens“ und „Eigenes Mana höchstens“, Gegner in der Nähe,
   Leben des Ziels, nur gegen Spieler und mehr.
 - Alarme für Reinigen, Totem-Reichweite und Buffs von anderen (Anregen, Seele der Macht,
   Segen des Schutzes, Segen der Freiheit).
 - Vorräte: eine große Warnung mit eigenem Klang, wenn Wasser, Ankh, Manatränke, Totems,
   Ruhestein, Wetzsteine oder die Haltbarkeit knapp werden, dazu bis zu sechs eigene Vorräte. Die
-  eingebauten Warnungen sind ab Werk erst ab Stufe 60 an, darunter schaltet man sie selbst ein.
+  eingebauten Warnungen sind ab Werk aus: Man schaltet ein, was man haben will.
 - Ebenen: die Reihenfolge der Alarme per Ziehen festlegen und wählen, ob sie hinter oder vor
   Einheitenfenstern liegen.
 - 393 eigene Grafiken: gemalt, im Stil der WoW-Symbole und schlicht, dazu die Bilder anderer
