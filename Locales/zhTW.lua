@@ -1068,3 +1068,31 @@ L["Not there right now. It appears in the bar as soon as you wear or carry it."]
 L["Custom sound"] = "自訂音效"
 L["Custom sound (path or file ID, Enter applies):"] = "自訂音效（路徑或檔案ID，按Enter套用）："
 L["Type the path of your own sound file, for example Interface\\AddOns\\MySounds\\ding.ogg, or a file ID of the game. Put the file (OGG or MP3) into a folder of its own inside Interface\\AddOns, not into the folder of this addon, and restart the game once. The sound plays right away: if you hear nothing, the game did not find the file."] = "輸入你自己的音效檔路徑，例如 Interface\\AddOns\\MySounds\\ding.ogg，或遊戲的檔案ID。把檔案（OGG 或 MP3）放進 Interface\\AddOns 下獨立的資料夾，不要放進本插件的資料夾，然後重新啟動一次遊戲。音效會立刻播放：如果什麼都聽不到，表示遊戲沒有找到該檔案。"
+
+-- 2.77.0: rows in the cooldown row of the totem bar
+L["Icons per row"] = "每列圖示數"
+L["all in one"] = "全部一列"
+L["After this many icons a new row begins. \"All in one\" keeps a single row. Every row is centred by itself."] = "達到這個數量後另起一列。\"全部一列\"只保留一列。每一列各自置中。"
+L["Spacing of the icons"] = "圖示間距"
+L["The distance between the icons and between the rows."] = "圖示之間以及各列之間的距離。"
+L["Items in a row of their own"] = "物品獨立一列"
+L["Trinkets, potions and stones begin a new row behind the spells."] = "飾品、藥水和石頭在法術之後另起一列。"
+
+-- 2.77.0: more alerts: Lightning Mastery, Chain Lightning, Grounding Totem, War Stomp, Elemental Devastation, cleanse, totems missing
+L["%s ready"] = "%s就緒"
+L["Interrupt: %s"] = "打斷：%s"
+L["%s active"] = "%s啟動"
+L["%s missing"] = "缺少%s"
+L["Poison or disease on you"] = "你身上的中毒或疾病"
+L["%s: warns in combat while none of your totems of this element is standing."] = "%s：戰鬥中沒有該元素的圖騰時提醒。"
+L["%s: appears as soon as your target casts something that can be interrupted and the spell is ready."] = "%s：目標施放可打斷的法術且該法術就緒時出現。"
+L["%s: appears as soon as it is ready."] = "%s：就緒時出現。"
+L["%s: shows while it is active."] = "%s：啟動期間顯示。"
+L["The game itself picks every poison and disease on you that you can cure. This alert needs no aura ID."] = "遊戲會自行挑出你身上所有你能驅散的中毒和疾病。此提醒不需要光環ID。"
+L["This alert checks your totems directly and needs no aura."] = "此提醒直接檢查你的圖騰，不需要光環。"
+L["Shows while you carry a poison or a disease that you can cure yourself. The game decides which ones count, in combat too."] = "當你身上有自己能驅散的中毒或疾病時顯示。哪些算數由遊戲決定，戰鬥中也是如此。"
+
+-- 2.77.0: painted pictures for the supply warnings
+L["icon of the item"] = "物品圖示"
+L["no picture"] = "無圖像"
+L["What stands in front of the text: a picture made for the addon in one of three styles, the icon of the item from the game, or nothing. A supply of your own always shows the icon of its item."] = "文字前面顯示什麼：為本插件繪製的三種風格之一的圖像、遊戲中的物品圖示，或者不顯示。自訂補給一律顯示其物品的圖示。"

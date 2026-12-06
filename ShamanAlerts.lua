@@ -1373,10 +1373,10 @@ local CUSTOM_DEFAULTS = {
 }
 
 local CUSTOM_KINDS = { "active", "missing", "stacks", "ready" }
-local KIND_NAMES = { active = L["Is active"], missing = L["Missing"], stacks = L["From X stacks"], ready = L["Spell ready"], weapon = L["Weapon"] }
+local KIND_NAMES = { active = L["Is active"], missing = L["Missing"], stacks = L["From X stacks"], ready = L["Spell ready"], weapon = L["Weapon"], totem = L["Totem"] }
 
 -- Alarme, die das Addon mit eigenen Frames zeigt und selbst ein- und ausblendet
-local PLAIN_KINDS = { weapon = true, ready = true }
+local PLAIN_KINDS = { weapon = true, ready = true, totem = true }
 
 -- Welche Auren zählen: eigene Buffs, alle Debuffs oder nur die selbst gewirkten
 local function customFilter(spec)
@@ -1431,6 +1431,109 @@ local function copyTable(source)
 		result[key] = type(value) == "table" and copyTable(value) or value
 	end
 	return result
+end
+
+-------------------------------------------------------------------------------
+-- 2.77: weitere Alarme. Jeder leitet sich von einem vorhandenen gleicher Art ab
+-- und trägt nur, was bei ihm anders ist. Bis auf den Kriegsdonner der Tauren
+-- starten alle ausgeschaltet. Die Schlüssel sind dieselben wie in ClassAlerts.
+-------------------------------------------------------------------------------
+do
+	local function gameName(id, fallback)
+		local lookup = C_Spell and C_Spell.GetSpellName
+		if lookup and id then
+			local ok, name = pcall(lookup, id)
+			if ok and type(name) == "string" and name ~= "" then return name end
+		end
+		return fallback
+	end
+	local STYLES = { { CATEGORY_WOW, "Wow", "wow_" }, { CATEGORY_ART, "Art", "art_" }, { TEXTURE_CATEGORIES[3], "Simple", "simple_" } }
+	local added = {}
+	local function derive(base, key, o)
+		local source
+		for _, def in ipairs(ALERT_DEFS) do
+			if def.key == base then source = def end
+		end
+		local def = copyTable(source)
+		def.key = key
+		def.titlePattern, def.titleID, def.titleFallback = o.pattern, o.id, o.fallback
+		def.learnNames = o.names or {}
+		def.castIDs, def.talentSpell, def.defaultIcon = nil, nil, o.icon
+		for field, value in pairs(o.def or {}) do def[field] = value end
+		local d = def.defaults
+		d.textureRevision, d.placeRevision, d.specs = nil, nil, "" -- für jede Spezialisierung
+		d.layer = nil -- neu: liegt hinter den bisherigen, bis man die Ebenen ordnet
+		d.reachDim = false -- "blasser mit der Entfernung" bleibt den sechs Schadens-Alarmen vorbehalten
+		d.enabled = o.on == true
+		d.auraName = ""
+		d.spellIDs = {}
+		for _, id in ipairs(o.ids or {}) do d.spellIDs[id] = true end
+		d.display = "texture"
+		d.texture = o.texture or ("wow_" .. (o.art or key))
+		for field, value in pairs(o.set or {}) do d[field] = value end
+		def.title = o.title or o.pattern:format(gameName(o.id, o.fallback))
+		def.noteName = o.title and nil or gameName(o.id, o.fallback) -- für den Satz im Kopf des Optionsfensters
+		ALERT_DEFS[#ALERT_DEFS + 1] = def
+		added[#added + 1] = { def = def, art = not o.texture and (o.art or key) or nil, o = o }
+		-- die drei Bilder des Alarms, benannt nach seinem Zauber
+		if not o.texture then
+			for _, style in ipairs(STYLES) do
+				registerTextures(style[1], style[2], style[3], { { o.art or key, o.title or gameName(o.id, o.fallback) } }, true, "BLEND")
+			end
+		end
+		return def
+	end
+
+	derive("swiftness", "sha_mastery", { pattern = L["%s ready"], id = 16166, fallback = "Lightning Mastery", ids = { 16166 },
+		names = { "Lightning Mastery", "Elemental Mastery", "Elementarbeherrschung" }, icon = "Interface\\Icons\\Spell_Nature_WispHeal",
+		set = { layout = "bottom", distance = 230, x = -120, size = 110, soundFile = MEDIA .. "power_surge.ogg" } })
+	derive("stormstrike", "sha_chainlightning", { pattern = L["%s ready"], id = 421, fallback = "Chain Lightning", ids = { 421, 930, 2860, 10605 },
+		names = { "Chain Lightning", "Kettenblitzschlag" }, icon = "Interface\\Icons\\Spell_Nature_ChainLightning",
+		set = { layout = "bottom", distance = 135, x = 0, size = 110, needUsable = true, needTarget = true, needRange = true, combatOnly = false, pulse = false, soundFile = MEDIA .. "thunder.ogg" } })
+	-- Totem der Erdung, sobald das Ziel einen Zauber wirkt: Das Totem fängt ihn ab.
+	derive("interrupt", "sha_grounding", { pattern = L["Interrupt: %s"], id = 8177, fallback = "Grounding Totem", ids = { 8177 },
+		names = { "Grounding Totem", "Totem der Erdung" }, icon = "Interface\\Icons\\Spell_Nature_GroundingTotem",
+		set = { layout = "top", distance = 195, x = 0, size = 120, needUsable = false, needRange = false, soundFile = MEDIA .. "totem_drum.ogg" } })
+	-- Kriegsdonner der Tauren, sobald das Ziel etwas Unterbrechbares zaubert. Wer kein Taure ist, kennt ihn nicht.
+	derive("interrupt", "race_warstomp", { pattern = L["Interrupt: %s"], id = 20549, fallback = "War Stomp", ids = { 20549 }, on = true,
+		names = { "War Stomp", "Kriegsdonner" }, icon = "Interface\\Icons\\Ability_WarStomp",
+		set = { layout = "top", distance = 195, x = 0, size = 120, needUsable = false, needRange = false, soundFile = MEDIA .. "earth_thud.ogg" } })
+	derive("clearcast", "sha_devastation", { pattern = L["%s active"], id = 30165, fallback = "Elemental Devastation", ids = { 30165, 29177, 29178 },
+		names = { "Elemental Devastation", "Elementare Verwüstung" }, icon = "Interface\\Icons\\Spell_Fire_ElementalDevastation",
+		set = { layout = "bottom", distance = 230, x = 120, size = 110, timer = true, soundFile = MEDIA .. "fire_whoosh.ogg" } })
+	-- Gift oder Krankheit auf dem Schamanen, die er selbst heilen kann. Welche Debuffs
+	-- zählen, entscheidet das Spiel über den Filter, auch im Kampf (wie bei Reinigen).
+	derive("purge", "sha_cleanse", { title = L["Poison or disease on you"], names = { "Cure Poison", "Vergiftung heilen", "Cure Disease", "Krankheit heilen" },
+		icon = "Interface\\Icons\\Spell_Nature_NullifyPoison",
+		def = { unit = "player", filter = "HARMFUL|RAID_PLAYER_DISPELLABLE", castIDs = { 526, 2870 } },
+		set = { layout = "top", distance = 350, x = 0, size = 110, soundFile = MEDIA .. "spell_break.ogg" } })
+	-- Kein Totem eines Elements steht: je Element ein Alarm, nur im Kampf.
+	for element, entry in ipairs({
+		{ "sha_totemfire", L["Fire totem"], "art_totem_fire", 10 },
+		{ "sha_totemearth", L["Earth totem"], "art_totem_earth", 4 },
+		{ "sha_totemwater", L["Water totem"], "art_totem_water", 20 },
+		{ "sha_totemair", L["Air totem"], "art_totem_air", 30 },
+	}) do
+		derive("swiftness", entry[1], { title = L["%s missing"]:format(entry[2]), texture = entry[3],
+			def = { kind = "totem", element = element, elementName = entry[2], minLevel = entry[4], requireKnown = false, useSpellbook = nil },
+			set = { layout = "bottom", distance = 300, x = (element - 2.5) * 72, size = 64, combatOnly = true, needTarget = false, lead = 0, pulse = false } })
+	end
+
+	-- Beim Laden kennt das Spiel die Namen mancher Zauber noch nicht: bei der Anmeldung noch einmal lesen.
+	function ns.refreshAddedTitles()
+		for _, entry in ipairs(added) do
+			local def, o = entry.def, entry.o
+			if def.titlePattern then
+				local name = gameName(def.titleID, def.titleFallback)
+				def.title, def.noteName = def.titlePattern:format(name), name
+				if entry.art then
+					for _, style in ipairs(STYLES) do
+						if TEXTURES[style[3] .. entry.art] then TEXTURES[style[3] .. entry.art].name = name end
+					end
+				end
+			end
+		end
+	end
 end
 
 local function inCombat()
@@ -3798,6 +3901,11 @@ function conditionMet(alert)
 	local combat = inCombat()
 	if alert.s.combatOnly and not combat then return false end
 	if not spellKnown(alert) then return false end
+	-- Manche Alarme gelten erst ab einer Stufe (das erste Totem eines Elements).
+	if alert.def.minLevel and type(UnitLevel) == "function" then
+		local level = UnitLevel("player")
+		if type(level) == "number" and not isSecret(level) and level < alert.def.minLevel then return false end
+	end
 	-- Feuertotem-Hinweis: Ohne Feuertotem ist die Feuernova nicht wirkbar. Genau dann soll das Totem-Bild erscheinen.
 	local hintTotem = alert.current ~= nil and alert.current.hints ~= nil and ns.Totems ~= nil and ns.Totems.IsActive(1) == false
 	if alert.s.needUsable and spellUsable(alert, hintTotem) == false then return false end
@@ -3854,6 +3962,8 @@ local function updateAlert(alert)
 		local met = conditionMet(alert)
 		-- Was außer den Bedingungen gelten muss: Waffe unverzaubert, Zauber bereit oder in der Vorlaufzeit.
 		local own = kind ~= "weapon" or (alert.weaponMissing == true and not ns.weaponCovered(alert))
+		-- Totem-Alarm: kein Totem dieses Elements steht; verrät das Spiel es nicht, bleibt er still
+		if kind == "totem" then own = ns.Totems ~= nil and ns.Totems.IsActive(alert.def.element) == false end
 		if kind == "ready" then
 			own = own and (ready == true or cooling)
 		elseif timed then
@@ -4116,7 +4226,7 @@ ns.applyLayers = applyLayers
 -- sehen ist, entscheidet im Kampf das Spiel und verrät es nicht.
 -------------------------------------------------------------------------------
 
-local OVERLAP_KINDS = { ready = true, weapon = true }
+local OVERLAP_KINDS = { ready = true, weapon = true, totem = true }
 local OVERLAP_FLOOR = 0.15 -- ganz verschwinden soll nichts
 local OVERLAP_NEAR = 0.6 -- Mitten näher als dieser Anteil der beiden Halbmesser: überdeckt
 
@@ -4257,7 +4367,7 @@ function Build(alert)
 		if not ensureContainerSupport() then return false end
 	end
 
-	local ok, err = pcall(kind == "ready" and buildReady or kind == "weapon" and buildPlain or kind == "stacks" and buildStacks or buildPresence, alert)
+	local ok, err = pcall(kind == "ready" and buildReady or (kind == "weapon" or kind == "totem") and buildPlain or kind == "stacks" and buildStacks or buildPresence, alert)
 	if not ok then
 		alert.initError = tostring(err)
 		disableCurrent(alert)
@@ -4527,6 +4637,7 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 	if event == "PLAYER_LOGIN" then
 		state.loginAt = GetTime and GetTime() or 0
+		if ns.refreshAddedTitles then pcall(ns.refreshAddedTitles) end
 		initDB()
 		if ns.Minimap then pcall(ns.Minimap.Init) end
 		-- Auf anderen Klassen bleibt das Addon still.
@@ -4647,6 +4758,7 @@ local function soundModes(alert)
 	if kind == "stacks" then return { "off", "stack" } end
 	if kind == "active" then return { "off", "added", "removed" } end
 	if kind == "ready" then return { "off", "added" } end
+	if kind == "totem" then return { "off" } end
 	return { "off", "removed" }
 end
 
@@ -5657,10 +5769,10 @@ ns.ALERT_DEFS = ALERT_DEFS
 -- untereinander. Die letzte Gruppe ohne Schlüssel nimmt den Rest auf, also die
 -- eigenen Alarme.
 ns.ALERT_GROUPS = {
-	{ name = L["Attacks & procs"], keys = { "maelstrom", "stormstrike", "firenova", "clearcast", "flurry" } },
-	{ name = L["Shocks"], keys = { "earthshock", "flameshock", "frostshock", "interrupt", "purge" } },
-	{ name = L["Shields & weapons"], keys = { "shield", "watershield", "weapon", "flametongue", "totemrange" } },
-	{ name = L["Cooldowns"], keys = { "farseer", "swiftness", "manatide", "riptide", "bloodfury", "berserking" } },
+	{ name = L["Attacks & procs"], keys = { "maelstrom", "stormstrike", "firenova", "clearcast", "flurry", "sha_chainlightning", "sha_devastation" } },
+	{ name = L["Shocks"], keys = { "earthshock", "flameshock", "frostshock", "interrupt", "purge", "sha_grounding", "race_warstomp" } },
+	{ name = L["Shields & weapons"], keys = { "shield", "watershield", "weapon", "flametongue", "totemrange", "sha_cleanse", "sha_totemfire", "sha_totemearth", "sha_totemwater", "sha_totemair" } },
+	{ name = L["Cooldowns"], keys = { "farseer", "swiftness", "manatide", "riptide", "sha_mastery", "bloodfury", "berserking" } },
 	{ name = L["Buffs from others"], keys = { "innervate", "powerinfusion", "protection", "freedom" } },
 	{ name = L["Custom alerts"] },
 }

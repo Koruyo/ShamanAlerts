@@ -1064,3 +1064,31 @@ L["Not there right now. It appears in the bar as soon as you wear or carry it."]
 L["Custom sound"] = "사용자 소리"
 L["Custom sound (path or file ID, Enter applies):"] = "사용자 소리 (경로 또는 파일 ID, Enter로 적용):"
 L["Type the path of your own sound file, for example Interface\\AddOns\\MySounds\\ding.ogg, or a file ID of the game. Put the file (OGG or MP3) into a folder of its own inside Interface\\AddOns, not into the folder of this addon, and restart the game once. The sound plays right away: if you hear nothing, the game did not find the file."] = "직접 준비한 소리 파일의 경로(예: Interface\\AddOns\\MySounds\\ding.ogg)나 게임의 파일 ID를 입력하세요. 파일(OGG 또는 MP3)은 이 애드온 폴더가 아니라 Interface\\AddOns 안의 별도 폴더에 넣고 게임을 한 번 다시 시작하세요. 소리는 바로 재생됩니다. 아무것도 들리지 않으면 게임이 파일을 찾지 못한 것입니다."
+
+-- 2.77.0: rows in the cooldown row of the totem bar
+L["Icons per row"] = "줄당 아이콘 수"
+L["all in one"] = "한 줄에 모두"
+L["After this many icons a new row begins. \"All in one\" keeps a single row. Every row is centred by itself."] = "아이콘이 이만큼 차면 새 줄이 시작됩니다. \"한 줄에 모두\"는 한 줄만 씁니다. 각 줄은 따로 가운데 정렬됩니다."
+L["Spacing of the icons"] = "아이콘 간격"
+L["The distance between the icons and between the rows."] = "아이콘 사이와 줄 사이의 간격입니다."
+L["Items in a row of their own"] = "아이템은 별도 줄에"
+L["Trinkets, potions and stones begin a new row behind the spells."] = "장신구, 물약, 돌은 주문 뒤에서 새 줄을 시작합니다."
+
+-- 2.77.0: more alerts: Lightning Mastery, Chain Lightning, Grounding Totem, War Stomp, Elemental Devastation, cleanse, totems missing
+L["%s ready"] = "%s 준비됨"
+L["Interrupt: %s"] = "차단: %s"
+L["%s active"] = "%s 활성"
+L["%s missing"] = "%s 없음"
+L["Poison or disease on you"] = "나에게 걸린 독 또는 질병"
+L["%s: warns in combat while none of your totems of this element is standing."] = "%s: 전투 중 이 원소의 토템이 하나도 없으면 알립니다."
+L["%s: appears as soon as your target casts something that can be interrupted and the spell is ready."] = "%s: 대상이 차단 가능한 주문을 시전하고 이 주문이 준비되면 나타납니다."
+L["%s: appears as soon as it is ready."] = "%s: 준비되면 나타납니다."
+L["%s: shows while it is active."] = "%s: 활성화된 동안 표시됩니다."
+L["The game itself picks every poison and disease on you that you can cure. This alert needs no aura ID."] = "내가 해제할 수 있는 독과 질병은 게임이 직접 골라냅니다. 이 경보에는 오라 ID가 필요 없습니다."
+L["This alert checks your totems directly and needs no aura."] = "이 경보는 토템을 직접 확인하며 오라가 필요 없습니다."
+L["Shows while you carry a poison or a disease that you can cure yourself. The game decides which ones count, in combat too."] = "스스로 해제할 수 있는 독이나 질병이 걸려 있는 동안 표시됩니다. 어떤 것이 해당되는지는 전투 중에도 게임이 결정합니다."
+
+-- 2.77.0: painted pictures for the supply warnings
+L["icon of the item"] = "아이템 아이콘"
+L["no picture"] = "그림 없음"
+L["What stands in front of the text: a picture made for the addon in one of three styles, the icon of the item from the game, or nothing. A supply of your own always shows the icon of its item."] = "문구 앞에 표시할 것: 애드온용으로 그린 세 가지 스타일 중 하나의 그림, 게임의 아이템 아이콘, 또는 없음. 직접 만든 보급품은 항상 해당 아이템의 아이콘을 보여 줍니다."

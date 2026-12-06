@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.77.0
+- Rows in the cooldown row at the totem bar: set how many icons stand in one row; after that
+  a new row begins further away from the bar, each row centred by itself. The spacing between
+  icons and rows can be set as well, and items (trinkets, potions, healthstone) can start a
+  row of their own behind the spells. All three are on the totem bar page next to the size
+  settings. By default everything stays in one row as before
+- Ten more alerts. War Stomp of the tauren appears as soon as your target casts something that
+  can be interrupted. The other nine start switched off: Lightning Mastery ready, Chain
+  Lightning ready, Grounding Totem as soon as your target casts, Elemental Devastation active,
+  "poison or disease on you" (the game picks what you can cure), and one alert per element
+  that warns in combat while no fire, earth, water or air totem is standing. Each has a
+  painted, a WoW-style and a plain picture
+- Supply warnings show a picture made for the addon instead of the item icon: water, food,
+  potions, bandages, ankh, totems, hearthstone, repair, bags and weapon stones, each in WoW
+  style, painted and plain. The supplies page has a list for it: one of the three styles, the
+  icon of the item as before, or no picture. Supplies of your own keep the icon of their item
+
 ## 2.76.0
 - Your own sound files: the sound tab of every alert and the supplies page have a field for a
   custom sound. Type the path of an OGG or MP3 file (for example

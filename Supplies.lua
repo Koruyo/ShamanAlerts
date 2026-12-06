@@ -400,7 +400,8 @@ local DEFAULTS = {
 	sound = true, -- Klänge überhaupt abspielen
 	pulse = true, -- Warnungen pulsieren lassen
 	size = 56,
-	icons = true, -- Symbol des Gegenstands vor dem Text
+	icons = true, -- ein Bild vor dem Text
+	art = "wow", -- welches: "wow", "art", "simple" (für das Addon gemalt) oder "item" (Symbol des Gegenstands)
 	x = 0, y = -60, -- oben in der Mitte
 }
 Supplies.DEFAULTS = DEFAULTS
@@ -709,6 +710,36 @@ local function playKind(kind)
 end
 Supplies.PlayKind = playKind
 
+-- Für diese Vorräte gibt es gemalte Bilder in drei Stilen: Media/<Stil>/supply_<Schlüssel>.tga.
+-- Eigene Vorräte haben keines und zeigen immer das Symbol ihres Gegenstands.
+local SUPPLY_ART = { water = true, food = true, healing = true, mana = true, bandage = true, ankh = true, totems = true, hearth = true,
+	repair = true, bags = true, stones = true, weaponstock = true, ammo = true, reagents = true, healthstone = true, shards = true }
+local ART_FOLDERS = { wow = "Wow", art = "Art", simple = "Simple" }
+Supplies.ART_ORDER = { "wow", "art", "simple", "item", "none" }
+Supplies.ART_NAMES = { wow = L["WoW style"], art = L["Painted"], simple = L["Simple"], item = L["icon of the item"], none = L["no picture"] }
+
+-- Das gemalte Bild eines Vorrats im gewählten Stil, oder nil: Dann zeigt die Warnung das Symbol des Gegenstands.
+function Supplies.Picture(kind)
+	local folder = settings and ART_FOLDERS[settings.art or "wow"]
+	if not folder or not kind or not SUPPLY_ART[kind.key] then return nil end
+	return MEDIA .. folder .. "\\supply_" .. kind.key .. ".tga"
+end
+
+-- Was vor dem Text steht, als ein Wert für die Auswahl im Optionsfenster
+function Supplies.ArtChoice()
+	if not settings.icons then return "none" end
+	return ART_FOLDERS[settings.art or "wow"] and settings.art or (settings.art == "item" and "item") or "wow"
+end
+function Supplies.SetArtChoice(choice)
+	if choice == "none" then
+		settings.icons = false
+	elseif Supplies.ART_NAMES[choice] then
+		settings.icons = true
+		settings.art = choice
+	end
+	Supplies.Update()
+end
+
 -- Bild des Vorrats: das Symbol eines passenden Gegenstands aus dem Spiel
 function Supplies.Icon(kind)
 	if type(kind.icon) == "number" then
@@ -858,7 +889,7 @@ function Supplies.Update()
 			-- nur ein Hinweis: kleiner und blasser
 			local size = math.max(14, math.floor(settings.size * 0.55 + 0.5))
 			setFont(fontString, size)
-			fontString.icon:SetSize(size, size)
+			fontString.iconSize = size
 			fontString:SetTextColor(color[1] * 0.8, color[2] * 0.8, color[3] * 0.8)
 			fontString:SetText(L["%s: only a weaker kind left (%d)"]:format(entry.info and entry.info.label or entry.kind.label, entry.older or 0))
 		else
@@ -866,7 +897,19 @@ function Supplies.Update()
 			fontString:SetText(entry.info and entry.info.text or entry.kind.text)
 		end
 		fontString:Show()
-		fontString.icon:SetTexture(Supplies.Icon(entry.info and entry.info.icon and entry.info or entry.kind))
+		-- Ein gemaltes Bild hat einen durchsichtigen Rand und darf deshalb größer sein als ein Symbol.
+		local picture = Supplies.Picture(entry.kind)
+		local iconSize = fontString.iconSize or settings.size
+		fontString.iconSize = nil
+		if picture then
+			fontString.icon:SetTexture(picture)
+			if fontString.icon.SetTexCoord then fontString.icon:SetTexCoord(0, 1, 0, 1) end
+			fontString.icon:SetSize(math.floor(iconSize * 1.5 + 0.5), math.floor(iconSize * 1.5 + 0.5))
+		else
+			fontString.icon:SetTexture(Supplies.Icon(entry.info and entry.info.icon and entry.info or entry.kind))
+			if fontString.icon.SetTexCoord then fontString.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+			fontString.icon:SetSize(iconSize, iconSize)
+		end
 		fontString.icon:SetShown(settings.icons)
 		width = math.max(width, fontString:GetStringWidth() or 0)
 	end

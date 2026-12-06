@@ -686,6 +686,7 @@ local DESCRIPTIONS = {
 	bloodfury = L["Appears as soon as Blood Fury (orc) is ready."],
 	berserking = L["Appears as soon as Berserking (troll) is ready."],
 }
+DESCRIPTIONS.sha_cleanse = L["Shows while you carry a poison or a disease that you can cure yourself. The game decides which ones count, in combat too."]
 local KIND_DESCRIPTIONS = {
 	active = L["Custom alert: appears while the aura is active."],
 	missing = L["Custom alert: appears while the aura is missing."],
@@ -1918,9 +1919,11 @@ local function createFrame()
 	end
 	local auraToggle = {}
 	auraToggle.Refresh = function()
-		local usesAura = selected.def.kind ~= "weapon" and not selected.def.anyAura
+		local usesAura = selected.def.kind ~= "weapon" and selected.def.kind ~= "totem" and not selected.def.anyAura
 		for _, region in ipairs(auraSection) do region:SetShown(usesAura) end
-		auraNote:SetText(selected.def.anyAura and L["The game itself shows every buff on the target that you can purge. This alert needs no aura ID."]
+		auraNote:SetText(selected.def.anyAura and selected.def.unit ~= "target" and L["The game itself picks every poison and disease on you that you can cure. This alert needs no aura ID."]
+			or selected.def.kind == "totem" and L["This alert checks your totems directly and needs no aura."]
+			or selected.def.anyAura and L["The game itself shows every buff on the target that you can purge. This alert needs no aura ID."]
 			or L["This alert checks the weapons directly and needs no aura."])
 		auraNote:SetShown(not usesAura)
 	end
@@ -2526,7 +2529,25 @@ local function createFrame()
 	end
 	supplyFlag(L["Play the sound"], "sound", 0, -532, L["Switches the sounds of all supply warnings on or off."])
 	supplyFlag(L["Pulse"], "pulse", 250, -532, L["Warnings pulse gently. Hints about a weaker kind never pulse."])
-	supplyFlag(L["Show the item's icon"], "icons", 500, -532, L["The icon of the item from the game stands in front of the text."])
+	-- Was vor dem Text steht: ein gemaltes Bild in einem von drei Stilen, das Symbol des Gegenstands oder nichts
+	local artButton = tip(addButton(supply, "", 216, 500, -532, function()
+		local order = S.ART_ORDER
+		local index = 1
+		for position, key in ipairs(order) do
+			if key == S.ArtChoice() then index = position end
+		end
+		S.SetArtChoice(order[index % #order + 1])
+		ns.RefreshOptions()
+	end), L["What stands in front of the text: a picture made for the addon in one of three styles, the icon of the item from the game, or nothing. A supply of your own always shows the icon of its item."], L["Picture"])
+	artButton.Refresh = function(self) self:SetText(L["Picture"] .. ": " .. S.ART_NAMES[S.ArtChoice()]) end
+	artButton.supplyArt = true
+	widgets[#widgets + 1] = artButton
+	addDropdown(artButton, choicesOf(S.ART_ORDER, S.ART_NAMES),
+		function() return S.ArtChoice() end,
+		function(key)
+			S.SetArtChoice(key)
+			ns.RefreshOptions()
+		end)
 	addSlider(supply, "SupplySize", L["Text size"], 4, -580, 24, 96, 2,
 		function(value) return ("%d"):format(value) end,
 		function() return S.settings.size end,
@@ -2692,7 +2713,17 @@ function ns.RefreshOptions(relocate)
 	local kind = selected.def.kind
 	view.title:SetText(selected.def.title)
 	view.kind:SetText(ns.KIND_NAMES[kind] or "")
-	view.desc:SetText(DESCRIPTIONS[selected.key] or KIND_DESCRIPTIONS[kind] or "")
+	-- Die 2.77 ergänzten Alarme bekommen ihren Satz aus ihrer Art und dem Namen ihres Zaubers.
+	local sentence = DESCRIPTIONS[selected.key]
+	if not sentence and not selected.def.custom then
+		local def = selected.def
+		local pattern = kind == "totem" and L["%s: warns in combat while none of your totems of this element is standing."]
+			or kind == "ready" and (def.defaults.needCasting and L["%s: appears as soon as your target casts something that can be interrupted and the spell is ready."] or L["%s: appears as soon as it is ready."])
+			or kind == "active" and L["%s: shows while it is active."]
+		local name = def.elementName or def.noteName
+		if pattern and name then sentence = (pattern:gsub("%%s", (name:gsub("%%", "%%%%")))) end
+	end
+	view.desc:SetText(sentence or KIND_DESCRIPTIONS[kind] or "")
 	for _, button in ipairs(view.tabs) do
 		local chosen = button.tabKey == activeTab
 		markChosen(button, chosen) -- der offene Reiter leuchtet und ist unterstrichen
@@ -2889,13 +2920,33 @@ function createTotemFrame(parent)
 		function(value) return value < 6 and L["automatic"] or ("%d"):format(value) end,
 		function() return t().hotkeySize or 0 end,
 		function(value) t().hotkeySize = value < 6 and 0 or value end)
+	-- Reihen: wie viele Symbole nebeneinander stehen, ihr Abstand, Gegenstände in eigener Reihe
+	local perRowSlider = tip(addSlider(window, "TotemCdPerRow", L["Icons per row"], COLUMN + 4, -258, 0, 12, 1,
+		function(value) return value < 1 and L["all in one"] or ("%d"):format(value) end,
+		function() return t().cdPerRow or 0 end,
+		function(value) t().cdPerRow = value end),
+		L["After this many icons a new row begins. \"All in one\" keeps a single row. Every row is centred by itself."])
+	perRowSlider:SetWidth(150)
+	local gapSlider = tip(addSlider(window, "TotemCdGap", L["Spacing of the icons"], COLUMN + 166, -258, 0, 20, 1,
+		function(value) return ("%d"):format(value) end,
+		function() return t().cdGap or 4 end,
+		function(value) t().cdGap = value end),
+		L["The distance between the icons and between the rows."])
+	gapSlider:SetWidth(150)
+	local itemRowCheck = tip(addCheck(window, L["Items in a row of their own"], COLUMN, -280,
+		function() return t().cdItemRow end,
+		function(value)
+			t().cdItemRow = value
+			totems.Apply()
+			ns.RefreshTotemOptions()
+		end), L["Trinkets, potions and stones begin a new row behind the spells."])
 
 	-- Die Zauber der Leiste als Symbole zum Anklicken. Die hellen stehen in der
 	-- Leiste, in ihrer Reihenfolge; die blassen dahinter bietet die Klasse noch an.
 	local PICK, PICK_GAP, PICK_COLUMNS = 30, 5, 9
-	local spellsLabel = addText(window, L["Spells in the bar: click to add or remove, right-click to move forward."], nil, COLUMN + 2, -244, 316)
+	local spellsLabel = addText(window, L["Spells in the bar: click to add or remove, right-click to move forward."], nil, COLUMN + 2, -314, 316)
 	local picker = CreateFrame("Frame", nil, window)
-	picker:SetPoint("TOPLEFT", window, "TOPLEFT", COLUMN + 4, -276)
+	picker:SetPoint("TOPLEFT", window, "TOPLEFT", COLUMN + 4, -346)
 	picker:SetSize(316, PICK)
 	picker.buttons = {}
 	local function showPick(self)

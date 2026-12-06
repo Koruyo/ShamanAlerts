@@ -1063,3 +1063,31 @@ L["Not there right now. It appears in the bar as soon as you wear or carry it."]
 L["Custom sound"] = "Свой звук"
 L["Custom sound (path or file ID, Enter applies):"] = "Свой звук (путь или ID файла, Enter применяет):"
 L["Type the path of your own sound file, for example Interface\\AddOns\\MySounds\\ding.ogg, or a file ID of the game. Put the file (OGG or MP3) into a folder of its own inside Interface\\AddOns, not into the folder of this addon, and restart the game once. The sound plays right away: if you hear nothing, the game did not find the file."] = "Введите путь к своему звуковому файлу, например Interface\\AddOns\\MySounds\\ding.ogg, или ID файла игры. Положите файл (OGG или MP3) в отдельную папку внутри Interface\\AddOns, не в папку этого аддона, и один раз перезапустите игру. Звук проигрывается сразу: если ничего не слышно, игра не нашла файл."
+
+-- 2.77.0: rows in the cooldown row of the totem bar
+L["Icons per row"] = "Значков в ряду"
+L["all in one"] = "все в одном"
+L["After this many icons a new row begins. \"All in one\" keeps a single row. Every row is centred by itself."] = "После такого числа значков начинается новый ряд. \"Все в одном\" оставляет один ряд. Каждый ряд выравнивается по центру отдельно."
+L["Spacing of the icons"] = "Расстояние между значками"
+L["The distance between the icons and between the rows."] = "Расстояние между значками и между рядами."
+L["Items in a row of their own"] = "Предметы в отдельном ряду"
+L["Trinkets, potions and stones begin a new row behind the spells."] = "Аксессуары, зелья и камни начинают новый ряд после заклинаний."
+
+-- 2.77.0: more alerts: Lightning Mastery, Chain Lightning, Grounding Totem, War Stomp, Elemental Devastation, cleanse, totems missing
+L["%s ready"] = "%s: готово"
+L["Interrupt: %s"] = "Прерывание: %s"
+L["%s active"] = "%s: активно"
+L["%s missing"] = "%s: отсутствует"
+L["Poison or disease on you"] = "Яд или болезнь на вас"
+L["%s: warns in combat while none of your totems of this element is standing."] = "%s: предупреждает в бою, пока не стоит ни один ваш тотем этой стихии."
+L["%s: appears as soon as your target casts something that can be interrupted and the spell is ready."] = "%s: появляется, как только цель произносит прерываемое заклинание и ваше заклинание готово."
+L["%s: appears as soon as it is ready."] = "%s: появляется, как только готово."
+L["%s: shows while it is active."] = "%s: отображается, пока активно."
+L["The game itself picks every poison and disease on you that you can cure. This alert needs no aura ID."] = "Игра сама выбирает каждый яд и болезнь на вас, которые вы можете снять. Этому оповещению не нужен ID ауры."
+L["This alert checks your totems directly and needs no aura."] = "Это оповещение проверяет ваши тотемы напрямую и не нуждается в ауре."
+L["Shows while you carry a poison or a disease that you can cure yourself. The game decides which ones count, in combat too."] = "Показывается, пока на вас яд или болезнь, которые вы можете снять сами. Какие считаются, решает игра, в бою тоже."
+
+-- 2.77.0: painted pictures for the supply warnings
+L["icon of the item"] = "значок предмета"
+L["no picture"] = "без изображения"
+L["What stands in front of the text: a picture made for the addon in one of three styles, the icon of the item from the game, or nothing. A supply of your own always shows the icon of its item."] = "Что стоит перед текстом: изображение, созданное для аддона, в одном из трёх стилей, значок предмета из игры или ничего. Собственный запас всегда показывает значок своего предмета."

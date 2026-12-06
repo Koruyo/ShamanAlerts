@@ -44,6 +44,9 @@ local DEFAULTS = {
 	cooldowns = true, -- Abklingzeiten wichtiger Totems als kleine Symbole an der Leiste
 	cdSize = 32,
 	cdSide = "TOP", -- wo die Symbole an der Leiste hängen: BOTTOM, TOP, LEFT, RIGHT
+	cdPerRow = 0, -- nach so vielen Symbolen beginnt eine neue Reihe (0 = alle in einer)
+	cdGap = 4, -- Abstand der Symbole untereinander
+	cdItemRow = false, -- Gegenstände beginnen hinter den Zaubern eine eigene Reihe
 	-- Namen aus dem Zauberbuch, durch Komma getrennt. Unbekannte Zauber bleiben weg.
 	itemRevision = 1, -- die Gegenstände stehen schon in der Liste (siehe Totems.Init); ein geladenes Profil behält seine Liste
 	cdSpells = L["Grounding Totem, Earthbind Totem, Mana Tide Totem"] .. ", #trinket1, #trinket2, #healpotion, #manapotion, #healthstone",
@@ -159,6 +162,30 @@ local function countdownText(cooldown)
 	end
 	return nil
 end
+
+-- Die Symbole der Abklingzeit-Reihe, verteilt auf Reihen: je Reihe die Nummern
+-- ihrer Symbole. Eine neue Reihe beginnt, wenn die eingestellte Zahl je Reihe
+-- voll ist, und auf Wunsch beim ersten Gegenstand hinter den Zaubern.
+local function cooldownRows()
+	local rows, row = {}, {}
+	local per = tonumber(settings.cdPerRow) or 0
+	local itemsBegun = false
+	for index, spell in ipairs(cdSpells) do
+		local newRow = per > 0 and #row >= per
+		if settings.cdItemRow and spell.extra and not itemsBegun then
+			itemsBegun = true
+			if #row > 0 then newRow = true end
+		end
+		if newRow then
+			rows[#rows + 1] = row
+			row = {}
+		end
+		row[#row + 1] = index
+	end
+	if #row > 0 then rows[#rows + 1] = row end
+	return rows
+end
+Totems.CooldownRows = cooldownRows
 
 -- Größe, Lage und Aussehen aller Plätze nach den Einstellungen
 local function layout()
@@ -408,7 +435,12 @@ end
 local function layoutCooldowns()
 	local size, count = settings.cdSize, #cdSpells
 	local side = settings.cdSide
-	local total = count * size + math.max(0, count - 1) * CD_GAP
+	local gap = settings.cdGap or CD_GAP
+	-- wo jedes Symbol steht: seine Reihe, sein Platz darin und wie lang die Reihe ist
+	local rows, place = cooldownRows(), {}
+	for line, row in ipairs(rows) do
+		for position, index in ipairs(row) do place[index] = { line = line, position = position, length = #row } end
+	end
 	-- Totem-Namen stehen unter den Symbolen der Leiste: Platz lassen.
 	local namesBelow = settings.showNames and settings.style ~= "bars"
 	for index = 1, math.max(count, #cdIcons) do
@@ -416,17 +448,20 @@ local function layoutCooldowns()
 		if index > count then
 			icon:Hide()
 		else
-			local along = (index - 1) * (size + CD_GAP) - (total - size) / 2
+			-- "along": Platz in der Reihe, jede Reihe für sich mittig. "out": wie weit die Reihe von der Leiste weg liegt.
+			local at = place[index]
+			local along = (at.position - 1) * (size + gap) - (at.length - 1) * (size + gap) / 2
+			local out = (at.line - 1) * (size + gap)
 			icon:SetSize(size, size)
 			icon:ClearAllPoints()
 			if side == "TOP" then
-				icon:SetPoint("BOTTOM", frame, "TOP", along, CD_OFFSET)
+				icon:SetPoint("BOTTOM", frame, "TOP", along, CD_OFFSET + out)
 			elseif side == "LEFT" then
-				icon:SetPoint("RIGHT", frame, "LEFT", -CD_OFFSET, -along)
+				icon:SetPoint("RIGHT", frame, "LEFT", -(CD_OFFSET + out), -along)
 			elseif side == "RIGHT" then
-				icon:SetPoint("LEFT", frame, "RIGHT", CD_OFFSET, -along)
+				icon:SetPoint("LEFT", frame, "RIGHT", CD_OFFSET + out, -along)
 			else
-				icon:SetPoint("TOP", frame, "BOTTOM", along, -(CD_OFFSET + (namesBelow and 14 or 0)))
+				icon:SetPoint("TOP", frame, "BOTTOM", along, -(CD_OFFSET + (namesBelow and 14 or 0) + out))
 			end
 			local spell = cdSpells[index]
 			icon.icon:SetTexture(spell.icon)
@@ -446,7 +481,7 @@ local function layoutCooldowns()
 	end
 	-- Der Hinweis beim Verschieben rückt über eine Reihe, die oben hängt.
 	frame.label:ClearAllPoints()
-	frame.label:SetPoint("BOTTOM", frame, "TOP", 0, 6 + ((side == "TOP" and count > 0) and (size + CD_OFFSET) or 0))
+	frame.label:SetPoint("BOTTOM", frame, "TOP", 0, 6 + ((side == "TOP" and count > 0) and (#rows * (size + gap) - gap + CD_OFFSET) or 0))
 end
 
 -- Läuft für den Zauber eine echte Abklingzeit? Die globale Abklingzeit zählt
@@ -1019,8 +1054,10 @@ local NUMBER_FIELDS = {
 	y = { "y", -4000, 4000 },
 	alpha = { "alpha", 0.1, 1 },
 	cdsize = { "cdSize", 12, 60 },
+	cdperrow = { "cdPerRow", 0, 20 },
+	cdgap = { "cdGap", 0, 30 },
 }
-local BOOLEAN_FIELDS = { enabled = "enabled", names = "showNames", empty = "showEmpty", cooldowns = "cooldowns", hotkeys = "hotkeys", locked = "locked", lock = "locked" }
+local BOOLEAN_FIELDS = { enabled = "enabled", names = "showNames", empty = "showEmpty", cooldowns = "cooldowns", hotkeys = "hotkeys", locked = "locked", lock = "locked", itemrow = "cdItemRow" }
 local CD_SIDE_WORDS = { bottom = "BOTTOM", unten = "BOTTOM", top = "TOP", oben = "TOP", left = "LEFT", links = "LEFT", right = "RIGHT", rechts = "RIGHT" }
 
 -- Setzt ein Feld aus dem Befehl /sha totem <Feld> <Wert>. Liefert false und einen Hinweis bei Fehlern.
