@@ -870,7 +870,7 @@ L["Not in instances"] = "인스턴스 제외"
 -- 2.58.0: Vorräte, Wiederholung je Vorrat
 L["A big warning with its own sound when something runs low that you should buy or take from the bank. Drinks, potions and food count what suits your level, you do not need to enter anything."] = "구매하거나 은행에서 꺼내야 할 물품이 떨어져 갈 때 전용 소리와 함께 큰 경고를 표시합니다. 음료, 물약, 음식은 레벨에 맞는 것을 자동으로 셉니다."
 L["Click a supply to set it up on the right."] = "보급품을 누르면 오른쪽에서 설정할 수 있습니다."
-L["Switches this warning on or off."] = "이 경고를 켜거나 끕니다."
+L["Switches this warning on or off. Below level 60 the built-in warnings start switched off."] = "이 경고를 켜거나 끕니다. 60레벨 미만에서는 기본 제공 경고가 처음에 꺼져 있습니다."
 L["free slots"] = "빈 칸"
 L["The warning appears as soon as you have this many or fewer."] = "이 수량 이하가 되면 경고가 나타납니다."
 L["Play"] = "재생"

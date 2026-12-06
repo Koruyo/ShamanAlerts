@@ -869,7 +869,7 @@ L["Not in instances"] = "Не в подземельях"
 -- 2.58.0: Vorräte, Wiederholung je Vorrat
 L["A big warning with its own sound when something runs low that you should buy or take from the bank. Drinks, potions and food count what suits your level, you do not need to enter anything."] = "Крупное предупреждение со своим звуком, когда заканчивается то, что нужно купить или взять из банка. Напитки, зелья и еда учитываются по вашему уровню, ничего вводить не нужно."
 L["Click a supply to set it up on the right."] = "Щёлкните припас, чтобы настроить его справа."
-L["Switches this warning on or off."] = "Включает или выключает это предупреждение."
+L["Switches this warning on or off. Below level 60 the built-in warnings start switched off."] = "Включает или выключает это предупреждение. До 60-го уровня встроенные предупреждения изначально выключены."
 L["free slots"] = "свободных ячеек"
 L["The warning appears as soon as you have this many or fewer."] = "Предупреждение появляется, как только у вас останется столько или меньше."
 L["Play"] = "Прослушать"

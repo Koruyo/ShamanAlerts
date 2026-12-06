@@ -128,8 +128,13 @@ local function itemCount(id)
 	return ok and plainNumber(count) or 0
 end
 
+-- Die Stufe steht beim Laden noch nicht fest (0) und ist im Kampf womöglich
+-- nicht lesbar: dann gilt die zuletzt gelesene.
+local knownLevel
 local function playerLevel()
-	return plainNumber(UnitLevel and UnitLevel("player")) or 1
+	local level = plainNumber(UnitLevel and UnitLevel("player"))
+	if level and level > 0 then knownLevel = level end
+	return knownLevel or 1
 end
 
 local function knowsSpell(id)
@@ -423,6 +428,10 @@ local loading, quietUntil = false, 0
 local QUIET_AFTER_LOADING = 3
 local SOUND_GAP = 2.5 -- Sekunden zwischen den Klängen verschiedener Vorräte
 
+-- Die eingebauten Warnungen sind ab Werk erst ab dieser Stufe an. Darunter
+-- bleibt alles aus, bis man es selbst einschaltet.
+Supplies.DEFAULT_LEVEL = 60
+
 local BUILT_IN = #Supplies.KINDS
 Supplies.BUILT_IN = BUILT_IN
 Supplies.MAX_CUSTOM = 6 -- so viele eigene Vorräte passen in die Liste
@@ -601,7 +610,19 @@ local function kindSettings(kind)
 		stored = {}
 		settings.kinds[kind.key] = stored
 	end
-	if type(stored.enabled) ~= "boolean" then stored.enabled = kind.enabled end
+	-- "auto": Der Schalter wurde nie angefasst und folgt der Voreinstellung, und
+	-- die gilt erst ab Stufe 60. Eigene Vorräte hat man selbst angelegt: die sind an.
+	if kind.custom then
+		stored.auto = nil
+		if type(stored.enabled) ~= "boolean" then stored.enabled = kind.enabled end
+	else
+		if type(stored.enabled) ~= "boolean" then stored.auto = true end
+		if stored.auto == true then
+			stored.enabled = kind.enabled == true and playerLevel() >= Supplies.DEFAULT_LEVEL
+		else
+			stored.auto = false
+		end
+	end
 	-- je Vorrat: nur außerhalb des Kampfes, nie in Dungeons, Schlachtzügen, Schlachtfeldern und Arenen
 	-- (aus 2.57.0 gilt der gemeinsame Schalter weiter, bis er je Vorrat geändert wird)
 	if type(stored.combatHide) ~= "boolean" then stored.combatHide = settings.combatHide ~= false end
@@ -625,6 +646,33 @@ local function kindSettings(kind)
 	return stored
 end
 Supplies.kindSettings = kindSettings
+
+-- Schaltet eine Warnung von Hand: ab da folgt sie nicht mehr der Voreinstellung.
+function Supplies.SetEnabled(kind, flag)
+	local stored = kindSettings(kind)
+	if kind.custom then stored.auto = nil else stored.auto = false end
+	stored.enabled = flag == true
+	return stored
+end
+
+-- Folgt der Schalter noch der Voreinstellung (unter Stufe 60 aus)?
+function Supplies.IsAuto(kind)
+	return kindSettings(kind).auto == true
+end
+
+-- Einmalig für Einstellungen von früher: Was noch auf der Voreinstellung steht,
+-- gilt als nie angefasst und folgt ab jetzt der Stufe.
+function Supplies.MigrateLevel(saved)
+	if saved.levelRevision == 1 then return end
+	saved.levelRevision = 1
+	for index = 1, BUILT_IN do
+		local kind = Supplies.KINDS[index]
+		local stored = saved.kinds[kind.key]
+		if type(stored) == "table" and type(stored.enabled) == "boolean" and stored.auto == nil then
+			stored.auto = stored.enabled == kind.enabled
+		end
+	end
+end
 
 -- Stand eines Vorrats: { kind, value, detail, applies, low }
 function Supplies.Check(kind)
@@ -1033,6 +1081,7 @@ function Supplies.Reset()
 	settings.kinds = {}
 	settings.custom = custom -- eigene Vorräte bleiben, nur ihre Einstellungen gehen zurück
 	settings.migrated265 = true
+	settings.levelRevision = 1
 	rebuildKinds()
 	for _, kind in ipairs(Supplies.KINDS) do kindSettings(kind) end
 	if frame then position() end
@@ -1052,6 +1101,7 @@ function Supplies.Init(db)
 	if type(settings.kinds) ~= "table" then settings.kinds = {} end
 	if type(settings.custom) ~= "table" then settings.custom = {} end
 	Supplies.Migrate265(settings)
+	Supplies.MigrateLevel(settings)
 	rebuildKinds()
 	for _, kind in ipairs(Supplies.KINDS) do kindSettings(kind) end
 	settings.combatHide, settings.instanceHide, settings.interval = nil, nil, nil -- steht jetzt je Vorrat
@@ -1317,10 +1367,10 @@ local function supplyCommand(rest)
 	end
 	local flag, number = onOff(value), tonumber((value or ""):gsub(",", "."), 10)
 	if flag ~= nil then
-		stored.enabled = flag
+		Supplies.SetEnabled(kind, flag)
 	elseif number and not kind.missing and number >= 0 and number <= kind.max then
 		stored.at = math.floor(number)
-		stored.enabled = true
+		Supplies.SetEnabled(kind, true)
 	else
 		return msg(kind.missing and L["Please enter on or off."] or (L["Please enter on, off or a number from 0 to %d."]):format(kind.max))
 	end

@@ -2306,10 +2306,10 @@ local function createFrame()
 			function(value)
 				local kind = kindAt()
 				if not kind then return end
-				S.kindSettings(kind).enabled = value
+				S.SetEnabled(kind, value)
 				S.Update()
 				ns.RefreshOptions()
-			end), L["Switches this warning on or off."])
+			end), L["Switches this warning on or off. Below level 60 the built-in warnings start switched off."])
 		enable:SetSize(20, 20)
 		enable.visibleIf = function() return kindAt() ~= nil end
 		local enableRefresh = enable.Refresh

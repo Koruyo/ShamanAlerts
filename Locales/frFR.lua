@@ -856,7 +856,7 @@ L["Not in instances"] = "Pas en instance"
 -- 2.58.0: Vorräte, Wiederholung je Vorrat
 L["A big warning with its own sound when something runs low that you should buy or take from the bank. Drinks, potions and food count what suits your level, you do not need to enter anything."] = "Un grand avertissement avec son propre son quand vous manquez de quelque chose à acheter ou à prendre à la banque. Boissons, potions et nourriture comptent ce qui convient à votre niveau, rien à saisir."
 L["Click a supply to set it up on the right."] = "Cliquez sur une provision pour la régler à droite."
-L["Switches this warning on or off."] = "Active ou désactive cet avertissement."
+L["Switches this warning on or off. Below level 60 the built-in warnings start switched off."] = "Active ou désactive cet avertissement. En dessous du niveau 60, les avertissements intégrés sont désactivés au départ."
 L["free slots"] = "emplacements libres"
 L["The warning appears as soon as you have this many or fewer."] = "L'avertissement apparaît dès que vous en avez autant ou moins."
 L["Play"] = "Écouter"

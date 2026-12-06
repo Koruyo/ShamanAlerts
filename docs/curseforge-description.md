@@ -36,7 +36,8 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
   water, ankh, mana potions, totems, hearthstone, weapon stones and repair, plus healing
   potions, food, bandages, full bags and up to six supplies of your own (arrows, reagents ...).
   Drinks, potions and food count what suits your level. Per supply: threshold, how often the
-  sound comes, in or out of combat, in or out of instances, specialization.
+  sound comes, in or out of combat, in or out of instances, specialization. The
+  built-in warnings are on by default from level 60; below that you switch on the ones you want.
 - **Totem bar** with your active totems and a row of cooldowns. Pick its spells by clicking
   their icons (Nature's Swiftness, Elemental Mastery, Stoneclaw Totem, your racial ability or
   any other spell). The row also shows your trinkets, the best healing and mana potion in
@@ -164,7 +165,8 @@ ist voll, der Flammenschock läuft gleich aus, Sturmschlag ist bereit, das Blitz
 - Alarme für Reinigen, Totem-Reichweite und Buffs von anderen (Anregen, Seele der Macht,
   Segen des Schutzes, Segen der Freiheit).
 - Vorräte: eine große Warnung mit eigenem Klang, wenn Wasser, Ankh, Manatränke, Totems,
-  Ruhestein, Wetzsteine oder die Haltbarkeit knapp werden, dazu bis zu sechs eigene Vorräte.
+  Ruhestein, Wetzsteine oder die Haltbarkeit knapp werden, dazu bis zu sechs eigene Vorräte. Die
+  eingebauten Warnungen sind ab Werk erst ab Stufe 60 an, darunter schaltet man sie selbst ein.
 - Ebenen: die Reihenfolge der Alarme per Ziehen festlegen und wählen, ob sie hinter oder vor
   Einheitenfenstern liegen.
 - 393 eigene Grafiken: gemalt, im Stil der WoW-Symbole und schlicht, dazu die Bilder anderer

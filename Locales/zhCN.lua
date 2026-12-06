@@ -869,7 +869,7 @@ L["Not in instances"] = "不在副本中"
 -- 2.58.0: Vorräte, Wiederholung je Vorrat
 L["A big warning with its own sound when something runs low that you should buy or take from the bank. Drinks, potions and food count what suits your level, you do not need to enter anything."] = "当需要购买或从银行取出的物品快用完时，显示带专属音效的大型警告。饮料、药水和食物会按你的等级自动计数，无需输入。"
 L["Click a supply to set it up on the right."] = "点击一项补给，在右侧进行设置。"
-L["Switches this warning on or off."] = "开启或关闭此警告。"
+L["Switches this warning on or off. Below level 60 the built-in warnings start switched off."] = "开启或关闭此警告。60级以下时，内置警告默认关闭。"
 L["free slots"] = "个空位"
 L["The warning appears as soon as you have this many or fewer."] = "数量不高于此值时出现警告。"
 L["Play"] = "播放"
