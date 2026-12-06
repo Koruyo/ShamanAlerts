@@ -1,6 +1,15 @@
 # Changelog
 
 ## 2.77.2
+- Guided tour: walks you through the options window in 15 steps, frames what it is talking
+  about and explains it in a box with Next and Back. It changes no setting. It introduces
+  itself once when the window is opened for the first time; after that it starts from the
+  page Help & diagnostics or with `/sha tour`
+- The options window can be scaled from 50 to 150 %: with a slider on the General page or by
+  dragging the grip at its bottom right corner. A right click on the grip goes back to 100 %
+- Optional modern look for the options window: flat and dark instead of the window frames of
+  the game. Choose it on the General page; it applies after the interface is reloaded.
+  Classic stays the default
 - Supply warnings: every built-in warning now starts switched off, at every level; switch on
   the ones you want on the supplies page. This replaces the rule of 2.77.1 (on from level
   60). Supplies of your own are on as before. Settings you already have stay as they are

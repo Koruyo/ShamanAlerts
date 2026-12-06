@@ -60,6 +60,192 @@ end
 local sink = { list = widgets, changed = changed }
 
 -------------------------------------------------------------------------------
+-- Aussehen und Größe des Fensters
+-- "classic" baut das Fenster aus den Vorlagen des Spiels, "modern" flach und
+-- dunkel aus eigenen Flächen. Das Aussehen steht fest, sobald das Fenster
+-- gebaut ist: Ein Wechsel braucht ein Neuladen der Oberfläche. Die Größe ist
+-- ein Maßstab für das ganze Fenster und gilt sofort.
+-------------------------------------------------------------------------------
+
+local skin = { modern = false }
+skin.SCALE_MIN, skin.SCALE_MAX = 0.5, 1.5
+skin.STYLES = { "classic", "modern" }
+skin.STYLE_NAMES = { classic = L["Classic"], modern = L["Modern"] }
+
+function skin.fill(frame, layer, r, g, b, a)
+	local texture = frame:CreateTexture(nil, layer)
+	texture:SetAllPoints(frame)
+	texture:SetColorTexture(r, g, b, a)
+	return texture
+end
+
+-- Ein Rand von einem Pixel um "target" (sonst um den Rahmen selbst)
+function skin.edge(frame, r, g, b, a, target, thickness)
+	target = target or frame
+	thickness = thickness or 1
+	local edges = {}
+	for index, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+		local line = frame:CreateTexture(nil, "BORDER")
+		line:SetColorTexture(r, g, b, a)
+		if side == "TOP" or side == "BOTTOM" then
+			line:SetHeight(thickness)
+			line:SetPoint(side .. "LEFT", target, side .. "LEFT", 0, 0)
+			line:SetPoint(side .. "RIGHT", target, side .. "RIGHT", 0, 0)
+		else
+			line:SetWidth(thickness)
+			line:SetPoint("TOP" .. side, target, "TOP" .. side, 0, 0)
+			line:SetPoint("BOTTOM" .. side, target, "BOTTOM" .. side, 0, 0)
+		end
+		edges[index] = line
+	end
+	return edges
+end
+
+function skin.button(parent)
+	local button = CreateFrame("Button", nil, parent)
+	button.plate = skin.fill(button, "BACKGROUND", 0.17, 0.18, 0.21, 1)
+	button.edges = skin.edge(button, 1, 1, 1, 0.16)
+	local hover = skin.fill(button, "HIGHLIGHT", 1, 0.82, 0, 0.16)
+	pcall(button.SetHighlightTexture, button, hover)
+	button:SetNormalFontObject("GameFontNormal")
+	button:SetHighlightFontObject("GameFontHighlight")
+	button:SetDisabledFontObject("GameFontDisable")
+	if button.SetPushedTextOffset then button:SetPushedTextOffset(1, -1) end
+	return button
+end
+
+function skin.check(parent)
+	local check = CreateFrame("CheckButton", nil, parent)
+	local box = check:CreateTexture(nil, "BACKGROUND")
+	box:SetPoint("TOPLEFT", check, "TOPLEFT", 4, -4)
+	box:SetPoint("BOTTOMRIGHT", check, "BOTTOMRIGHT", -4, 4)
+	box:SetColorTexture(0.09, 0.10, 0.12, 1)
+	check.box = box
+	check.edges = skin.edge(check, 1, 1, 1, 0.3, box)
+	local hover = check:CreateTexture(nil, "HIGHLIGHT")
+	hover:SetAllPoints(box)
+	hover:SetColorTexture(1, 0.82, 0, 0.18)
+	local mark = check:CreateTexture(nil, "ARTWORK")
+	mark:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3)
+	mark:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
+	mark:SetColorTexture(1, 0.82, 0, 1)
+	mark:Hide()
+	check.mark = mark
+	-- Der Haken folgt dem Zustand von Hand: So hängt er an keiner Vorlage.
+	local setChecked = check.SetChecked
+	check.SetChecked = function(self, value)
+		setChecked(self, value)
+		mark:SetShown(value and true or false)
+	end
+	check:SetScript("PostClick", function(self) mark:SetShown(self:GetChecked() and true or false) end)
+	return check
+end
+
+function skin.slider(name, parent)
+	local slider = CreateFrame("Slider", name, parent)
+	if slider.SetOrientation then slider:SetOrientation("HORIZONTAL") end
+	slider:EnableMouse(true)
+	local track = slider:CreateTexture(nil, "BACKGROUND")
+	track:SetHeight(4)
+	track:SetPoint("LEFT", slider, "LEFT", 0, 0)
+	track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
+	track:SetColorTexture(1, 1, 1, 0.16)
+	slider.track = track
+	local thumb = slider:CreateTexture(nil, "OVERLAY")
+	thumb:SetSize(10, 16)
+	thumb:SetColorTexture(1, 0.82, 0, 1)
+	if not pcall(slider.SetThumbTexture, slider, thumb) then
+		thumb:Hide()
+		pcall(slider.SetThumbTexture, slider, "Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+	end
+	return slider
+end
+
+function skin.editBox(parent)
+	local box = CreateFrame("EditBox", nil, parent)
+	if box.SetFontObject then box:SetFontObject("ChatFontNormal") end
+	skin.fill(box, "BACKGROUND", 0.07, 0.08, 0.10, 1)
+	skin.edge(box, 1, 1, 1, 0.2)
+	if box.SetTextInsets then box:SetTextInsets(5, 5, 0, 0) end
+	return box
+end
+
+-- Das Fenster selbst: dunkle Fläche, schmale Titelzeile, eigener Knopf zum Schließen
+function skin.window(window)
+	skin.fill(window, "BACKGROUND", 0.06, 0.065, 0.08, 0.97)
+	skin.edge(window, 0, 0, 0, 1)
+	local bar = window:CreateTexture(nil, "BORDER")
+	bar:SetColorTexture(0.12, 0.13, 0.16, 1)
+	bar:SetPoint("TOPLEFT", window, "TOPLEFT", 1, -1)
+	bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -1, -1)
+	bar:SetHeight(23)
+	local rule = window:CreateTexture(nil, "ARTWORK")
+	rule:SetColorTexture(1, 0.82, 0, 0.45)
+	rule:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 0)
+	rule:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+	rule:SetHeight(1)
+	local close = skin.button(window)
+	close:SetSize(22, 18)
+	close:SetPoint("TOPRIGHT", window, "TOPRIGHT", -4, -3)
+	close:SetText("X")
+	close:SetScript("OnClick", function() window:Hide() end)
+	window.modernClose = close
+end
+
+-- Setzt den Maßstab des Fensters; die linke obere Ecke bleibt, wo sie ist.
+function skin.applyScale(window, scale)
+	scale = tonumber(scale) or 1
+	scale = math.max(skin.SCALE_MIN, math.min(skin.SCALE_MAX, scale))
+	local old = window.GetScale and window:GetScale()
+	local left, top = window.GetLeft and window:GetLeft(), window.GetTop and window:GetTop()
+	window:SetScale(scale)
+	if type(old) == "number" and old > 0 and old ~= scale and type(left) == "number" and type(top) == "number" then
+		window:ClearAllPoints()
+		window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / scale, top * old / scale)
+	end
+	window.scale = scale
+	return scale
+end
+
+-- Griff unten rechts: Ziehen macht das Fenster größer oder kleiner.
+function skin.addGrip(window, width, height, onDone)
+	local grip = CreateFrame("Button", nil, window)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -3, 3)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	grip:SetFrameLevel((window:GetFrameLevel() or 0) + 20)
+	if grip.RegisterForClicks then grip:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+	-- Wohin die Ecke gezogen wurde, als Maßstab: die größere der beiden Richtungen
+	function grip.scaleAt(x, y, cornerX, cornerY, parentScale)
+		local wanted = math.max((x - cornerX) / width, (cornerY - y) / height) / parentScale
+		return math.floor(wanted * 100 + 0.5) / 100
+	end
+	grip:SetScript("OnMouseDown", function(self, button)
+		if button ~= "LeftButton" or not GetCursorPosition then return end
+		local parentScale = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+		local left, top, own = window:GetLeft(), window:GetTop(), window:GetScale()
+		if not (type(parentScale) == "number" and parentScale > 0 and type(left) == "number" and type(top) == "number" and type(own) == "number") then return end
+		local cornerX, cornerY = left * own * parentScale, top * own * parentScale
+		self.dragging = true
+		self:SetScript("OnUpdate", function()
+			local x, y = GetCursorPosition()
+			local wanted = self.scaleAt(x, y, cornerX, cornerY, parentScale)
+			if wanted ~= window.scale then skin.applyScale(window, wanted) end
+		end)
+	end)
+	grip:SetScript("OnMouseUp", function(self, button)
+		self:SetScript("OnUpdate", nil)
+		if button == "RightButton" then skin.applyScale(window, 1) end
+		if self.dragging or button == "RightButton" then onDone(window.scale) end
+		self.dragging = false
+	end)
+	window.grip = grip
+	return grip
+end
+
+-------------------------------------------------------------------------------
 -- Bausteine
 -------------------------------------------------------------------------------
 
@@ -86,7 +272,7 @@ local function addHeader(parent, text, x, y, width)
 end
 
 local function addButton(parent, text, width, x, y, onClick)
-	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	local button = skin.modern and skin.button(parent) or CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	button:SetSize(width, 22)
 	button.width = width
 	button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -99,6 +285,9 @@ end
 -- Ausgegraut heißt im Fenster sonst "geht gerade nicht", das passt nicht dazu.
 local function markChosen(button, chosen)
 	button.chosen = chosen and true or false
+	if button.plate then -- modern: die gewählte Fläche ist golden getönt
+		if chosen then button.plate:SetColorTexture(0.36, 0.30, 0.08, 1) else button.plate:SetColorTexture(0.17, 0.18, 0.21, 1) end
+	end
 	if chosen then
 		if button.LockHighlight then button:LockHighlight() end
 		if button.SetNormalFontObject then button:SetNormalFontObject("GameFontHighlight") end
@@ -152,7 +341,7 @@ end
 -- ist bei genau dieser Alarm-Art ausgeblendet.
 local function addSlider(parent, key, labelText, x, y, minimum, maximum, step, formatValue, get, set, kind)
 	local name = FRAME_NAME .. key
-	local slider = CreateFrame("Slider", name, parent, "OptionsSliderTemplate")
+	local slider = skin.modern and skin.slider(name, parent) or CreateFrame("Slider", name, parent, "OptionsSliderTemplate")
 	slider:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
 	slider:SetSize(170, 17)
 	slider:SetMinMaxValues(minimum, maximum)
@@ -190,7 +379,7 @@ local function addSlider(parent, key, labelText, x, y, minimum, maximum, step, f
 end
 
 local function addCheck(parent, text, x, y, get, set, kind)
-	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+	local check = skin.modern and skin.check(parent) or CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	check:SetSize(24, 24)
 	check:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
 	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -207,7 +396,7 @@ local function addCheck(parent, text, x, y, get, set, kind)
 end
 
 local function addEditBox(parent, width, x, y, onEnter)
-	local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+	local box = skin.modern and skin.editBox(parent) or CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
 	box:SetSize(width, 20)
 	box:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 4, y)
 	box:SetAutoFocus(false)
@@ -872,9 +1061,182 @@ local function refreshSidebar()
 	end
 end
 
+-------------------------------------------------------------------------------
+-- Geführte Tour: geht Schritt für Schritt durch das Fenster. Jeder Schritt
+-- öffnet seine Seite, rahmt ein, worum es geht, und erklärt es in einem Kasten.
+-- Die Tour ändert keine Einstellung.
+-------------------------------------------------------------------------------
+
+local tour = { index = 0, count = 0, active = false, WIDTH = 380 }
+
+-- Die Schritte: { title, text, rect = { x, y, Breite, Höhe } ab der linken oberen
+-- Ecke des Fensters, go = öffnet die Seite, when = gilt der Schritt hier? }
+function tour.steps()
+	if tour.list then return tour.list end
+	local listEnd = LIST_TOP - MAX_ROWS * ROW_H
+	local pageRect = { CONTENT_X - 8, -27, CONTENT_W + 16, PAGE_H - 2 }
+	local tabRect = { CONTENT_X - 8, -90, CONTENT_W + 16, PAGE_H - 102 }
+	local barText = ns.barText or function(text) return text end
+	local function hasAlerts() return true end
+	local function alerts()
+		selectAlert(selected or ns.alerts[1])
+	end
+	local function tab(key)
+		return function()
+			alerts()
+			activeTab = key
+			ns.RefreshOptions()
+		end
+	end
+	local list = {
+		{ title = L["Guided tour"],
+			text = L["This tour shows you the options window step by step. Next and Back take you through it, End tour closes it. It changes none of your settings. You can start it again at any time on the page Help & diagnostics."] },
+		{ title = L["Class"], rect = { SIDE_X - 9, 0, SIDE_W + 34, 25 }, go = alerts,
+			when = function() return view.classButton ~= nil end,
+			text = L["Here you choose whose alerts, supplies and cooldown bar the window shows. That way you can set up every class without logging over."] },
+		{ title = L["The alerts"], rect = { SIDE_X - 3, LIST_TOP + 3, SIDE_W + 6, MAX_ROWS * ROW_H + 6 }, go = alerts, when = hasAlerts,
+			text = L["On the left are the alerts of the class. A click opens an alert, a right click switches it on or off. The dot in front shows its state. The mouse wheel scrolls the list."] },
+		{ title = L["+ New alert"], rect = { SIDE_X - 3, listEnd - 15, SIDE_W + 6, 28 }, go = alerts,
+			text = L["Creates an alert of your own for any buff, debuff or spell. You choose its kind, its name and its looks."] },
+		{ title = L["The chosen alert"], rect = { CONTENT_X - 8, -27, CONTENT_W + 16, 62 }, go = alerts, when = hasAlerts,
+			text = L["At the top you see what the chosen alert does. The checkbox on the right switches it on or off; its settings are kept."] },
+	}
+	local tabTexts = {
+		look = L["Graphics: the picture of the alert, its size, colour and opacity. Instead of a picture it can show the icon of the spell."],
+		layout = L["Layout: where the graphic stands around your character. While this window is open you can also drag the graphic with the mouse."],
+		rules = L["Conditions: when the alert may appear, for example only in combat, only with a target, below a health value or only in one specialization."],
+		sound = L["Sound: which sound the alert plays and when. You can also enter a sound file of your own."],
+		aura = L["Spell & aura: which spell or which buff the alert watches. You need this mostly for alerts of your own."],
+	}
+	for _, entry in ipairs(TABS) do
+		if tabTexts[entry.key] then
+			list[#list + 1] = { title = entry.name, rect = tabRect, go = tab(entry.key), when = hasAlerts, tab = entry.key, text = tabTexts[entry.key] }
+		end
+	end
+	list[#list + 1] = { title = L["Test and reset"], rect = { CONTENT_X - 8, -(PAGE_H - 6), CONTENT_W + 16, 32 }, go = alerts, when = hasAlerts,
+		text = L["Test shows the alert for three seconds with its sound. Reset puts this one alert back to its defaults."] }
+	local pageTexts = {
+		totems = barText(L["On this page you set up the totem bar: which cooldowns it shows as icons, its size, its rows and where it stands. Click an icon to add or remove it; Preset fills in a suggestion."]),
+		supplies = L["Supplies: a big warning when water, potions, reagents or other things run low. Every warning starts switched off: tick the ones you want and click a name to set it up on the right."],
+		general = L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."],
+		profiles = L["Profiles & sharing: save your setup under a name, load it again or pass it on to others as text."],
+		help = L["Help & diagnostics: the commands, a recording for troubleshooting and the reset of everything. The guided tour starts here again."],
+	}
+	for index, entry in ipairs(PAGES) do
+		if pageTexts[entry.key] then
+			list[#list + 1] = { rect = pageRect, page = entry.key, text = pageTexts[entry.key],
+				-- der Name, unter dem die Seite links in der Liste steht
+				title = function()
+					local row = view.pageRows and view.pageRows[index]
+					return (row and row.label and row.label:GetText()) or entry.name
+				end,
+				go = function() showPage(entry.key) end,
+				when = function() return entry.key ~= "totems" or (ns.Totems ~= nil and ns.Totems.settings ~= nil) end }
+		end
+	end
+	tour.list = list
+	return list
+end
+
+function tour.stop()
+	tour.active = false
+	if tour.box then
+		tour.box:Hide()
+		tour.spot:Hide()
+	end
+end
+
+-- Rahmen um das Erklärte und der Kasten mit dem Text, beide über allem im Fenster
+function tour.build()
+	if tour.box then return end
+	local level = frame:GetFrameLevel() or 0
+	local spot = CreateFrame("Frame", nil, frame)
+	spot:SetFrameLevel(level + 40)
+	skin.fill(spot, "BACKGROUND", 1, 0.82, 0, 0.05)
+	skin.edge(spot, 1, 0.82, 0, 0.95, nil, 2)
+	spot:Hide()
+	tour.spot = spot
+	local box = CreateFrame("Frame", nil, frame)
+	box:SetFrameLevel(level + 60)
+	box:SetSize(tour.WIDTH, 170)
+	box:EnableMouse(true) -- Klicks auf den Kasten gehen nicht auf das, was darunter liegt
+	skin.fill(box, "BACKGROUND", 0.05, 0.055, 0.07, 0.98)
+	skin.edge(box, 1, 0.82, 0, 0.9)
+	box:Hide()
+	tour.box = box
+	tour.title = addText(box, "", "GameFontNormalLarge", 12, -10)
+	tour.counter = box:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	tour.counter:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -14)
+	tour.body = addText(box, "", "GameFontHighlight", 12, -38, tour.WIDTH - 24)
+	if tour.body.SetJustifyV then tour.body:SetJustifyV("TOP") end
+	if tour.body.SetSpacing then tour.body:SetSpacing(2) end
+	local function place(button, point, x)
+		button:ClearAllPoints()
+		button:SetPoint(point, box, point, x, 10)
+		return button
+	end
+	tour.endButton = place(addButton(box, L["End tour"], 120, 0, 0, tour.stop), "BOTTOMLEFT", 10)
+	tour.nextButton = place(addButton(box, L["Next"], 100, 0, 0, function()
+		if tour.index >= tour.count then tour.stop() else tour.show(tour.index + 1) end
+	end), "BOTTOMRIGHT", -10)
+	tour.backButton = place(addButton(box, L["Back"], 100, 0, 0, function() tour.show(tour.index - 1) end), "BOTTOMRIGHT", -116)
+end
+
+function tour.show(index)
+	if not frame then return end
+	local steps = {}
+	for _, step in ipairs(tour.steps()) do
+		if not step.when or step.when() then steps[#steps + 1] = step end
+	end
+	tour.build()
+	index = math.max(1, math.min(#steps, tonumber(index) or 1))
+	local step = steps[index]
+	tour.index, tour.count, tour.active, tour.step = index, #steps, true, step
+	if step.go then step.go() end
+	tour.title:SetText(type(step.title) == "function" and step.title() or step.title)
+	tour.counter:SetText(L["Step %d of %d"]:format(index, #steps))
+	tour.body:SetText(step.text)
+	if tour.backButton.SetEnabled then tour.backButton:SetEnabled(index > 1) end
+	tour.nextButton:SetText(index == #steps and L["Done"] or L["Next"])
+	local height = tour.body.GetStringHeight and tour.body:GetStringHeight()
+	tour.box:SetHeight(((type(height) == "number" and height > 0) and height or 90) + 88)
+	tour.box:ClearAllPoints()
+	if step.rect then
+		local x, y, width, tall = step.rect[1], step.rect[2], step.rect[3], step.rect[4]
+		tour.spot:ClearAllPoints()
+		tour.spot:SetPoint("TOPLEFT", frame, "TOPLEFT", x, y)
+		tour.spot:SetSize(width, tall)
+		tour.spot:Show()
+		-- Der Kasten steht neben dem, was er erklärt: rechts neben der Liste, sonst unten rechts auf der Seite.
+		if x < CONTENT_X - 20 then
+			tour.box:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_X + 30, math.max(math.min(-110, y), -(HEIGHT - 280)))
+		else
+			tour.box:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -26, 56)
+		end
+	else
+		tour.spot:Hide()
+		tour.box:SetPoint("CENTER", frame, "CENTER", 0, 40)
+	end
+	tour.box:Show()
+end
+
+function tour.start()
+	if not ns.db then return end
+	if not (frame and frame:IsShown()) then ns.ToggleOptions(true) end
+	if frame then tour.show(1) end
+end
+ns.tour = tour
+ns.StartTour = tour.start
+if ns.commands then ns.commands.tour = function() tour.start() end end
+
 local function createFrame()
-	local ok, window = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "BasicFrameTemplateWithInset")
-	if not ok or not window then
+	skin.modern = ns.db ~= nil and ns.db.optionsStyle == "modern"
+	local ok, window
+	if not skin.modern then ok, window = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "BasicFrameTemplateWithInset") end
+	if skin.modern then
+		window = CreateFrame("Frame", FRAME_NAME, UIParent)
+		skin.window(window)
+	elseif not ok or not window then
 		window = CreateFrame("Frame", FRAME_NAME, UIParent)
 		local background = window:CreateTexture(nil, "BACKGROUND")
 		background:SetAllPoints(window)
@@ -884,6 +1246,12 @@ local function createFrame()
 	end
 	window:Hide()
 	window:SetSize(WIDTH, HEIGHT)
+	window.modern = skin.modern
+	skin.applyScale(window, ns.db and ns.db.optionsScale or 1)
+	tip(skin.addGrip(window, WIDTH, HEIGHT, function(scale)
+		ns.db.optionsScale = scale
+		ns.RefreshOptions()
+	end), L["Drag to make the window bigger or smaller. A right click puts it back to 100 %."], L["Window size"])
 	window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -60)
 	window:SetFrameStrata("DIALOG")
 	window:SetToplevel(true)
@@ -1966,6 +2334,11 @@ local function createFrame()
 		confirm(L["Really reset all ShamanAlerts settings?"], function() ns.commands.reset("") end)
 	end)
 
+	addHeader(help, L["Guided tour"], 0, -466, CONTENT_W)
+	addText(help, L["Walks you through the options window step by step and explains every page. It changes none of your settings."], nil, 0, -490, CONTENT_W)
+	local tourButton = addButton(help, L["Start the tour"], 190, 0, -514, function() tour.start() end)
+	tourButton.tourStart = true
+
 	-- Seite "Ebenen": alle Alarme in der Reihenfolge, in der sie übereinander liegen ----
 	local layers = CreateFrame("Frame", nil, window)
 	layers:SetPoint("TOPLEFT", window, "TOPLEFT", CONTENT_X, -28)
@@ -2240,6 +2613,42 @@ local function createFrame()
 		function(value)
 			if ns.Minimap then ns.Minimap.SetShown(value) end
 		end), L["A left click on the button opens this window, a right click the page of the totem bar. The addon is also listed in the addon menu of the minimap and under Options > AddOns."])
+	-- Dieses Fenster: Größe und Aussehen
+	sink.changed = function() end
+	addHeader(general, L["This window"], 0, -442, CONTENT_W)
+	local scaleSlider = tip(addSlider(general, "WindowScale", L["Window size"], 4, -482, skin.SCALE_MIN * 100, skin.SCALE_MAX * 100, 5,
+		function(value) return ("%d %%"):format(value) end,
+		function() return math.floor((ns.db.optionsScale or 1) * 100 + 0.5) end,
+		function(value)
+			ns.db.optionsScale = value / 100
+			-- Während des Ziehens bliebe der Regler nicht unter der Maus: erst beim Loslassen.
+			if not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) then skin.applyScale(window, ns.db.optionsScale) end
+		end),
+		L["Makes the whole options window bigger or smaller. You can also drag the corner at the bottom right of the window."])
+	scaleSlider:SetScript("OnMouseUp", function() skin.applyScale(window, ns.db.optionsScale or 1) end)
+	local function setLook(style)
+		if style == ns.db.optionsStyle then return end
+		ns.db.optionsStyle = style
+		ns.RefreshOptions()
+		if (style == "modern") ~= skin.modern then
+			confirm(L["The new look applies after the interface is reloaded. Reload now?"], function()
+				local reload = (C_UI and C_UI.Reload) or ReloadUI
+				if reload then reload() end
+			end)
+		end
+	end
+	local lookButton = tip(addButton(general, "", 318, 326, -476, function()
+		setLook(ns.db.optionsStyle == "modern" and "classic" or "modern")
+	end), L["Classic uses the window frames of the game. Modern is flat and dark. The change applies after the interface is reloaded."])
+	lookButton.Refresh = function(self) self:SetText(L["Look: "] .. skin.STYLE_NAMES[ns.db.optionsStyle == "modern" and "modern" or "classic"]) end
+	lookButton.windowLook = true
+	widgets[#widgets + 1] = lookButton
+	addDropdown(lookButton, choicesOf(skin.STYLES, skin.STYLE_NAMES), function() return ns.db.optionsStyle end, setLook)
+	local lookHint = addText(general, "", "GameFontDisableSmall", 326, -504, 318)
+	lookHint.Refresh = function(self)
+		self:SetText(((ns.db.optionsStyle == "modern") ~= skin.modern) and L["Applies after reloading (/reload)."] or "")
+	end
+	widgets[#widgets + 1] = lookHint
 	sink = alertSink
 
 	-- Seite "Vorräte": große Warnung, wenn Wasser, Ankh und anderes knapp werden ----
@@ -2737,6 +3146,7 @@ local function createFrame()
 		showPage()
 	end)
 	window:SetScript("OnHide", function()
+		tour.stop()
 		ns.setMoving(nil)
 		ns.flushScheduledBuilds()
 		-- gibt die Totem-Leiste wieder frei, falls ihre Seite offen war
@@ -2800,6 +3210,11 @@ function ns.ToggleOptions(forceShow)
 	if forceShow or not frame:IsShown() then
 		activePage = "alerts"
 		if frame:IsShown() then showPage() else frame:Show() end
+		-- Beim allerersten Öffnen stellt sich die Tour vor; ein Klick beendet sie.
+		if ns.db.tourSeen == false then
+			ns.db.tourSeen = true
+			tour.show(1)
+		end
 	else
 		frame:Hide()
 	end

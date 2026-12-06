@@ -4585,6 +4585,11 @@ local function initDB()
 	if not ns.STRATA_NAMES[db.strata] then db.strata = "MEDIUM" end -- Schicht aller Alarme
 	-- Um diesen Anteil wird eine Grafik blasser je Grafik, die vor ihr liegt und sie überdeckt (0 = aus)
 	if type(db.overlapDim) ~= "number" or db.overlapDim < 0 or db.overlapDim > 0.8 then db.overlapDim = 0.3 end
+	-- Das Optionsfenster: Maßstab (0.5 bis 1.5) und Aussehen ("classic" mit den Rahmen des Spiels, "modern" flach und dunkel)
+	if type(db.optionsScale) ~= "number" or db.optionsScale < 0.5 or db.optionsScale > 1.5 then db.optionsScale = 1 end
+	if db.optionsStyle ~= "modern" then db.optionsStyle = "classic" end
+	-- Die geführte Tour stellt sich beim ersten Öffnen des Fensters einmal vor
+	if type(db.tourSeen) ~= "boolean" then db.tourSeen = false end
 	-- Ein Zwischenstand von 2.52 hatte einen gemeinsamen Schalter für Grafiken und
 	-- Abklingzeit-Reihe und übernahm dabei den der Reihe. Das wird zurückgestellt.
 	if db.hotkeys == true and type(db.totems) == "table" and db.totems.hotkeys == nil and db.totems.enabled ~= nil then
@@ -5335,6 +5340,7 @@ local function printHelp()
 	print(L["     Custom alerts: title, kind (active, missing, stacks, ready), unit (player, target), auratype (buff, debuff, mine), timer"])
 	print(L["  /sha scan - list your buffs and your debuffs on the target with their IDs"])
 	print(L["  /sha minimap [on|off] - show or hide the minimap button"])
+	print(L["  /sha tour - guided tour through the options window"])
 	print(L["  /sha hotkeys [on|off|bottomright|top|center ...] - show the key of the spell at the graphics; /sha totem hotkeys on for the cooldown icons"])
 	print(L["  /sha reach [on|off] - show all alerts fainter while no target is in attack range (per alert: reachdim)"])
 	print(L["  /sha fade <seconds> - let the graphics fade out after combat or without a target instead of vanishing (0 = off)"])
