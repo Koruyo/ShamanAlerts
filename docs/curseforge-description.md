@@ -1,5 +1,15 @@
 ![ShamanAlerts](https://raw.githubusercontent.com/Koruyo/ShamanAlerts/main/assets/banner.png)
 
+> **ShamanAlerts has a successor: [ClassAlerts](https://www.curseforge.com/wow/addons/classalerts).**
+> ClassAlerts brings the same alerts to all nine classes, with everything ShamanAlerts does for
+> the shaman. There is no hurry to switch: both addons are maintained side by side for the time
+> being. New features go into ClassAlerts first, and ShamanAlerts keeps getting fixes and the
+> shaman features that fit it.
+>
+> To switch, install ClassAlerts next to ShamanAlerts, open `/cla`, go to the profile page and
+> click **Import from ShamanAlerts**. It takes over your shaman alerts, the totem bar and your
+> saved profiles. Then switch ShamanAlerts off.
+
 ## Keep your eyes on the fight
 
 ShamanAlerts shows large, glowing symbols next to your character at the moment something
@@ -129,6 +139,13 @@ were computed for ShamanAlerts.
 ---
 
 ## Deutsch
+
+> **ShamanAlerts hat einen Nachfolger: [ClassAlerts](https://www.curseforge.com/wow/addons/classalerts).**
+> ClassAlerts bringt dieselben Alarme für alle neun Klassen und kann für den Schamanen alles,
+> was ShamanAlerts kann. Es eilt nicht: Beide Addons werden vorerst nebeneinander gepflegt.
+> Neues kommt zuerst in ClassAlerts, ShamanAlerts bekommt weiter Fehlerbehebungen und die
+> Schamanen-Funktionen, die dazu passen. Zum Umsteigen ClassAlerts dazu installieren, `/cla`
+> öffnen und auf der Profil-Seite **Aus ShamanAlerts übernehmen** klicken.
 
 **Alarme rund um den Charakter für Verstärker-Schamanen.** ShamanAlerts zeigt große, leuchtende
 Symbole neben deinem Charakter, sobald etwas deine Aufmerksamkeit braucht: Waffe des Mahlstroms
