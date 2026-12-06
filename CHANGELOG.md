@@ -15,7 +15,12 @@
 - Supply warnings show a picture made for the addon instead of the item icon: water, food,
   potions, bandages, ankh, totems, hearthstone, repair, bags and weapon stones, each in WoW
   style, painted and plain. The supplies page has a list for it: one of the three styles, the
-  icon of the item as before, or no picture. Supplies of your own keep the icon of their item
+  icon of the item as before, or no picture. The picture follows what is actually missing:
+  mana oil, wizard oil, a sharpening stone or a weightstone
+- Supplies of your own get a picture too: pick one from a list on the supplies page (the
+  pictures of the built-in supplies and sixteen more such as poison, elixir, scroll, rune,
+  candle, powder, key, bomb, pet food, gem), keep the icon of the first item, or type the
+  path of an icon of the game or of your own file
 
 ## 2.76.0
 - Your own sound files: the sound tab of every alert and the supplies page have a field for a

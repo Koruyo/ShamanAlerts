@@ -191,22 +191,22 @@ end
 -- Wiederherstellung Manaöl. Der Elementarwetzstein passt auf jede Nahkampfwaffe.
 local WEAPON_SUPPLIES = {
 	sharp = {
-		label = L["Sharpening stones"], text = L["Buy sharpening stones!"], apply = L["Apply a sharpening stone!"], icon = 12404,
+		label = L["Sharpening stones"], text = L["Buy sharpening stones!"], apply = L["Apply a sharpening stone!"], icon = 12404, art = "sharp",
 		ladder = { 1, 15, 25, 35, 45 },
 		items = { { 2862, 1 }, { 2863, 15 }, { 2871, 25 }, { 7964, 35 }, { 12404, 45 }, { 18262, 45 } },
 	},
 	blunt = {
-		label = L["Weightstones"], text = L["Buy weightstones!"], apply = L["Apply a weightstone!"], icon = 12643,
+		label = L["Weightstones"], text = L["Buy weightstones!"], apply = L["Apply a weightstone!"], icon = 12643, art = "blunt",
 		ladder = { 1, 15, 25, 35, 45 },
 		items = { { 3239, 1 }, { 3240, 15 }, { 3241, 25 }, { 7965, 35 }, { 12643, 45 }, { 18262, 45 } },
 	},
 	wizard = {
-		label = L["Wizard oil"], text = L["Buy wizard oil!"], apply = L["Apply wizard oil!"], icon = 20749,
+		label = L["Wizard oil"], text = L["Buy wizard oil!"], apply = L["Apply wizard oil!"], icon = 20749, art = "wizardoil",
 		ladder = { 5, 15, 30, 45 },
 		items = { { 20744, 5 }, { 20746, 15 }, { 20750, 30 }, { 20749, 45 } },
 	},
 	mana = {
-		label = L["Mana oil"], text = L["Buy mana oil!"], apply = L["Apply mana oil!"], icon = 20748,
+		label = L["Mana oil"], text = L["Buy mana oil!"], apply = L["Apply mana oil!"], icon = 20748, art = "manaoil",
 		ladder = { 20, 30, 45 },
 		items = { { 20745, 20 }, { 20747, 30 }, { 20748, 45 } },
 	},
@@ -364,7 +364,7 @@ Supplies.KINDS = {
 					if state == false then
 						absent[#absent + 1] = slot == 16 and L["main hand"] or L["off hand"]
 						local family = WEAPON_SUPPLIES[weaponSupply(slot) or ""]
-						if family and not info then info = { text = family.apply, icon = family.icon } end
+						if family and not info then info = { text = family.apply, icon = family.icon, art = family.art } end
 					end
 				end
 			end
@@ -390,7 +390,7 @@ Supplies.KINDS = {
 				end
 			end
 			if not best then return nil end
-			return best.total, best.family.label, best.older, { text = best.family.text, icon = best.family.icon, label = best.family.label }
+			return best.total, best.family.label, best.older, { text = best.family.text, icon = best.family.icon, label = best.family.label, art = best.family.art }
 		end,
 	},
 }
@@ -522,6 +522,7 @@ local function rebuildKinds()
 	for _, spec in ipairs(settings.custom) do
 		if type(spec.text) ~= "string" or spec.text == "" then spec.text = L["Buy supplies!"] end
 		if type(spec.items) ~= "table" then spec.items = {} end
+		if type(spec.picture) ~= "string" then spec.picture = "" end
 		local kind = customKinds[spec] or customKind(spec)
 		customKinds[spec] = kind
 		kind.text, kind.label = spec.text, spec.text
@@ -714,15 +715,58 @@ Supplies.PlayKind = playKind
 -- Eigene Vorräte haben keines und zeigen immer das Symbol ihres Gegenstands.
 local SUPPLY_ART = { water = true, food = true, healing = true, mana = true, bandage = true, ankh = true, totems = true, hearth = true,
 	repair = true, bags = true, stones = true, weaponstock = true, ammo = true, reagents = true, healthstone = true, shards = true }
+-- Weitere Motive: für die Sorten der Waffenvorräte und der Munition, und zur Wahl bei eigenen Vorräten.
+local EXTRA_ART = {
+	{ "sharp", L["Sharpening stones"] }, { "blunt", L["Weightstones"] }, { "wizardoil", L["Wizard oil"] }, { "manaoil", L["Mana oil"] },
+	{ "arrows", L["Arrows"] }, { "bullets", L["Bullets"] }, { "poison", L["Poison"] }, { "elixir", L["Elixir"] },
+	{ "scroll", L["Scroll"] }, { "rune", L["Rune"] }, { "candle", L["Candle"] }, { "powder", L["Powder"] },
+	{ "key", L["Key"] }, { "bomb", L["Bomb"] }, { "petfood", L["Pet food"] }, { "gem", L["Gem"] },
+}
+for _, entry in ipairs(EXTRA_ART) do SUPPLY_ART[entry[1]] = true end
 local ART_FOLDERS = { wow = "Wow", art = "Art", simple = "Simple" }
+
+-- Alle Motive mit ihrem Namen, für die Bildwahl eines eigenen Vorrats: erst die der eingebauten Vorräte, dann die weiteren.
+function Supplies.Pictures()
+	local list = {}
+	for _, kind in ipairs(Supplies.KINDS) do
+		if not kind.custom and SUPPLY_ART[kind.key] then list[#list + 1] = { kind.key, kind.label } end
+	end
+	for _, entry in ipairs(EXTRA_ART) do list[#list + 1] = { entry[1], entry[2] } end
+	return list
+end
 Supplies.ART_ORDER = { "wow", "art", "simple", "item", "none" }
 Supplies.ART_NAMES = { wow = L["WoW style"], art = L["Painted"], simple = L["Simple"], item = L["icon of the item"], none = L["no picture"] }
 
 -- Das gemalte Bild eines Vorrats im gewählten Stil, oder nil: Dann zeigt die Warnung das Symbol des Gegenstands.
-function Supplies.Picture(kind)
+-- "info" nennt die Sorte, um die es gerade geht (Manaöl statt Wetzstein, Pfeile statt Kugeln).
+-- Ein eigener Vorrat zeigt, was für ihn gewählt wurde: eines der Motive (im
+-- gewählten Stil, sonst im WoW-Stil) oder eine eigene Datei; die zweite Antwort
+-- sagt dann, ob es ein Symbol aus dem Spiel ist (quadratisch, mit Rand).
+function Supplies.Picture(kind, info)
+	if not kind then return nil end
 	local folder = settings and ART_FOLDERS[settings.art or "wow"]
-	if not folder or not kind or not SUPPLY_ART[kind.key] then return nil end
-	return MEDIA .. folder .. "\\supply_" .. kind.key .. ".tga"
+	if kind.custom then
+		local chosen = kind.spec and kind.spec.picture
+		if type(chosen) ~= "string" or chosen == "" then return nil end
+		local motif = chosen:match("^supply:(%a+)$")
+		if motif then
+			if not SUPPLY_ART[motif] then return nil end
+			return MEDIA .. (folder or "Wow") .. "\\supply_" .. motif .. ".tga"
+		end
+		local asIcon = tonumber(chosen) ~= nil or chosen:lower():find("\\icons\\", 1, true) ~= nil
+		return tonumber(chosen) or chosen, asIcon
+	end
+	if not folder then return nil end
+	local motif = info and info.art and SUPPLY_ART[info.art] and info.art or kind.key
+	if not SUPPLY_ART[motif] then return nil end
+	return MEDIA .. folder .. "\\supply_" .. motif .. ".tga"
+end
+
+-- Das Bild eines eigenen Vorrats: "" (Symbol des ersten Gegenstands), "supply:<Motiv>" oder ein Dateipfad.
+function Supplies.SetCustomPicture(kind, value)
+	if not (kind and kind.custom and kind.spec) then return end
+	kind.spec.picture = type(value) == "string" and value or ""
+	Supplies.Update()
 end
 
 -- Was vor dem Text steht, als ein Wert für die Auswahl im Optionsfenster
@@ -898,10 +942,15 @@ function Supplies.Update()
 		end
 		fontString:Show()
 		-- Ein gemaltes Bild hat einen durchsichtigen Rand und darf deshalb größer sein als ein Symbol.
-		local picture = Supplies.Picture(entry.kind)
+		local picture, asIcon = Supplies.Picture(entry.kind, entry.info)
 		local iconSize = fontString.iconSize or settings.size
 		fontString.iconSize = nil
-		if picture then
+		if picture and asIcon then
+			-- ein Symbol aus dem Spiel, für einen eigenen Vorrat gewählt
+			fontString.icon:SetTexture(picture)
+			if fontString.icon.SetTexCoord then fontString.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+			fontString.icon:SetSize(iconSize, iconSize)
+		elseif picture then
 			fontString.icon:SetTexture(picture)
 			if fontString.icon.SetTexCoord then fontString.icon:SetTexCoord(0, 1, 0, 1) end
 			fontString.icon:SetSize(math.floor(iconSize * 1.5 + 0.5), math.floor(iconSize * 1.5 + 0.5))

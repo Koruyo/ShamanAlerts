@@ -2405,8 +2405,49 @@ local function createFrame()
 			end
 		end)
 	end
-	customOnly(tip(itemsBox, L["Names, IDs or links, separated by commas, then Enter. You can also drag an item from your bags onto the field or shift-click it while the field is active."], L["Items"]))
-	customOnly(addText(supply, L["Counts these items in your bags, whatever your level."], "GameFontDisableSmall", RX, -160, CONTENT_W - RX))
+	customOnly(tip(itemsBox, L["Names, IDs or links, separated by commas, then Enter. You can also drag an item from your bags onto the field or shift-click it while the field is active."] .. " " .. L["Counts these items in your bags, whatever your level."], L["Items"]))
+	-- Bild des eigenen Vorrats: eines der Motive aus der Liste, sonst das Symbol des ersten Gegenstands; daneben ein eigener Pfad
+	customOnly(addText(supply, L["Picture"], "GameFontNormalSmall", RX, -166))
+	local function pictureChoices()
+		local list = { { "", L["icon of the first item"] } }
+		for _, entry in ipairs(S.Pictures()) do list[#list + 1] = { "supply:" .. entry[1], entry[2] } end
+		return list
+	end
+	local function customPicture() return chosenKind.custom and chosenKind.spec and chosenKind.spec.picture or "" end
+	local pictureButton = tip(addButton(supply, "", 200, RX + 86, -162, function()
+		local list = pictureChoices()
+		local index = 0
+		for position, choice in ipairs(list) do
+			if choice[1] == customPicture() then index = position end
+		end
+		S.SetCustomPicture(chosenKind, list[index % #list + 1][1])
+		ns.RefreshOptions()
+	end), L["The picture in front of the text of this supply: one of the pictures made for the addon, or the icon of its first item. The pictures follow the style chosen below for all warnings."], L["Picture"])
+	pictureButton.Refresh = function(self)
+		local chosen, text = customPicture(), nil
+		for _, choice in ipairs(pictureChoices()) do
+			if choice[1] == chosen then text = choice[2] end
+		end
+		self:SetText(text or L["custom path"])
+	end
+	pictureButton.supplyPicture = true
+	addDropdown(pictureButton, pictureChoices, customPicture, function(key)
+		S.SetCustomPicture(chosenKind, key)
+		ns.RefreshOptions()
+	end)
+	customOnly(pictureButton)
+	local pictureBox = tip(addEditBox(supply, CONTENT_W - RX - 86 - 208 - 8, RX + 86 + 208, -162, function(_, text)
+		if text == "" then return end
+		S.SetCustomPicture(chosenKind, text)
+		ns.RefreshOptions()
+	end), L["Type the path of your own picture or of an icon of the game, for example Interface\\Icons\\INV_Potion_54, and press Enter. An empty field keeps the choice from the list."], L["Custom path"])
+	pictureBox.supplyField = "picture"
+	pictureBox.Refresh = function(self)
+		if self.HasFocus and self:HasFocus() then return end
+		local chosen = customPicture()
+		self:SetText((chosen == "" or chosen:find("^supply:")) and "" or chosen)
+	end
+	customOnly(pictureBox)
 	customOnly(tip(addButton(supply, L["Delete"], 110, CONTENT_W - 110, -82, function()
 		local kind = chosenKind
 		confirm(L["Really delete the supply \"%s\"?"]:format(kind.text), function()
@@ -2427,6 +2468,9 @@ local function createFrame()
 	tip(atSlider, L["The warning appears as soon as you have this many or fewer."])
 	local atRefresh = atSlider.Refresh
 	atSlider.Refresh = function(self)
+		-- Bei einem eigenen Vorrat steht darüber die Bild-Zeile: ein Stück tiefer.
+		self:ClearAllPoints()
+		self:SetPoint("TOPLEFT", supply, "TOPLEFT", RX + 4, chosenKind.custom and -198 or -188)
 		-- Ein kleinerer Bereich drückt den alten Wert zurecht und meldet das als
 		-- Änderung. Das darf nicht beim gewählten Vorrat landen.
 		self.refreshing = true
