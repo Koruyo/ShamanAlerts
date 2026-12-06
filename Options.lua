@@ -431,6 +431,44 @@ function skin.window(window)
 	window.modernClose = close
 end
 
+-- Hintergrundgrafik des modernen Fensters: eine gemalte Fläche, darüber ein
+-- weicher Schein in der Akzentfarbe (oben in den Ecken und unter der Titelzeile).
+-- Sie liegt unter allem anderen und lässt sich abschalten.
+function skin.addArt(window, contentLeft)
+	local folder = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Window\\"
+	local art = {}
+	local panel = window:CreateTexture(nil, "BACKGROUND", nil, 1)
+	panel:SetPoint("TOPLEFT", window, "TOPLEFT", 1, -1)
+	panel:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -1, 1)
+	panel:SetTexture(folder .. "panel.png")
+	art[#art + 1] = panel
+	window.artPanel = panel
+	local r, g, b = skin.accent()
+	local function glow(file, alpha, width, height)
+		local texture = window:CreateTexture(nil, "BACKGROUND", nil, 2)
+		texture:SetTexture(folder .. file)
+		texture:SetBlendMode("ADD")
+		texture:SetVertexColor(r, g, b, alpha)
+		texture:SetSize(width, height)
+		art[#art + 1] = texture
+		return texture
+	end
+	glow("glow_corner.png", 0.22, 420, 300):SetPoint("TOPLEFT", window, "TOPLEFT", 1, -1)
+	local right = glow("glow_corner.png", 0.3, 560, 380)
+	right:SetPoint("TOPRIGHT", window, "TOPRIGHT", -1, -1)
+	right:SetTexCoord(1, 0, 0, 1) -- gespiegelt: hell in der rechten oberen Ecke
+	local band = glow("glow_band.png", 0.16, 10, 90)
+	band:SetPoint("TOPLEFT", window, "TOPLEFT", contentLeft, -25)
+	band:SetPoint("TOPRIGHT", window, "TOPRIGHT", -1, -25)
+	window.art = art
+	skin.showArt(window)
+end
+
+function skin.showArt(window)
+	local on = not (ns.db and ns.db.optionsArt == false)
+	for _, texture in ipairs(window.art or {}) do texture:SetShown(on) end
+end
+
 -- Einklappen: Das Fenster verschwindet hinter einer kleinen Leiste mit dem
 -- Symbol des Addons, einem Knopf zum Aufklappen und einem zum Schließen. So
 -- sieht man das Spiel und hat die Einstellungen mit einem Klick wieder.
@@ -1591,6 +1629,7 @@ local function createFrame()
 	if skin.modern then
 		window = CreateFrame("Frame", FRAME_NAME, UIParent)
 		skin.window(window)
+		skin.addArt(window, SIDE_X + SIDE_W + 8)
 	elseif not ok or not window then
 		window = CreateFrame("Frame", FRAME_NAME, UIParent)
 		local background = window:CreateTexture(nil, "BACKGROUND")
@@ -3069,6 +3108,15 @@ local function createFrame()
 	end
 	faceButton.windowFont = true
 	widgets[#widgets + 1] = faceButton
+	-- Hintergrundgrafik des modernen Fensters
+	local artCheck = tip(addCheck(general, L["Background picture"], 326, -522,
+		function() return ns.db.optionsArt ~= false end,
+		function(value)
+			ns.db.optionsArt = value
+			skin.showArt(window)
+		end), L["Shows a painted background with a soft glow behind the modern window. Without it the window is plain and dark."])
+	artCheck.visibleIf = function() return skin.modern end
+	artCheck.windowArt = true
 	local lookHint = addText(general, "", skin.font("GameFontDisableSmall"), 326, -504, 318)
 	lookHint.Refresh = function(self)
 		self:SetText(((ns.db.optionsStyle == "modern") ~= skin.modern) and L["Applies after reloading (/reload)."] or "")

@@ -1163,3 +1163,7 @@ L["Automatic"] = "자동"
 L["Font of the game"] = "게임 글꼴"
 L["Window font: "] = "창 글꼴: "
 L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "이 창의 글꼴입니다. 자동은 EllesmereUI 애드온이 로드되어 있으면 그 글꼴을, 아니면 게임 글꼴을 사용합니다. 목록에는 다른 애드온이 등록한 글꼴도 나옵니다."
+
+-- 2.77.3: background picture
+L["Background picture"] = "배경 그림"
+L["Shows a painted background with a soft glow behind the modern window. Without it the window is plain and dark."] = "모던 창 뒤에 부드러운 빛이 도는 그림 배경을 보여 줍니다. 끄면 창이 단순하고 어둡습니다."

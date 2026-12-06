@@ -1162,3 +1162,7 @@ L["Automatic"] = "自动"
 L["Font of the game"] = "游戏字体"
 L["Window font: "] = "窗口字体： "
 L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "本窗口的字体。“自动”在加载了 EllesmereUI 插件时使用它的字体，否则使用游戏字体。列表中还有其他插件注册的字体。"
+
+-- 2.77.3: background picture
+L["Background picture"] = "背景图"
+L["Shows a painted background with a soft glow behind the modern window. Without it the window is plain and dark."] = "在现代风格窗口后显示带柔和光晕的手绘背景。关闭后窗口为纯色深色。"

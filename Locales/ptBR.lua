@@ -1155,3 +1155,7 @@ L["Automatic"] = "Automático"
 L["Font of the game"] = "Fonte do jogo"
 L["Window font: "] = "Fonte da janela: "
 L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "A fonte desta janela. Automático usa a fonte do EllesmereUI quando esse addon está carregado; caso contrário, a do jogo. A lista também oferece as fontes que outros addons registraram."
+
+-- 2.77.3: background picture
+L["Background picture"] = "Imagem de fundo"
+L["Shows a painted background with a soft glow behind the modern window. Without it the window is plain and dark."] = "Mostra um fundo pintado com um brilho suave atrás da janela moderna. Sem ele, a janela fica lisa e escura."

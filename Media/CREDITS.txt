@@ -2,3 +2,7 @@ Die Grafiken in Art/ und Wow/ und das Symbol des Addons (icon.tga) wurden für
 ShamanAlerts mit der Bilderzeugung von ChatGPT (Codex) erstellt.
 
 Alle Sounds wurden für ShamanAlerts berechnet.
+
+Der Hintergrund des Optionsfensters (Window/panel.png) wurde für ShamanAlerts mit der
+Bilderzeugung von ChatGPT (Codex) erstellt, der Schein darüber (Window/glow_*.png)
+wurde berechnet.

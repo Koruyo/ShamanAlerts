@@ -4595,6 +4595,7 @@ local function initDB()
 	if db.optionsStyle ~= "classic" then db.optionsStyle = "modern" end
 	-- Schrift des Fensters: "auto" (die von EllesmereUI, sonst die des Spiels), "game" oder ein Name von LibSharedMedia
 	if type(db.optionsFont) ~= "string" or db.optionsFont == "" then db.optionsFont = "auto" end
+	if type(db.optionsArt) ~= "boolean" then db.optionsArt = true end -- gemalter Hintergrund im modernen Fenster
 	-- Die geführte Tour stellt sich beim ersten Öffnen des Fensters einmal vor
 	if type(db.tourSeen) ~= "boolean" then db.tourSeen = false end
 	-- Ein Zwischenstand von 2.52 hatte einen gemeinsamen Schalter für Grafiken und

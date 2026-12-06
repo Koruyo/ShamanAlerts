@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.77.3
+- The modern options window has a painted background: a dark plate with the addon's emblem
+  engraved faintly, and a soft glow in the accent colour at the top. It can be switched off
+  on the General page ("Background picture") for a plain dark window
+
 ## 2.77.2
 - Guided tour: walks you through the options window in 15 steps, frames what it is talking
   about and explains it in a box with Next and Back. It changes no setting. It introduces
