@@ -1150,3 +1150,15 @@ L["Supplies: a big warning when water, potions, reagents or other things run low
 L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."] = "Общее: настройки сразу для всех оповещений, например затухание после боя, клавиши на графике и шрифт. Размер и вид этого окна тоже задаются здесь."
 L["Profiles & sharing: save your setup under a name, load it again or pass it on to others as text."] = "Профили и обмен: сохраните свои настройки под именем, загрузите их снова или передайте другим в виде текста."
 L["Help & diagnostics: the commands, a recording for troubleshooting and the reset of everything. The guided tour starts here again."] = "Справка и диагностика: команды, запись для поиска ошибок и сброс всех настроек. Здесь же снова запускается обзорный тур."
+
+-- 2.77.2: collapse, window font
+L["Collapse"] = "Свернуть"
+L["Expand"] = "Развернуть"
+L["Close"] = "Закрыть"
+L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."] = "Прячет окно за маленькой панелью, чтобы вы видели игру. Щелчок по панели возвращает окно."
+L["Opens the options window again."] = "Снова открывает окно настроек."
+L["Closes the bar. The window opens again from the minimap button or with the slash command."] = "Закрывает панель. Окно снова открывается кнопкой у миникарты или командой."
+L["Automatic"] = "Автоматически"
+L["Font of the game"] = "Шрифт игры"
+L["Window font: "] = "Шрифт окна: "
+L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "Шрифт этого окна. «Автоматически» берёт шрифт EllesmereUI, если этот аддон загружен, иначе шрифт игры. В списке есть и шрифты, зарегистрированные другими аддонами."

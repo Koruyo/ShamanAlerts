@@ -4587,7 +4587,14 @@ local function initDB()
 	if type(db.overlapDim) ~= "number" or db.overlapDim < 0 or db.overlapDim > 0.8 then db.overlapDim = 0.3 end
 	-- Das Optionsfenster: Maßstab (0.5 bis 1.5) und Aussehen ("classic" mit den Rahmen des Spiels, "modern" flach und dunkel)
 	if type(db.optionsScale) ~= "number" or db.optionsScale < 0.5 or db.optionsScale > 1.5 then db.optionsScale = 1 end
-	if db.optionsStyle ~= "modern" then db.optionsStyle = "classic" end
+	-- Modern ist die Voreinstellung (einmalig auch für alle, die den Zwischenstand mit "classic" hatten)
+	if db.lookRevision ~= 1 then
+		db.lookRevision = 1
+		db.optionsStyle = "modern"
+	end
+	if db.optionsStyle ~= "classic" then db.optionsStyle = "modern" end
+	-- Schrift des Fensters: "auto" (die von EllesmereUI, sonst die des Spiels), "game" oder ein Name von LibSharedMedia
+	if type(db.optionsFont) ~= "string" or db.optionsFont == "" then db.optionsFont = "auto" end
 	-- Die geführte Tour stellt sich beim ersten Öffnen des Fensters einmal vor
 	if type(db.tourSeen) ~= "boolean" then db.tourSeen = false end
 	-- Ein Zwischenstand von 2.52 hatte einen gemeinsamen Schalter für Grafiken und

@@ -1138,3 +1138,15 @@ L["Supplies: a big warning when water, potions, reagents or other things run low
 L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."] = "Général : les réglages communs à toutes les alertes, comme le fondu après le combat, les raccourcis sur les graphismes et la police. La taille et l'apparence de cette fenêtre se règlent ici aussi."
 L["Profiles & sharing: save your setup under a name, load it again or pass it on to others as text."] = "Profils et partage : enregistrez votre configuration sous un nom, rechargez-la ou transmettez-la à d'autres sous forme de texte."
 L["Help & diagnostics: the commands, a recording for troubleshooting and the reset of everything. The guided tour starts here again."] = "Aide et diagnostic : les commandes, un enregistrement pour le dépannage et la réinitialisation complète. La visite guidée se relance ici."
+
+-- 2.77.2: collapse, window font
+L["Collapse"] = "Réduire"
+L["Expand"] = "Agrandir"
+L["Close"] = "Fermer"
+L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."] = "Masque la fenêtre derrière une petite barre pour que vous voyiez le jeu. Un clic sur la barre fait revenir la fenêtre."
+L["Opens the options window again."] = "Rouvre la fenêtre d'options."
+L["Closes the bar. The window opens again from the minimap button or with the slash command."] = "Ferme la barre. La fenêtre se rouvre avec le bouton de la minicarte ou la commande."
+L["Automatic"] = "Automatique"
+L["Font of the game"] = "Police du jeu"
+L["Window font: "] = "Police de la fenêtre : "
+L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "La police de cette fenêtre. Automatique prend la police d'EllesmereUI quand cet addon est chargé, sinon celle du jeu. La liste propose aussi les polices enregistrées par d'autres addons."

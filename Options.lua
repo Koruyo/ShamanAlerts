@@ -67,10 +67,109 @@ local sink = { list = widgets, changed = changed }
 -- ein Maßstab für das ganze Fenster und gilt sofort.
 -------------------------------------------------------------------------------
 
-local skin = { modern = false }
+local skin = { modern = false, fonts = {}, fontObjects = {} }
+ns.skin = skin
 skin.SCALE_MIN, skin.SCALE_MAX = 0.5, 1.5
-skin.STYLES = { "classic", "modern" }
+skin.STYLES = { "modern", "classic" }
 skin.STYLE_NAMES = { classic = L["Classic"], modern = L["Modern"] }
+
+-- Farben des modernen Aussehens: ein warmes Fast-Schwarz, Schrift und Ränder in
+-- Weiß mit abgestufter Deckkraft, dazu eine Akzentfarbe. Es lehnt sich an das
+-- Einstellungsfenster von EllesmereUI an. Ist EllesmereUI geladen, kommen
+-- Akzentfarbe und Schrift von dort, damit beide Fenster zusammenpassen.
+skin.GOLD = { 1, 0.82, 0 } -- klassisch: das Gold des Spiels
+skin.ACCENT = { 0.863, 0.655, 0.498 } -- weiches Bronze
+skin.BG = { 0.069, 0.058, 0.047 }
+skin.PLATE = { 0.089, 0.080, 0.072 } -- Knöpfe
+skin.BOX = { 0.112, 0.105, 0.098 } -- Kästchen der Haken
+skin.INPUT = { 0.030, 0.023, 0.018 } -- Eingabefelder
+-- modern: Schriftfarben statt Gold und Grau des Spiels ("accent" = Akzentfarbe)
+skin.FONT_COLORS = {
+	GameFontNormal = { 1, 1, 1, 0.68 }, GameFontNormalLarge = { 1, 1, 1, 1 }, GameFontNormalSmall = "accent",
+	GameFontHighlight = { 1, 1, 1, 0.94 }, GameFontHighlightSmall = { 1, 1, 1, 0.84 },
+	GameFontDisable = { 1, 1, 1, 0.36 }, GameFontDisableSmall = { 1, 1, 1, 0.5 },
+}
+
+-- Die Farbe für alles Hervorgehobene: klassisch Gold, modern die Akzentfarbe.
+function skin.accent(alpha)
+	local color = skin.modern and skin.ACCENT or skin.GOLD
+	if alpha then return color[1], color[2], color[3], alpha end
+	return color[1], color[2], color[3]
+end
+
+-- Liest die Akzentfarbe von EllesmereUI, falls es geladen ist.
+function skin.readTheme()
+	local eui = _G.EllesmereUI
+	if type(eui) == "table" and type(eui.GetAccentColor) == "function" then
+		local ok, r, g, b = pcall(eui.GetAccentColor)
+		if ok and type(r) == "number" and type(g) == "number" and type(b) == "number" then skin.ACCENT = { r, g, b } end
+	end
+end
+
+-- Schrift des Fensters: "auto" (die von EllesmereUI, sonst die des Spiels),
+-- "game" oder der Name einer bei LibSharedMedia angemeldeten Schrift.
+-- Liefert die Schriftdatei, nil heißt: die Schrift des Spiels.
+function skin.resolveFace()
+	local choice = ns.db and ns.db.optionsFont or "auto"
+	if choice == "game" then return nil end
+	if choice == "auto" then
+		local eui = _G.EllesmereUI
+		if type(eui) == "table" and type(eui.GetFontPath) == "function" then
+			local ok, path = pcall(eui.GetFontPath)
+			if ok and type(path) == "string" and path ~= "" then return path end
+		end
+		return nil
+	end
+	local media = LibStub and LibStub("LibSharedMedia-3.0", true)
+	if media then
+		local ok, path = pcall(media.Fetch, media, "font", choice, true)
+		if ok and type(path) == "string" and path ~= "" then return path end
+	end
+	return choice:find("[\\/]") and choice or nil
+end
+
+-- Schriftart und Farbe eines eigenen Schriftobjekts
+function skin.styleFont(name)
+	local entry = skin.fontObjects[name]
+	if not entry then return end
+	local path, size, flags = entry.base:GetFont()
+	if type(path) == "string" and type(size) == "number" then
+		local face = skin.face
+		local ok = face and pcall(entry.font.SetFont, entry.font, face, size, flags or "")
+		if not (ok and entry.font:GetFont()) then pcall(entry.font.SetFont, entry.font, path, size, flags or "") end
+	end
+	local color = skin.modern and skin.FONT_COLORS[name]
+	if color == "accent" then
+		entry.font:SetTextColor(skin.accent())
+	elseif color then
+		entry.font:SetTextColor(color[1], color[2], color[3], color[4])
+	end
+end
+
+-- Die Texte des Fensters hängen an eigenen Schriftobjekten (Kopien derer des
+-- Spiels). So lässt sich ihre Schriftart wechseln, ohne das Spiel zu verändern.
+-- Liefert den Namen des eigenen Objekts; wo das nicht geht, den des Spiels.
+function skin.font(name)
+	local own = skin.fonts[name]
+	if own ~= nil then return own or name end
+	skin.fonts[name] = false
+	local base = _G[name]
+	if not (CreateFont and type(base) == "table" and base.GetFont) then return name end
+	local ownName = ADDON_NAME .. "Options" .. name
+	local ok, font = pcall(CreateFont, ownName)
+	if not ok or type(font) ~= "table" or not font.CopyFontObject then return name end
+	font:CopyFontObject(base)
+	skin.fontObjects[name] = { font = font, base = base }
+	skin.fonts[name] = ownName
+	skin.styleFont(name)
+	return ownName
+end
+
+-- Übernimmt die gewählte Schrift für alle Texte des Fensters, sofort.
+function skin.applyFace()
+	skin.face = skin.resolveFace()
+	for name in pairs(skin.fontObjects) do skin.styleFont(name) end
+end
 
 function skin.fill(frame, layer, r, g, b, a)
 	local texture = frame:CreateTexture(nil, layer)
@@ -79,7 +178,7 @@ function skin.fill(frame, layer, r, g, b, a)
 	return texture
 end
 
--- Ein Rand von einem Pixel um "target" (sonst um den Rahmen selbst)
+-- Ein Rand um "target" (sonst um den Rahmen selbst)
 function skin.edge(frame, r, g, b, a, target, thickness)
 	target = target or frame
 	thickness = thickness or 1
@@ -101,16 +200,148 @@ function skin.edge(frame, r, g, b, a, target, thickness)
 	return edges
 end
 
+-- "follower" erscheint und verschwindet zusammen mit "region".
+function skin.follow(region, follower)
+	local show, hide, setShown = region.Show, region.Hide, region.SetShown
+	region.Show = function(self) show(self); follower:Show() end
+	region.Hide = function(self) hide(self); follower:Hide() end
+	region.SetShown = function(self, shown) setShown(self, shown); follower:SetShown(shown and true or false) end
+end
+
+-- Listen zum Auswählen. Klassisch öffnet sie das Spiel; modern ist es eine
+-- eigene flache Liste unter dem Knopf, mit Mausrad bei vielen Einträgen. Der
+-- Aufruf ist derselbe wie MenuUtil.CreateContextMenu.
+skin.MENU_ROWS, skin.MENU_ROW_H = 16, 20
+
+function skin.contextMenu(owner, generator)
+	if not skin.modern then return MenuUtil.CreateContextMenu(owner, generator) end
+	local entries, root = {}, {}
+	function root:SetScrollMode() end
+	function root:CreateRadio(text, isSelected, setSelected)
+		entries[#entries + 1] = { text = text, checked = isSelected, pick = setSelected }
+	end
+	generator(owner, root)
+	skin.showMenu(owner, entries)
+end
+
+function skin.showMenu(owner, entries)
+	local menu = skin.menu
+	if not menu then
+		menu = CreateFrame("Frame", FRAME_NAME .. "Menu", UIParent)
+		menu:SetFrameStrata("FULLSCREEN_DIALOG")
+		menu:SetClampedToScreen(true)
+		menu:EnableMouse(true)
+		menu:Hide()
+		skin.fill(menu, "BACKGROUND", skin.BG[1], skin.BG[2], skin.BG[3], 0.98)
+		skin.edge(menu, 1, 1, 1, 0.22)
+		-- ein Klick neben die Liste schließt sie
+		local catcher = CreateFrame("Button", nil, menu)
+		catcher:SetFrameStrata("FULLSCREEN")
+		catcher:SetAllPoints(UIParent)
+		catcher:SetScript("OnClick", function() menu:Hide() end)
+		menu.catcher = catcher
+		menu.scrollBar = menu:CreateTexture(nil, "ARTWORK")
+		menu.scrollBar:SetWidth(2)
+		menu.scrollBar:SetColorTexture(skin.accent(0.8))
+		menu.rows = {}
+		for index = 1, skin.MENU_ROWS do
+			local row = CreateFrame("Button", nil, menu)
+			row:SetHeight(skin.MENU_ROW_H)
+			row:SetPoint("TOPLEFT", menu, "TOPLEFT", 1, -4 - (index - 1) * skin.MENU_ROW_H)
+			row:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -5, -4 - (index - 1) * skin.MENU_ROW_H)
+			skin.fill(row, "HIGHLIGHT", 1, 1, 1, 0.08)
+			row.bar = row:CreateTexture(nil, "ARTWORK")
+			row.bar:SetColorTexture(skin.accent(1))
+			row.bar:SetWidth(2)
+			row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+			row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+			row.label = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlightSmall"))
+			row.label:SetPoint("LEFT", row, "LEFT", 10, 0)
+			row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+			row.label:SetJustifyH("LEFT")
+			if row.label.SetWordWrap then row.label:SetWordWrap(false) end
+			row:SetScript("OnClick", function(self)
+				local entry = self.entry
+				menu:Hide()
+				if entry and entry.pick then entry.pick() end
+			end)
+			menu.rows[index] = row
+		end
+		function menu:Fill()
+			local count = #self.entries
+			self.offset = math.max(0, math.min(self.offset or 0, count - skin.MENU_ROWS))
+			for index, row in ipairs(self.rows) do
+				local entry = self.entries[index + self.offset]
+				row.entry = entry
+				row:SetShown(entry ~= nil)
+				if entry then
+					local chosen = entry.checked ~= nil and entry.checked() and true or false
+					row.chosen = chosen
+					row.label:SetText(entry.text)
+					row.bar:SetShown(chosen)
+					if chosen then row.label:SetTextColor(skin.accent()) else row.label:SetTextColor(1, 1, 1, 0.84) end
+				end
+			end
+			-- bei mehr Einträgen, als hineinpassen: ein Strich rechts zeigt, wo man steht
+			local visible = math.min(count, skin.MENU_ROWS)
+			self.scrollBar:SetShown(count > visible)
+			if count > visible then
+				local room = visible * skin.MENU_ROW_H
+				self.scrollBar:SetHeight(math.max(12, room * visible / count))
+				self.scrollBar:ClearAllPoints()
+				self.scrollBar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -2, -4 - room * self.offset / count)
+			end
+		end
+		if menu.EnableMouseWheel then menu:EnableMouseWheel(true) end
+		menu:SetScript("OnMouseWheel", function(self, delta)
+			self.offset = (self.offset or 0) - (delta or 0) * 3
+			self:Fill()
+		end)
+		if UISpecialFrames then tinsert(UISpecialFrames, FRAME_NAME .. "Menu") end -- schließt mit Escape
+		skin.menu = menu
+	end
+	-- ein zweiter Klick auf denselben Pfeil schließt die Liste wieder
+	if menu:IsShown() and menu.owner == owner then
+		menu:Hide()
+		return
+	end
+	menu.owner, menu.entries, menu.offset = owner, entries, 0
+	for index, entry in ipairs(entries) do
+		if entry.checked ~= nil and entry.checked() then menu.offset = index - math.floor(skin.MENU_ROWS / 2) end
+	end
+	-- so groß wie das Fenster gerade ist
+	local ownScale = owner.GetEffectiveScale and owner:GetEffectiveScale()
+	local baseScale = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+	if type(ownScale) == "number" and type(baseScale) == "number" and baseScale > 0 and ownScale > 0 then menu:SetScale(ownScale / baseScale) end
+	local width = 0
+	for _, entry in ipairs(entries) do width = math.max(width, #tostring(entry.text or "")) end
+	menu:SetSize(math.max(180, math.min(420, width * 7 + 30)), math.min(#entries, skin.MENU_ROWS) * skin.MENU_ROW_H + 8)
+	menu:ClearAllPoints()
+	menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -2)
+	menu:Fill()
+	menu:Show()
+end
+
+-- Knopf: dunkle Fläche mit feinem Rand, die Schrift wird beim Überfahren heller
 function skin.button(parent)
 	local button = CreateFrame("Button", nil, parent)
-	button.plate = skin.fill(button, "BACKGROUND", 0.17, 0.18, 0.21, 1)
-	button.edges = skin.edge(button, 1, 1, 1, 0.16)
-	local hover = skin.fill(button, "HIGHLIGHT", 1, 0.82, 0, 0.16)
+	button.plate = skin.fill(button, "BACKGROUND", skin.PLATE[1], skin.PLATE[2], skin.PLATE[3], 0.75)
+	button.edges = skin.edge(button, 1, 1, 1, 0.24)
+	local hover = skin.fill(button, "HIGHLIGHT", 1, 1, 1, 0.07)
 	pcall(button.SetHighlightTexture, button, hover)
-	button:SetNormalFontObject("GameFontNormal")
-	button:SetHighlightFontObject("GameFontHighlight")
-	button:SetDisabledFontObject("GameFontDisable")
+	button:SetNormalFontObject(skin.font("GameFontNormal"))
+	button:SetHighlightFontObject(skin.font("GameFontHighlight"))
+	button:SetDisabledFontObject(skin.font("GameFontDisable"))
 	if button.SetPushedTextOffset then button:SetPushedTextOffset(1, -1) end
+	return button
+end
+
+-- Reiter: nur Schrift, der gewählte bekommt seinen Strich darunter
+function skin.asTab(button)
+	if not button.plate then return button end
+	button.isTab = true
+	button.plate:SetAlpha(0)
+	for _, line in ipairs(button.edges) do line:SetAlpha(0) end
 	return button
 end
 
@@ -119,16 +350,16 @@ function skin.check(parent)
 	local box = check:CreateTexture(nil, "BACKGROUND")
 	box:SetPoint("TOPLEFT", check, "TOPLEFT", 4, -4)
 	box:SetPoint("BOTTOMRIGHT", check, "BOTTOMRIGHT", -4, 4)
-	box:SetColorTexture(0.09, 0.10, 0.12, 1)
+	box:SetColorTexture(skin.BOX[1], skin.BOX[2], skin.BOX[3], 1)
 	check.box = box
-	check.edges = skin.edge(check, 1, 1, 1, 0.3, box)
+	check.edges = skin.edge(check, 1, 1, 1, 0.22, box)
 	local hover = check:CreateTexture(nil, "HIGHLIGHT")
 	hover:SetAllPoints(box)
-	hover:SetColorTexture(1, 0.82, 0, 0.18)
+	hover:SetColorTexture(1, 1, 1, 0.1)
 	local mark = check:CreateTexture(nil, "ARTWORK")
 	mark:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3)
 	mark:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
-	mark:SetColorTexture(1, 0.82, 0, 1)
+	mark:SetColorTexture(skin.accent(1))
 	mark:Hide()
 	check.mark = mark
 	-- Der Haken folgt dem Zustand von Hand: So hängt er an keiner Vorlage.
@@ -141,6 +372,7 @@ function skin.check(parent)
 	return check
 end
 
+-- Regler: schmale Spur, links vom Griff in der Akzentfarbe gefüllt
 function skin.slider(name, parent)
 	local slider = CreateFrame("Slider", name, parent)
 	if slider.SetOrientation then slider:SetOrientation("HORIZONTAL") end
@@ -152,9 +384,16 @@ function skin.slider(name, parent)
 	track:SetColorTexture(1, 1, 1, 0.16)
 	slider.track = track
 	local thumb = slider:CreateTexture(nil, "OVERLAY")
-	thumb:SetSize(10, 16)
-	thumb:SetColorTexture(1, 0.82, 0, 1)
-	if not pcall(slider.SetThumbTexture, slider, thumb) then
+	thumb:SetSize(10, 14)
+	thumb:SetColorTexture(skin.accent(1))
+	if pcall(slider.SetThumbTexture, slider, thumb) then
+		local fill = slider:CreateTexture(nil, "ARTWORK")
+		fill:SetHeight(4)
+		fill:SetPoint("LEFT", track, "LEFT", 0, 0)
+		fill:SetPoint("RIGHT", thumb, "CENTER", 0, 0)
+		fill:SetColorTexture(skin.accent(0.75))
+		slider.fillBar = fill
+	else
 		thumb:Hide()
 		pcall(slider.SetThumbTexture, slider, "Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
 	end
@@ -163,24 +402,24 @@ end
 
 function skin.editBox(parent)
 	local box = CreateFrame("EditBox", nil, parent)
-	if box.SetFontObject then box:SetFontObject("ChatFontNormal") end
-	skin.fill(box, "BACKGROUND", 0.07, 0.08, 0.10, 1)
-	skin.edge(box, 1, 1, 1, 0.2)
+	if box.SetFontObject then box:SetFontObject(skin.font("ChatFontNormal")) end
+	skin.fill(box, "BACKGROUND", skin.INPUT[1], skin.INPUT[2], skin.INPUT[3], 0.85)
+	skin.edge(box, 1, 1, 1, 0.14)
 	if box.SetTextInsets then box:SetTextInsets(5, 5, 0, 0) end
 	return box
 end
 
 -- Das Fenster selbst: dunkle Fläche, schmale Titelzeile, eigener Knopf zum Schließen
 function skin.window(window)
-	skin.fill(window, "BACKGROUND", 0.06, 0.065, 0.08, 0.97)
+	skin.fill(window, "BACKGROUND", skin.BG[1], skin.BG[2], skin.BG[3], 0.97)
 	skin.edge(window, 0, 0, 0, 1)
 	local bar = window:CreateTexture(nil, "BORDER")
-	bar:SetColorTexture(0.12, 0.13, 0.16, 1)
+	bar:SetColorTexture(0, 0, 0, 0.35)
 	bar:SetPoint("TOPLEFT", window, "TOPLEFT", 1, -1)
 	bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -1, -1)
 	bar:SetHeight(23)
 	local rule = window:CreateTexture(nil, "ARTWORK")
-	rule:SetColorTexture(1, 0.82, 0, 0.45)
+	rule:SetColorTexture(skin.accent(0.5))
 	rule:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 0)
 	rule:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, 0)
 	rule:SetHeight(1)
@@ -190,6 +429,87 @@ function skin.window(window)
 	close:SetText("X")
 	close:SetScript("OnClick", function() window:Hide() end)
 	window.modernClose = close
+end
+
+-- Einklappen: Das Fenster verschwindet hinter einer kleinen Leiste mit dem
+-- Symbol des Addons, einem Knopf zum Aufklappen und einem zum Schließen. So
+-- sieht man das Spiel und hat die Einstellungen mit einem Klick wieder.
+-- Liefert den Knopf oben rechts im Fenster. makeButton(parent, text, width, onClick)
+-- baut einen Knopf im Aussehen des Fensters.
+function skin.addCollapse(window, makeButton)
+	local mini = CreateFrame("Frame", FRAME_NAME .. "Mini", UIParent)
+	mini:SetSize(128, 44)
+	mini:SetFrameStrata("DIALOG")
+	mini:SetClampedToScreen(true)
+	mini:EnableMouse(true)
+	mini:SetMovable(true)
+	mini:RegisterForDrag("LeftButton")
+	mini:SetScript("OnDragStart", mini.StartMoving)
+	mini:SetScript("OnDragStop", mini.StopMovingOrSizing)
+	mini:Hide()
+	skin.fill(mini, "BACKGROUND", skin.BG[1], skin.BG[2], skin.BG[3], 0.95)
+	skin.edge(mini, 1, 1, 1, 0.2)
+	local function expand()
+		mini:Hide()
+		window:Show()
+	end
+	local icon = CreateFrame("Button", nil, mini)
+	icon:SetSize(34, 34)
+	icon:SetPoint("LEFT", mini, "LEFT", 6, 0)
+	icon.picture = icon:CreateTexture(nil, "ARTWORK")
+	icon.picture:SetAllPoints(icon)
+	icon.picture:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\icon")
+	icon:SetScript("OnClick", expand)
+	mini.icon = icon
+	mini.expandButton = makeButton(mini, "+", 34, expand)
+	mini.expandButton:ClearAllPoints()
+	mini.expandButton:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+	mini.closeButton = makeButton(mini, "X", 34, function() mini:Hide() end)
+	mini.closeButton:ClearAllPoints()
+	mini.closeButton:SetPoint("LEFT", mini.expandButton, "RIGHT", 4, 0)
+	window.mini = mini
+
+	local function collapse()
+		-- Die Leiste steht dort, wo die rechte obere Ecke des Fensters war.
+		local right, top = window.GetRight and window:GetRight(), window.GetTop and window:GetTop()
+		mini:SetScale(window.scale or 1)
+		window:Hide()
+		if not mini.placed then
+			mini:ClearAllPoints()
+			if type(right) == "number" and type(top) == "number" then
+				mini:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, top)
+			else
+				mini:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -260, -120)
+			end
+		end
+		mini.placed = true
+		mini:Show()
+	end
+	local button
+	if skin.modern then
+		button = makeButton(window, "-", 22, collapse)
+		button:SetHeight(18)
+		button:ClearAllPoints()
+		button:SetPoint("RIGHT", window.modernClose, "LEFT", -4, 0)
+	else
+		-- klassisch: der kleine Knopf des Spiels zum Verkleinern, links neben dem Schließen
+		button = CreateFrame("Button", nil, window)
+		local close = type(window.CloseButton) == "table" and window.CloseButton or nil
+		local size = close and close.GetWidth and close:GetWidth()
+		size = (type(size) == "number" and size > 0) and size or 24
+		button:SetSize(size, size)
+		if close then
+			button:SetPoint("RIGHT", close, "LEFT", 4, 0)
+		else
+			button:SetPoint("TOPRIGHT", window, "TOPRIGHT", -26, 0)
+		end
+		button:SetNormalTexture("Interface\\Buttons\\UI-Panel-SmallerButton-Up")
+		button:SetPushedTexture("Interface\\Buttons\\UI-Panel-SmallerButton-Down")
+		button:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+		button:SetScript("OnClick", collapse)
+	end
+	window.collapseButton = button
+	return button
 end
 
 -- Setzt den Maßstab des Fensters; die linke obere Ecke bleibt, wo sie ist.
@@ -250,7 +570,7 @@ end
 -------------------------------------------------------------------------------
 
 local function addText(parent, text, font, x, y, width)
-	local fontString = parent:CreateFontString(nil, "ARTWORK", font or "GameFontHighlightSmall")
+	local fontString = parent:CreateFontString(nil, "ARTWORK", font or skin.font("GameFontHighlightSmall"))
 	fontString:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
 	fontString:SetJustifyH("LEFT")
 	if width then
@@ -262,9 +582,14 @@ local function addText(parent, text, font, x, y, width)
 end
 
 local function addHeader(parent, text, x, y, width)
-	local header = addText(parent, text, "GameFontNormal", x, y)
+	local header = addText(parent, text, skin.font("GameFontNormal"), x, y)
 	local line = parent:CreateTexture(nil, "ARTWORK")
-	line:SetColorTexture(1, 0.82, 0, 0.35)
+	if skin.modern then -- modern: gedämpfte Überschrift über einer feinen Linie
+		header:SetTextColor(1, 1, 1, 0.5)
+		line:SetColorTexture(1, 1, 1, 0.1)
+	else
+		line:SetColorTexture(skin.accent(0.35))
+	end
 	line:SetSize(width, 1)
 	line:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -16) -- wandert mit der Überschrift
 	header.line = line
@@ -285,15 +610,19 @@ end
 -- Ausgegraut heißt im Fenster sonst "geht gerade nicht", das passt nicht dazu.
 local function markChosen(button, chosen)
 	button.chosen = chosen and true or false
-	if button.plate then -- modern: die gewählte Fläche ist golden getönt
-		if chosen then button.plate:SetColorTexture(0.36, 0.30, 0.08, 1) else button.plate:SetColorTexture(0.17, 0.18, 0.21, 1) end
+	if button.plate and not button.isTab then -- modern: der gewählte Knopf bekommt einen Rand in der Akzentfarbe
+		local r, g, b = skin.accent()
+		for _, line in ipairs(button.edges) do
+			if chosen then line:SetColorTexture(r, g, b, 0.9) else line:SetColorTexture(1, 1, 1, 0.24) end
+		end
+		button.plate:SetColorTexture(skin.PLATE[1], skin.PLATE[2], skin.PLATE[3], chosen and 1 or 0.75)
 	end
 	if chosen then
 		if button.LockHighlight then button:LockHighlight() end
-		if button.SetNormalFontObject then button:SetNormalFontObject("GameFontHighlight") end
+		if button.SetNormalFontObject then button:SetNormalFontObject(skin.font("GameFontHighlight")) end
 	else
 		if button.UnlockHighlight then button:UnlockHighlight() end
-		if button.SetNormalFontObject then button:SetNormalFontObject("GameFontNormal") end
+		if button.SetNormalFontObject then button:SetNormalFontObject(skin.font("GameFontNormal")) end
 	end
 end
 
@@ -301,16 +630,31 @@ end
 -- bisher, der Pfeil öffnet alle Möglichkeiten als Liste. Er hängt am Knopf und
 -- verschwindet mit ihm. choices() liefert { { key, name }, ... }.
 local function addDropdown(button, choices, current, choose)
-	button:SetWidth((button.width or 160) - 24)
-	local arrow = CreateFrame("Button", nil, button)
-	arrow:SetSize(22, 22)
-	arrow:SetPoint("LEFT", button, "RIGHT", 2, 0)
-	arrow:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-	arrow:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
-	arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	local arrow
+	if skin.modern then
+		-- modern: Wert und Pfeil bilden einen Kasten, der Pfeil sitzt Rand an Rand daneben
+		button:SetWidth((button.width or 160) - 21)
+		arrow = skin.button(button)
+		arrow:SetSize(22, 22)
+		arrow:SetPoint("LEFT", button, "RIGHT", -1, 0)
+		arrow.chevron = arrow:CreateTexture(nil, "ARTWORK")
+		arrow.chevron:SetSize(12, 12)
+		arrow.chevron:SetPoint("CENTER", arrow, "CENTER", 0, -1)
+		arrow.chevron:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+		if arrow.chevron.SetDesaturated then arrow.chevron:SetDesaturated(true) end
+		arrow.chevron:SetVertexColor(1, 1, 1, 0.7)
+	else
+		button:SetWidth((button.width or 160) - 24)
+		arrow = CreateFrame("Button", nil, button)
+		arrow:SetSize(22, 22)
+		arrow:SetPoint("LEFT", button, "RIGHT", 2, 0)
+		arrow:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+		arrow:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
+		arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	end
 	arrow:SetScript("OnClick", function(self)
 		if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
-		pcall(MenuUtil.CreateContextMenu, self, function(_, root)
+		pcall(skin.contextMenu, self, function(_, root)
 			for _, choice in ipairs(choices()) do
 				root:CreateRadio(choice[2], function() return current() == choice[1] end, function() choose(choice[1]) end)
 			end
@@ -352,7 +696,7 @@ local function addSlider(parent, key, labelText, x, y, minimum, maximum, step, f
 		local region = slider[part] or _G[name .. part]
 		if type(region) == "table" and region.SetText then region:SetText("") end
 	end
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	local label = parent:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlightSmall"))
 	label:SetPoint("BOTTOMLEFT", slider, "TOPLEFT", 0, 3)
 	slider.label = label
 	slider.tipTitle = labelText
@@ -382,7 +726,7 @@ local function addCheck(parent, text, x, y, get, set, kind)
 	local check = skin.modern and skin.check(parent) or CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	check:SetSize(24, 24)
 	check:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	local label = parent:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlightSmall"))
 	label:SetPoint("LEFT", check, "RIGHT", 2, 0)
 	label:SetText(text)
 	check.label = label
@@ -549,7 +893,7 @@ local function showZoom(thumb)
 		zoomFrame:EnableMouse(false)
 		local edge = zoomFrame:CreateTexture(nil, "BACKGROUND")
 		edge:SetAllPoints(zoomFrame)
-		edge:SetColorTexture(1, 0.82, 0, 0.9)
+		edge:SetColorTexture(skin.accent(0.9))
 		local back = zoomFrame:CreateTexture(nil, "BORDER")
 		back:SetPoint("TOPLEFT", zoomFrame, "TOPLEFT", 2, -2)
 		back:SetPoint("BOTTOMRIGHT", zoomFrame, "BOTTOMRIGHT", -2, 2)
@@ -628,7 +972,7 @@ local function addTextureBrowser(parent, x, y)
 		thumb.selected = thumb:CreateTexture(nil, "BACKGROUND")
 		thumb.selected:SetPoint("TOPLEFT", thumb, "TOPLEFT", -2, 2)
 		thumb.selected:SetPoint("BOTTOMRIGHT", thumb, "BOTTOMRIGHT", 2, -2)
-		thumb.selected:SetColorTexture(1, 0.82, 0, 1)
+		thumb.selected:SetColorTexture(skin.accent(1))
 
 		local background = thumb:CreateTexture(nil, "BORDER")
 		background:SetAllPoints(thumb)
@@ -817,7 +1161,7 @@ end
 local function openSoundMenu(owner)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then return stepSound(1) end
 	local list = soundChoices()
-	local ok = pcall(MenuUtil.CreateContextMenu, owner, function(_, root)
+	local ok = pcall(skin.contextMenu, owner, function(_, root)
 		if root.SetScrollMode then root:SetScrollMode(360) end
 		for _, sound in ipairs(list) do
 			root:CreateRadio(sound.name,
@@ -988,16 +1332,24 @@ local function addRow(parent, y, onClick)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", SIDE_X, y)
 	row.mark = row:CreateTexture(nil, "BACKGROUND")
 	row.mark:SetAllPoints(row)
-	row.mark:SetColorTexture(1, 0.82, 0, 0.16)
+	row.mark:SetColorTexture(skin.accent(0.16))
+	if skin.modern then
+		row.bar = row:CreateTexture(nil, "ARTWORK")
+		row.bar:SetColorTexture(skin.accent(1))
+		row.bar:SetWidth(3)
+		row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", -6, 0)
+		row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", -6, 0)
+		skin.follow(row.mark, row.bar)
+	end
 	local hover = row:CreateTexture(nil, "HIGHLIGHT")
 	hover:SetAllPoints(row)
 	hover:SetColorTexture(1, 1, 1, 0.07)
 	row.hover = hover
-	row.heading = row:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	row.heading = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontNormalSmall"))
 	row.heading:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 4, 4)
 	row.heading:Hide()
 	row.rule = row:CreateTexture(nil, "ARTWORK")
-	row.rule:SetColorTexture(1, 0.82, 0, 0.3)
+	row.rule:SetColorTexture(skin.accent(0.3))
 	row.rule:SetHeight(1)
 	row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 4, 1)
 	row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -4, 1)
@@ -1005,7 +1357,7 @@ local function addRow(parent, y, onClick)
 	row.dot = row:CreateTexture(nil, "ARTWORK")
 	row.dot:SetSize(8, 8)
 	row.dot:SetPoint("LEFT", row, "LEFT", 6, 0)
-	row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	row.label = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlight"))
 	row.label:SetPoint("LEFT", row, "LEFT", 20, 0)
 	row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
 	row.label:SetJustifyH("LEFT")
@@ -1042,7 +1394,7 @@ local function refreshSidebar()
 			row.label:SetText(alert.def.title)
 			row.mark:SetShown(chosen)
 			if chosen then
-				row.label:SetTextColor(1, 0.82, 0)
+				row.label:SetTextColor(skin.accent())
 			elseif state == "on" then
 				row.label:SetTextColor(1, 1, 1)
 			else
@@ -1057,7 +1409,7 @@ local function refreshSidebar()
 	for _, row in ipairs(view.pageRows) do
 		local chosen = activePage == row.page
 		row.mark:SetShown(chosen)
-		if chosen then row.label:SetTextColor(1, 0.82, 0) else row.label:SetTextColor(1, 1, 1) end
+		if chosen then row.label:SetTextColor(skin.accent()) else row.label:SetTextColor(1, 1, 1) end
 	end
 end
 
@@ -1152,22 +1504,23 @@ function tour.build()
 	local level = frame:GetFrameLevel() or 0
 	local spot = CreateFrame("Frame", nil, frame)
 	spot:SetFrameLevel(level + 40)
-	skin.fill(spot, "BACKGROUND", 1, 0.82, 0, 0.05)
-	skin.edge(spot, 1, 0.82, 0, 0.95, nil, 2)
+	local accentR, accentG, accentB = skin.accent()
+	skin.fill(spot, "BACKGROUND", accentR, accentG, accentB, 0.05)
+	skin.edge(spot, accentR, accentG, accentB, 0.95, nil, 2)
 	spot:Hide()
 	tour.spot = spot
 	local box = CreateFrame("Frame", nil, frame)
 	box:SetFrameLevel(level + 60)
 	box:SetSize(tour.WIDTH, 170)
 	box:EnableMouse(true) -- Klicks auf den Kasten gehen nicht auf das, was darunter liegt
-	skin.fill(box, "BACKGROUND", 0.05, 0.055, 0.07, 0.98)
-	skin.edge(box, 1, 0.82, 0, 0.9)
+	skin.fill(box, "BACKGROUND", skin.BG[1], skin.BG[2], skin.BG[3], 0.98)
+	skin.edge(box, accentR, accentG, accentB, 0.9)
 	box:Hide()
 	tour.box = box
-	tour.title = addText(box, "", "GameFontNormalLarge", 12, -10)
-	tour.counter = box:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	tour.title = addText(box, "", skin.font("GameFontNormalLarge"), 12, -10)
+	tour.counter = box:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
 	tour.counter:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -14)
-	tour.body = addText(box, "", "GameFontHighlight", 12, -38, tour.WIDTH - 24)
+	tour.body = addText(box, "", skin.font("GameFontHighlight"), 12, -38, tour.WIDTH - 24)
 	if tour.body.SetJustifyV then tour.body:SetJustifyV("TOP") end
 	if tour.body.SetSpacing then tour.body:SetSpacing(2) end
 	local function place(button, point, x)
@@ -1231,6 +1584,8 @@ if ns.commands then ns.commands.tour = function() tour.start() end end
 
 local function createFrame()
 	skin.modern = ns.db ~= nil and ns.db.optionsStyle == "modern"
+	if skin.modern then skin.readTheme() end
+	skin.face = skin.resolveFace()
 	local ok, window
 	if not skin.modern then ok, window = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "BasicFrameTemplateWithInset") end
 	if skin.modern then
@@ -1263,9 +1618,41 @@ local function createFrame()
 	window:SetScript("OnDragStop", window.StopMovingOrSizing)
 	if UISpecialFrames then tinsert(UISpecialFrames, FRAME_NAME) end -- schließt mit Escape
 
+	-- Oben rechts: einklappen und die Größe des Fensters
+	local collapseButton = tip(skin.addCollapse(window, function(parent, text, width, onClick)
+		return addButton(parent, text, width, 0, 0, onClick)
+	end), L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."], L["Collapse"])
+	tip(window.mini.icon, L["Opens the options window again."], L["Expand"])
+	tip(window.mini.expandButton, L["Opens the options window again."], L["Expand"])
+	tip(window.mini.closeButton, L["Closes the bar. The window opens again from the minimap button or with the slash command."], L["Close"])
+	do
+		local keep = sink
+		sink = { list = widgets, changed = function() end }
+		local topScale = tip(addSlider(window, "TitleScale", L["Window size"], 0, 0, skin.SCALE_MIN * 100, skin.SCALE_MAX * 100, 5,
+			function(value) return ("%d %%"):format(value) end,
+			function() return math.floor((ns.db.optionsScale or 1) * 100 + 0.5) end,
+			function(value)
+				ns.db.optionsScale = value / 100
+				-- Während des Ziehens bliebe der Regler nicht unter der Maus: erst beim Loslassen.
+				if not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) then skin.applyScale(window, ns.db.optionsScale) end
+			end),
+			L["Makes the whole options window bigger or smaller. You can also drag the corner at the bottom right of the window."])
+		topScale:SetScript("OnMouseUp", function()
+			skin.applyScale(window, ns.db.optionsScale or 1)
+			ns.RefreshOptions()
+		end)
+		topScale:SetWidth(110)
+		topScale:ClearAllPoints()
+		topScale:SetPoint("RIGHT", collapseButton, "LEFT", -12, 0)
+		topScale.label:ClearAllPoints()
+		topScale.label:SetPoint("RIGHT", topScale, "LEFT", -8, 0)
+		window.topScale = topScale
+		sink = keep
+	end
+
 	local title = window.TitleText or (window.TitleContainer and window.TitleContainer.TitleText)
 	if type(title) ~= "table" or not title.SetText then
-		title = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		title = window:CreateFontString(nil, "OVERLAY", skin.font("GameFontHighlight"))
 		title:SetPoint("TOP", window, "TOP", 0, -5)
 	end
 	-- Die Version steht in der Titelzeile, das spart der Liste links eine Zeile.
@@ -1326,7 +1713,7 @@ local function createFrame()
 		view.rows[index] = row
 	end
 	local listEnd = LIST_TOP - MAX_ROWS * ROW_H
-	view.scrollHint = addText(window, L["Mouse wheel: more alerts"], "GameFontDisableSmall", SIDE_X + 6, listEnd - 2)
+	view.scrollHint = addText(window, L["Mouse wheel: more alerts"], skin.font("GameFontDisableSmall"), SIDE_X + 6, listEnd - 2)
 	tip(addButton(window, L["+ New alert"], SIDE_W, SIDE_X, listEnd - 18, function() ns.commands.new("") end),
 		L["Creates your own alert for any buff, debuff or spell. Kind, name and looks are set on the right afterwards."])
 
@@ -1354,10 +1741,10 @@ local function createFrame()
 	page:SetSize(CONTENT_W, PAGE_H)
 	pages.alerts = page
 
-	view.title = addText(page, "", "GameFontNormalLarge", 0, -8)
-	view.kind = page:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	view.title = addText(page, "", skin.font("GameFontNormalLarge"), 0, -8)
+	view.kind = page:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
 	view.kind:SetPoint("BOTTOMLEFT", view.title, "BOTTOMRIGHT", 10, 1)
-	view.desc = addText(page, "", "GameFontHighlightSmall", 0, -32, CONTENT_W - 120)
+	view.desc = addText(page, "", skin.font("GameFontHighlightSmall"), 0, -32, CONTENT_W - 120)
 	view.desc:SetJustifyV("TOP")
 	tip(addCheck(page, L["Enabled"], CONTENT_W - 70, -4,
 		function() return cur().enabled end,
@@ -1378,8 +1765,9 @@ local function createFrame()
 			ns.RefreshOptions()
 		end)
 		button.tabKey = tab.key
+		skin.asTab(button)
 		button.underline = button:CreateTexture(nil, "OVERLAY")
-		button.underline:SetColorTexture(1, 0.82, 0, 1)
+		button.underline:SetColorTexture(skin.accent(1))
 		button.underline:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 4, -1)
 		button.underline:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", -4, -1)
 		button.underline:SetHeight(2)
@@ -1391,7 +1779,7 @@ local function createFrame()
 	end
 	view.tabFrames = tabFrames
 	local tabLine = page:CreateTexture(nil, "ARTWORK")
-	tabLine:SetColorTexture(1, 0.82, 0, 0.35)
+	if skin.modern then tabLine:SetColorTexture(1, 1, 1, 0.1) else tabLine:SetColorTexture(skin.accent(0.35)) end
 	tabLine:SetSize(CONTENT_W, 1)
 	tabLine:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -92)
 
@@ -1491,7 +1879,7 @@ local function createFrame()
 	end
 	inIconGroup(addText(look,
 		L["Shows the icon of the spell: square, slightly zoomed in, with a thin border, as in EllesmereUI. Size, opacity and layout apply as for a texture."],
-		"GameFontDisableSmall", 320, -26, BROWSER_W))
+		skin.font("GameFontDisableSmall"), 320, -26, BROWSER_W))
 	local sample = CreateFrame("Frame", nil, look)
 	sample:SetSize(72, 72)
 	sample:SetPoint("TOPLEFT", look, "TOPLEFT", 322, -76)
@@ -1575,7 +1963,7 @@ local function createFrame()
 	end
 	local layoutButton = tip(addButton(place, "", 200, 0, -24, function(self)
 		if not (MenuUtil and MenuUtil.CreateContextMenu) then return stepLayout() end
-		local ok = pcall(MenuUtil.CreateContextMenu, self, function(_, root)
+		local ok = pcall(skin.contextMenu, self, function(_, root)
 			for _, layout in ipairs(ns.LAYOUTS) do
 				root:CreateRadio(layout.name,
 					function() return cur().layout == layout.key end,
@@ -1715,7 +2103,7 @@ local function createFrame()
 		changed()
 	end)
 	addText(place, L["While this window is open, a preview stands in the place of the alert. Drag it with the mouse or enter the values here (Enter applies). X and Y move the center around which the copies are arranged."],
-		"GameFontDisableSmall", 0, -290, 620)
+		skin.font("GameFontDisableSmall"), 0, -290, 620)
 
 	addHeader(place, L["Layer"], 0, -336, CONTENT_W)
 	local layerText = addText(place, "", nil, 0, -364, 420)
@@ -1745,7 +2133,7 @@ local function createFrame()
 			cur().threshold = value
 			selected.lastStacks = nil
 		end, "stacks"), L["From this many stacks of the buff the graphic appears."]), SLIDER, 4, RISE)
-	local stackNote = addText(rules, L["For stack alerts the game draws the graphic itself. Further conditions are not possible there."], "GameFontDisableSmall", 0, 0, 350)
+	local stackNote = addText(rules, L["For stack alerts the game draws the graphic itself. Further conditions are not possible there."], skin.font("GameFontDisableSmall"), 0, 0, 350)
 	stackNote.kind = "stacks"
 	widgets[#widgets + 1] = stackNote
 	left:add(stackNote, 34, 0, 6)
@@ -2048,7 +2436,7 @@ local function createFrame()
 		end
 		return names
 	end
-	local behindText = addText(rules, "", "GameFontHighlightSmall", 0, 0, 350)
+	local behindText = addText(rules, "", skin.font("GameFontHighlightSmall"), 0, 0, 350)
 	behindText.visibleIf = function() return selected.def.kind ~= "stacks" and #behindNames() > 0 end
 	behindText.Refresh = function(self)
 		self:SetText(L["Order: if one of these alerts shows something, this one stays invisible: "] .. table.concat(behindNames(), ", ") .. ".")
@@ -2091,7 +2479,7 @@ local function createFrame()
 	addButton(sound, ">", 24, 272, -58, function() stepSound(1) end).soundStep = 1
 	addButton(sound, L["Listen"], 90, 304, -58, function() ns.playAlertSound(selected) end)
 
-	local hint = addText(sound, "", "GameFontDisableSmall", 0, -92, 640)
+	local hint = addText(sound, "", skin.font("GameFontDisableSmall"), 0, -92, 640)
 	hint:SetJustifyV("TOP")
 	hint.Refresh = function(self) self:SetText(SOUND_HINT[selected.def.kind]) end
 	widgets[#widgets + 1] = hint
@@ -2144,7 +2532,7 @@ local function createFrame()
 		L["Writes your buffs and your debuffs on the target with their IDs into the chat. This only works out of combat."]))
 
 	-- Die IDs als kleine Knöpfe: ein Klick entfernt eine, ohne den Alarm zurückzusetzen.
-	local ids = addText(aura, "", "GameFontDisableSmall", 0, -60, 620)
+	local ids = addText(aura, "", skin.font("GameFontDisableSmall"), 0, -60, 620)
 	local CHIP_W, CHIP_X, CHIPS_PER_ROW, CHIP_ROWS = 72, 96, 7, 2
 	local chips = {}
 	local function spellName(id)
@@ -2199,7 +2587,7 @@ local function createFrame()
 	inAuraSection(nameBox)
 	inAuraSection(idBox)
 	inAuraSection(ids)
-	local auraNote = addText(aura, L["This alert checks the weapons directly and needs no aura."], "GameFontDisableSmall", 0, -30, 620)
+	local auraNote = addText(aura, L["This alert checks the weapons directly and needs no aura."], skin.font("GameFontDisableSmall"), 0, -30, 620)
 
 	-- Nur bei eigenen Alarmen: Titel, Art, Einheit und Aura-Typ
 	local customHeader = addHeader(aura, L["Custom alert"], 0, -116, CONTENT_W)
@@ -2304,7 +2692,7 @@ local function createFrame()
 	help:SetSize(CONTENT_W, PAGE_H)
 	help:Hide()
 	pages.help = help
-	addText(help, L["Help & diagnostics"], "GameFontNormalLarge", 0, -8)
+	addText(help, L["Help & diagnostics"], skin.font("GameFontNormalLarge"), 0, -8)
 	addHeader(help, L["Commands"], 0, -44, CONTENT_W)
 	addText(help, table.concat({
 		L["/sha – open or close this window"],
@@ -2345,7 +2733,7 @@ local function createFrame()
 	layers:SetSize(CONTENT_W, PAGE_H)
 	layers:Hide()
 	pages.layers = layers
-	addText(layers, L["Layers"], "GameFontNormalLarge", 0, -8)
+	addText(layers, L["Layers"], skin.font("GameFontNormalLarge"), 0, -8)
 	addText(layers, L["Drag the alerts into the order you want, or use the arrows. The higher an alert stands, the further in front it lies: where two overlap, the upper one stays visible."],
 		nil, 0, -32, CONTENT_W)
 	-- Die Schicht gilt für alle Alarme zusammen: vor oder hinter Einheitenfenster und Leisten
@@ -2369,7 +2757,7 @@ local function createFrame()
 	local perColumn = math.floor((PAGE_H - LAYER_TOP - 20) / LAYER_ROW_H)
 	local layerRows, drag = {}, {}
 	local dropLine = layers:CreateTexture(nil, "OVERLAY")
-	dropLine:SetColorTexture(1, 0.82, 0, 0.9)
+	dropLine:SetColorTexture(skin.accent(0.9))
 	dropLine:SetSize(LAYER_COL_W, 2)
 	dropLine:Hide()
 	local function slot(index)
@@ -2399,14 +2787,14 @@ local function createFrame()
 				row:SetSize(LAYER_COL_W - 44, LAYER_ROW_H - 2)
 				row.mark = row:CreateTexture(nil, "BACKGROUND")
 				row.mark:SetAllPoints(row)
-				row.mark:SetColorTexture(1, 0.82, 0, 0.2)
+				row.mark:SetColorTexture(skin.accent(0.2))
 				local hover = row:CreateTexture(nil, "HIGHLIGHT")
 				hover:SetAllPoints(row)
 				hover:SetColorTexture(1, 1, 1, 0.08)
 				row.dot = row:CreateTexture(nil, "ARTWORK")
 				row.dot:SetSize(8, 8)
 				row.dot:SetPoint("LEFT", row, "LEFT", 6, 0)
-				row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+				row.label = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlight"))
 				row.label:SetPoint("LEFT", row, "LEFT", 20, 0)
 				row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
 				row.label:SetJustifyH("LEFT")
@@ -2497,7 +2885,7 @@ local function createFrame()
 	general:SetSize(CONTENT_W, PAGE_H)
 	general:Hide()
 	pages.general = general
-	addText(general, L["General"], "GameFontNormalLarge", 0, -8)
+	addText(general, L["General"], skin.font("GameFontNormalLarge"), 0, -8)
 	-- Diese Regler gehören zu keinem einzelnen Alarm und stoßen keinen Neuaufbau an.
 	local alertSink = sink
 	sink = { list = widgets, changed = function() end }
@@ -2550,7 +2938,7 @@ local function createFrame()
 
 	-- Schrift: gilt für die Totem-Leiste und für die Restzeit der Alarme
 	addHeader(general, L["Font"], 0, -242, CONTENT_W)
-	addText(general, L["Applies to the totem bar and to the time left on alerts."], "GameFontDisableSmall", 0, -264, CONTENT_W)
+	addText(general, L["Applies to the totem bar and to the time left on alerts."], skin.font("GameFontDisableSmall"), 0, -264, CONTENT_W)
 	local function setFace(key)
 		ns.db.font.face = key
 		ns.refreshTexts()
@@ -2566,7 +2954,7 @@ local function createFrame()
 	local fontButton = addButton(general, "", 318, 0, -284, function(self)
 		if not (MenuUtil and MenuUtil.CreateContextMenu) then return stepFace() end
 		local choices = ns.fontChoices()
-		local ok = pcall(MenuUtil.CreateContextMenu, self, function(_, root)
+		local ok = pcall(skin.contextMenu, self, function(_, root)
 			if root.SetScrollMode then root:SetScrollMode(360) end
 			for _, choice in ipairs(choices) do
 				root:CreateRadio(choice.name,
@@ -2644,7 +3032,44 @@ local function createFrame()
 	lookButton.windowLook = true
 	widgets[#widgets + 1] = lookButton
 	addDropdown(lookButton, choicesOf(skin.STYLES, skin.STYLE_NAMES), function() return ns.db.optionsStyle end, setLook)
-	local lookHint = addText(general, "", "GameFontDisableSmall", 326, -504, 318)
+	-- Schrift des Fensters: automatisch, die des Spiels oder eine von LibSharedMedia
+	local function faceChoices()
+		local list = { { "auto", L["Automatic"] }, { "game", L["Font of the game"] } }
+		for index, choice in ipairs(ns.fontChoices and ns.fontChoices() or {}) do
+			if index > 1 then list[#list + 1] = { choice.key, choice.name } end
+		end
+		return list
+	end
+	local function setFace(key)
+		ns.db.optionsFont = key
+		skin.applyFace()
+		ns.RefreshOptions()
+	end
+	local faceButton = tip(addButton(general, "", 318, 0, -520, function(self)
+		local choices = faceChoices()
+		local function step()
+			local index = 1
+			for position, choice in ipairs(choices) do
+				if choice[1] == ns.db.optionsFont then index = position end
+			end
+			setFace(choices[index % #choices + 1][1])
+		end
+		if not (MenuUtil and MenuUtil.CreateContextMenu) then return step() end
+		local ok = pcall(skin.contextMenu, self, function(_, root)
+			if root.SetScrollMode then root:SetScrollMode(360) end
+			for _, choice in ipairs(choices) do
+				root:CreateRadio(choice[2], function() return ns.db.optionsFont == choice[1] end, function() setFace(choice[1]) end)
+			end
+		end)
+		if not ok then step() end
+	end), L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."])
+	faceButton.Refresh = function(self)
+		local key = ns.db.optionsFont
+		self:SetText(L["Window font: "] .. (key == "auto" and L["Automatic"] or key == "game" and L["Font of the game"] or key))
+	end
+	faceButton.windowFont = true
+	widgets[#widgets + 1] = faceButton
+	local lookHint = addText(general, "", skin.font("GameFontDisableSmall"), 326, -504, 318)
 	lookHint.Refresh = function(self)
 		self:SetText(((ns.db.optionsStyle == "modern") ~= skin.modern) and L["Applies after reloading (/reload)."] or "")
 	end
@@ -2657,7 +3082,7 @@ local function createFrame()
 	supply:SetSize(CONTENT_W, PAGE_H)
 	supply:Hide()
 	pages.supplies = supply
-	addText(supply, L["Supplies"], "GameFontNormalLarge", 0, -8)
+	addText(supply, L["Supplies"], skin.font("GameFontNormalLarge"), 0, -8)
 	addText(supply, L["A big warning with its own sound when something runs low that you should buy or take from the bank. Drinks, potions and food count what suits your level, you do not need to enter anything."],
 		nil, 0, -32, CONTENT_W)
 	local S = ns.Supplies
@@ -2706,7 +3131,7 @@ local function createFrame()
 		chosenKind = kind
 		ns.RefreshOptions()
 	end), L["Creates your own supply: choose its text and the items it counts, for example arrows or reagents."])
-	addText(supply, L["Click a supply to set it up on the right."], "GameFontDisableSmall", 180, -66)
+	addText(supply, L["Click a supply to set it up on the right."], skin.font("GameFontDisableSmall"), 180, -66)
 	for index = 1, (S and S.BUILT_IN or 0) + (S and S.MAX_CUSTOM or 0) do
 		local y = -90 - (index - 1) * 21
 		local function kindAt() return S.KINDS[index] end
@@ -2733,11 +3158,11 @@ local function createFrame()
 		row:SetSize(276, 21)
 		row.chosenMark = row:CreateTexture(nil, "BACKGROUND")
 		row.chosenMark:SetAllPoints(row)
-		row.chosenMark:SetColorTexture(1, 0.82, 0, 0.18)
+		row.chosenMark:SetColorTexture(skin.accent(0.18))
 		row.hover = row:CreateTexture(nil, "HIGHLIGHT")
 		row.hover:SetAllPoints(row)
 		row.hover:SetColorTexture(1, 1, 1, 0.08)
-		row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		row.label = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlight"))
 		row.label:SetPoint("LEFT", row, "LEFT", 6, 0)
 		row:SetScript("OnClick", function()
 			if kindAt() then
@@ -2756,17 +3181,17 @@ local function createFrame()
 			self.tipTitle = kind.text
 			self.tipBody = kind.custom and L["Your own supply."] or SUPPLY_TIPS[kind.key] or ""
 			self.chosenMark:SetShown(chosenKind == kind)
-			if chosenKind == kind then self.label:SetTextColor(1, 0.82, 0) elseif on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.6, 0.6, 0.6) end
+			if chosenKind == kind then self.label:SetTextColor(skin.accent()) elseif on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.6, 0.6, 0.6) end
 		end
 		widgets[#widgets + 1] = row
 	end
 
 	-- Rechts: Einstellungen des gewählten Vorrats
 	local RX = 330
-	local chosenTitle = addText(supply, "", "GameFontNormalLarge", RX, -84)
+	local chosenTitle = addText(supply, "", skin.font("GameFontNormalLarge"), RX, -84)
 	chosenTitle.Refresh = function(self) self:SetText(chosenKind.text) end
 	widgets[#widgets + 1] = chosenTitle
-	local chosenTip = addText(supply, "", "GameFontHighlightSmall", RX, -108, CONTENT_W - RX)
+	local chosenTip = addText(supply, "", skin.font("GameFontHighlightSmall"), RX, -108, CONTENT_W - RX)
 	chosenTip.Refresh = function(self) self:SetText(SUPPLY_TIPS[chosenKind.key] or "") end
 	chosenTip.visibleIf = function() return not chosenKind.custom end
 	widgets[#widgets + 1] = chosenTip
@@ -2777,7 +3202,7 @@ local function createFrame()
 		widgets[#widgets + 1] = widget
 		return widget
 	end
-	customOnly(addText(supply, L["Text"], "GameFontNormalSmall", RX, -112))
+	customOnly(addText(supply, L["Text"], skin.font("GameFontNormalSmall"), RX, -112))
 	local textBox = addEditBox(supply, 320, RX + 86, -108, function(_, text)
 		S.SetCustomText(chosenKind, text)
 		ns.RefreshOptions()
@@ -2785,7 +3210,7 @@ local function createFrame()
 	textBox.Refresh = function(self) if not (self.HasFocus and self:HasFocus()) then self:SetText(chosenKind.text or "") end end
 	textBox.supplyField = "text"
 	customOnly(tip(textBox, L["The text of the warning. Press Enter to take it over."], L["Text"]))
-	customOnly(addText(supply, L["Items"], "GameFontNormalSmall", RX, -140))
+	customOnly(addText(supply, L["Items"], skin.font("GameFontNormalSmall"), RX, -140))
 	local itemsBox = addEditBox(supply, 320, RX + 86, -136, function(_, text)
 		local missing = S.SetCustomItems(chosenKind, text)
 		if #missing > 0 then ns.msg(L["Not found: %s. Enter an ID or a link instead (shift-click the item)."], table.concat(missing, ", ")) end
@@ -2816,7 +3241,7 @@ local function createFrame()
 	end
 	customOnly(tip(itemsBox, L["Names, IDs or links, separated by commas, then Enter. You can also drag an item from your bags onto the field or shift-click it while the field is active."] .. " " .. L["Counts these items in your bags, whatever your level."], L["Items"]))
 	-- Bild des eigenen Vorrats: eines der Motive aus der Liste, sonst das Symbol des ersten Gegenstands; daneben ein eigener Pfad
-	customOnly(addText(supply, L["Picture"], "GameFontNormalSmall", RX, -166))
+	customOnly(addText(supply, L["Picture"], skin.font("GameFontNormalSmall"), RX, -166))
 	local function pictureChoices()
 		local list = { { "", L["icon of the first item"] } }
 		for _, entry in ipairs(S.Pictures()) do list[#list + 1] = { "supply:" .. entry[1], entry[2] } end
@@ -2899,7 +3324,7 @@ local function createFrame()
 			end
 			return chooseSound(chosenKind, list[at % #list + 1].file)
 		end
-		pcall(MenuUtil.CreateContextMenu, self, function(_, root)
+		pcall(skin.contextMenu, self, function(_, root)
 			if root.SetScrollMode then root:SetScrollMode(360) end
 			for _, choice in ipairs(list) do
 				root:CreateRadio(choice.name, function() return S.SoundFile(chosenKind) == choice.file end, function() chooseSound(chosenKind, choice.file) end)
@@ -2911,7 +3336,7 @@ local function createFrame()
 	widgets[#widgets + 1] = soundButton
 	tip(addButton(supply, L["Play"], 110, RX + 258, -220, function() S.PlayKind(chosenKind) end), L["Plays the sound of this warning once."])
 	-- Eigener Klang für diesen Vorrat, rechts neben den Reglern
-	addText(supply, L["Custom sound (path or file ID, Enter applies):"], "GameFontHighlightSmall", RX + 196, -256, CONTENT_W - RX - 196)
+	addText(supply, L["Custom sound (path or file ID, Enter applies):"], skin.font("GameFontHighlightSmall"), RX + 196, -256, CONTENT_W - RX - 196)
 	local supplySoundBox = tip(addEditBox(supply, CONTENT_W - RX - 204, RX + 196, -284, function(_, text)
 		if text == "" then return end
 		chooseSound(chosenKind, tonumber(text) or text)
@@ -2956,7 +3381,7 @@ local function createFrame()
 		L["Only in dungeons, raids, battlegrounds and arenas"], "instanceHide")
 	chosenFlag(L["Hide the text after the last sound"], "hideAfter", -420, L["When the set number of sounds is over, the text disappears too, once the interval has passed. It comes back as soon as the supply runs low again."])
 	-- Nur als: wie bei den Alarmen, mindestens eine Spezialisierung bleibt angehakt
-	addText(supply, L["Specialization"], "GameFontNormalSmall", RX, -448)
+	addText(supply, L["Specialization"], skin.font("GameFontNormalSmall"), RX, -448)
 	for index, key in ipairs(ns.SPECS) do
 		local check = tip(addCheck(supply, ns.SPEC_NAMES[key], RX + (index - 1) * 130, -464,
 			function() return ns.specWanted({ s = chosen() }, key) end,
@@ -3021,12 +3446,12 @@ local function createFrame()
 	prof:SetSize(CONTENT_W, PAGE_H)
 	prof:Hide()
 	pages.profiles = prof
-	addText(prof, L["Profiles & sharing"], "GameFontNormalLarge", 0, -8)
+	addText(prof, L["Profiles & sharing"], skin.font("GameFontNormalLarge"), 0, -8)
 	addHeader(prof, L["Profiles"], 0, -44, CONTENT_W)
 	addText(prof, L["A profile is a saved state of all settings: alerts, your own alerts, totem bar and font. \"Save\" stores the current state under the name. \"Load\" replaces the current settings with the profile. Later changes only reach the profile with the next \"Save\"."],
 		nil, 0, -68, CONTENT_W)
 	local chosenProfile
-	local profileNote = addText(prof, "", "GameFontNormalSmall", 0, -186, CONTENT_W)
+	local profileNote = addText(prof, "", skin.font("GameFontNormalSmall"), 0, -186, CONTENT_W)
 	local pickProfile, loadProfile, deleteProfile
 	local function refreshProfiles()
 		local names = ns.Profiles.List()
@@ -3065,7 +3490,7 @@ local function createFrame()
 	end
 	pickProfile = tip(addButton(prof, "", 250, 0, -150, function(self)
 		if not (MenuUtil and MenuUtil.CreateContextMenu) then return stepProfile() end
-		local ok = pcall(MenuUtil.CreateContextMenu, self, function(_, root)
+		local ok = pcall(skin.contextMenu, self, function(_, root)
 			for _, name in ipairs(ns.Profiles.List()) do
 				root:CreateRadio(name,
 					function() return chosenProfile == name end,
@@ -3114,7 +3539,7 @@ local function createFrame()
 	if scroll.EnableMouse then scroll:EnableMouse(true) end
 	scroll:SetScript("OnMouseDown", function() exchange:SetFocus() end)
 	view.exchange = exchange
-	local exchangeNote = addText(prof, "", "GameFontNormalSmall", 0, -582, CONTENT_W)
+	local exchangeNote = addText(prof, "", skin.font("GameFontNormalSmall"), 0, -582, CONTENT_W)
 	view.exchangeNote = exchangeNote
 	local function exportNow()
 		local text = ns.Profiles.Export()
@@ -3147,6 +3572,7 @@ local function createFrame()
 	end)
 	window:SetScript("OnHide", function()
 		tour.stop()
+		if skin.menu then skin.menu:Hide() end
 		ns.setMoving(nil)
 		ns.flushScheduledBuilds()
 		-- gibt die Totem-Leiste wieder frei, falls ihre Seite offen war
@@ -3207,6 +3633,11 @@ function ns.ToggleOptions(forceShow)
 	if not ns.db then return end
 	selected = selected or ns.alerts[1]
 	frame = frame or createFrame()
+	-- eingeklappt: wieder aufklappen
+	if frame.mini and frame.mini:IsShown() then
+		frame.mini:Hide()
+		forceShow = true
+	end
 	if forceShow or not frame:IsShown() then
 		activePage = "alerts"
 		if frame:IsShown() then showPage() else frame:Show() end
@@ -3234,7 +3665,7 @@ function createTotemFrame(parent)
 	window:Hide()
 	window:SetSize(690, 600) -- links die Leiste, rechts die Abklingzeiten
 	window:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTENT_X - 16, -26)
-	addText(window, L["Totem bar"], "GameFontNormalLarge", 16, -10)
+	addText(window, L["Totem bar"], skin.font("GameFontNormalLarge"), 16, -10)
 
 	local previous = sink
 	sink = { list = totemWidgets, changed = totems.Apply }
@@ -3466,7 +3897,7 @@ function createTotemFrame(parent)
 			elseif entry.known == false then
 				button.border:SetColorTexture(0.9, 0.25, 0.25, 1) -- gewählt, aber nicht im Zauberbuch
 			else
-				button.border:SetColorTexture(1, 0.82, 0, 1)
+				button.border:SetColorTexture(skin.accent(1))
 			end
 			button:Show()
 		end
@@ -3497,7 +3928,7 @@ function createTotemFrame(parent)
 	known:SetPoint("TOPLEFT", addLabel, "BOTTOMLEFT", 0, -32)
 	known.Refresh = function(self) self:SetText(L["Found in your spellbook: "] .. totems.CooldownSummary() .. ".") end
 	totemWidgets[#totemWidgets + 1] = known
-	local info = addText(window, L["Only spells your character knows are shown. A bright icon means ready, a gray one with a number is still cooling down. The row hangs on the totem bar and moves with it."], "GameFontDisableSmall", 0, 0, 316)
+	local info = addText(window, L["Only spells your character knows are shown. A bright icon means ready, a gray one with a number is still cooling down. The row hangs on the totem bar and moves with it."], skin.font("GameFontDisableSmall"), 0, 0, 316)
 	info:ClearAllPoints()
 	info:SetPoint("TOPLEFT", known, "BOTTOMLEFT", 0, -10)
 

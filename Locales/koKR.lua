@@ -1151,3 +1151,15 @@ L["Supplies: a big warning when water, potions, reagents or other things run low
 L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."] = "일반: 전투 후 서서히 사라지기, 그래픽의 단축키, 글꼴처럼 모든 알림에 함께 적용되는 설정입니다. 이 창의 크기와 모양도 여기서 정합니다."
 L["Profiles & sharing: save your setup under a name, load it again or pass it on to others as text."] = "프로필 및 공유: 설정을 이름을 붙여 저장하고, 다시 불러오거나, 텍스트로 다른 사람에게 전달합니다."
 L["Help & diagnostics: the commands, a recording for troubleshooting and the reset of everything. The guided tour starts here again."] = "도움말 및 진단: 명령어, 문제 해결을 위한 기록, 전체 초기화가 있습니다. 둘러보기도 여기서 다시 시작합니다."
+
+-- 2.77.2: collapse, window font
+L["Collapse"] = "접기"
+L["Expand"] = "펼치기"
+L["Close"] = "닫기"
+L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."] = "게임이 보이도록 창을 작은 바 뒤로 숨깁니다. 바를 클릭하면 창이 다시 나타납니다."
+L["Opens the options window again."] = "설정 창을 다시 엽니다."
+L["Closes the bar. The window opens again from the minimap button or with the slash command."] = "바를 닫습니다. 창은 미니맵 버튼이나 명령어로 다시 엽니다."
+L["Automatic"] = "자동"
+L["Font of the game"] = "게임 글꼴"
+L["Window font: "] = "창 글꼴: "
+L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "이 창의 글꼴입니다. 자동은 EllesmereUI 애드온이 로드되어 있으면 그 글꼴을, 아니면 게임 글꼴을 사용합니다. 목록에는 다른 애드온이 등록한 글꼴도 나옵니다."

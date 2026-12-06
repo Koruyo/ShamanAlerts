@@ -38,8 +38,10 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
   Drinks, potions and food count what suits your level. Per supply: threshold, how often the
   sound comes, in or out of combat, in or out of instances, specialization. The
   built-in warnings start switched off: you switch on the ones you want.
-- **Options window** that fits your screen: scale it with a slider or by dragging its corner,
-  switch to an optional flat, modern look, and let a guided tour walk you through every page.
+- **Options window** in a flat, modern look that matches the EllesmereUI settings (accent
+  colour and font are taken over when EllesmereUI is loaded; the classic look stays
+  available). Scale it, collapse it to a small bar, choose its font, and let a guided tour
+  walk you through every page.
 - **Totem bar** with your active totems and a row of cooldowns. Pick its spells by clicking
   their icons (Nature's Swiftness, Elemental Mastery, Stoneclaw Totem, your racial ability or
   any other spell). The row also shows your trinkets, the best healing and mana potion in
@@ -173,8 +175,10 @@ ist voll, der Flammenschock läuft gleich aus, Sturmschlag ist bereit, das Blitz
 - Vorräte: eine große Warnung mit eigenem Klang, wenn Wasser, Ankh, Manatränke, Totems,
   Ruhestein, Wetzsteine oder die Haltbarkeit knapp werden, dazu bis zu sechs eigene Vorräte. Die
   eingebauten Warnungen sind ab Werk aus: Man schaltet ein, was man haben will.
-- Optionsfenster nach Maß: skalierbar per Regler oder durch Ziehen an der Ecke, wahlweise im
-  flachen, modernen Aussehen; eine geführte Tour erklärt jede Seite.
+- Optionsfenster im flachen, modernen Aussehen, passend zu den EllesmereUI-Einstellungen
+  (Akzentfarbe und Schrift werden übernommen, wenn EllesmereUI geladen ist; das klassische
+  Aussehen bleibt wählbar). Skalierbar, einklappbar zu einer kleinen Leiste, mit wählbarer
+  Schrift; eine geführte Tour erklärt jede Seite.
 - Ebenen: die Reihenfolge der Alarme per Ziehen festlegen und wählen, ob sie hinter oder vor
   Einheitenfenstern liegen.
 - 393 eigene Grafiken: gemalt, im Stil der WoW-Symbole und schlicht, dazu die Bilder anderer

@@ -1143,3 +1143,15 @@ L["Supplies: a big warning when water, potions, reagents or other things run low
 L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."] = "Geral: configurações para todos os alertas juntos, como o esmaecimento após o combate, as teclas nos gráficos e a fonte. O tamanho e a aparência desta janela também são definidos aqui."
 L["Profiles & sharing: save your setup under a name, load it again or pass it on to others as text."] = "Perfis e compartilhamento: salve sua configuração com um nome, carregue-a de novo ou passe-a para outros como texto."
 L["Help & diagnostics: the commands, a recording for troubleshooting and the reset of everything. The guided tour starts here again."] = "Ajuda e diagnóstico: os comandos, uma gravação para solução de problemas e a redefinição de tudo. O tour guiado começa de novo aqui."
+
+-- 2.77.2: collapse, window font
+L["Collapse"] = "Recolher"
+L["Expand"] = "Expandir"
+L["Close"] = "Fechar"
+L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."] = "Esconde a janela atrás de uma barra pequena para você ver o jogo. Um clique na barra traz a janela de volta."
+L["Opens the options window again."] = "Abre a janela de opções novamente."
+L["Closes the bar. The window opens again from the minimap button or with the slash command."] = "Fecha a barra. A janela abre de novo pelo botão do minimapa ou pelo comando."
+L["Automatic"] = "Automático"
+L["Font of the game"] = "Fonte do jogo"
+L["Window font: "] = "Fonte da janela: "
+L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "A fonte desta janela. Automático usa a fonte do EllesmereUI quando esse addon está carregado; caso contrário, a do jogo. A lista também oferece as fontes que outros addons registraram."

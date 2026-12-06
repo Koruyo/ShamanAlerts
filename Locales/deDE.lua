@@ -1141,3 +1141,15 @@ L["Supplies: a big warning when water, potions, reagents or other things run low
 L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."] = "Allgemein: Einstellungen für alle Alarme gemeinsam, etwa das Ausblenden nach dem Kampf, die Tasten an den Grafiken und die Schrift. Auch Größe und Aussehen dieses Fensters stellst du hier ein."
 L["Profiles & sharing: save your setup under a name, load it again or pass it on to others as text."] = "Profile & Austausch: Speichere deine Einstellungen unter einem Namen, lade sie wieder oder gib sie als Text an andere weiter."
 L["Help & diagnostics: the commands, a recording for troubleshooting and the reset of everything. The guided tour starts here again."] = "Hilfe & Diagnose: die Befehle, eine Aufzeichnung für die Fehlersuche und das Zurücksetzen von allem. Hier startest du auch die geführte Tour wieder."
+
+-- 2.77.2: collapse, window font
+L["Collapse"] = "Einklappen"
+L["Expand"] = "Aufklappen"
+L["Close"] = "Schließen"
+L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."] = "Versteckt das Fenster hinter einer kleinen Leiste, damit du das Spiel siehst. Ein Klick auf die Leiste holt das Fenster zurück."
+L["Opens the options window again."] = "Öffnet das Optionsfenster wieder."
+L["Closes the bar. The window opens again from the minimap button or with the slash command."] = "Schließt die Leiste. Das Fenster öffnest du wieder über den Minikarten-Knopf oder den Befehl."
+L["Automatic"] = "Automatisch"
+L["Font of the game"] = "Schrift des Spiels"
+L["Window font: "] = "Fensterschrift: "
+L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "Die Schrift dieses Fensters. Automatisch nimmt die Schrift von EllesmereUI, wenn das Addon geladen ist, sonst die des Spiels. Die Liste bietet auch die Schriften an, die andere Addons angemeldet haben."

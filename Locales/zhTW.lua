@@ -1155,3 +1155,15 @@ L["Supplies: a big warning when water, potions, reagents or other things run low
 L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."] = "一般：適用於所有提醒的設定，例如戰鬥後淡出、圖形上的快捷鍵和字型。本視窗的大小和外觀也在這裡設定。"
 L["Profiles & sharing: save your setup under a name, load it again or pass it on to others as text."] = "設定檔與分享：把你的設定以一個名稱儲存，之後再載入，或以文字形式分享給他人。"
 L["Help & diagnostics: the commands, a recording for troubleshooting and the reset of everything. The guided tour starts here again."] = "說明與診斷：指令、用於排查問題的記錄，以及重設全部設定。功能導覽也可以在這裡重新開始。"
+
+-- 2.77.2: collapse, window font
+L["Collapse"] = "收合"
+L["Expand"] = "展開"
+L["Close"] = "關閉"
+L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."] = "把視窗收到一個小列後面，方便你看到遊戲畫面。點擊小列即可恢復視窗。"
+L["Opens the options window again."] = "重新開啟設定視窗。"
+L["Closes the bar. The window opens again from the minimap button or with the slash command."] = "關閉小列。可透過小地圖按鈕或指令重新開啟視窗。"
+L["Automatic"] = "自動"
+L["Font of the game"] = "遊戲字型"
+L["Window font: "] = "視窗字型： "
+L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "本視窗的字型。「自動」在載入了 EllesmereUI 插件時使用它的字型，否則使用遊戲字型。列表中還有其他插件註冊的字型。"

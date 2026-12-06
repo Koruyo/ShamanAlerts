@@ -5,11 +5,21 @@
   about and explains it in a box with Next and Back. It changes no setting. It introduces
   itself once when the window is opened for the first time; after that it starts from the
   page Help & diagnostics or with `/sha tour`
-- The options window can be scaled from 50 to 150 %: with a slider on the General page or by
-  dragging the grip at its bottom right corner. A right click on the grip goes back to 100 %
-- Optional modern look for the options window: flat and dark instead of the window frames of
-  the game. Choose it on the General page; it applies after the interface is reloaded.
-  Classic stays the default
+- New modern look for the options window, now the default: flat and dark with white text and
+  one accent colour, in the style of the EllesmereUI settings. With EllesmereUI loaded the
+  window takes over its accent colour and its font, so both windows match. The classic look
+  with the window frames of the game can be chosen on the General page (applies after a
+  reload)
+- In the modern look the dropdowns are one box with an arrow, and the arrow opens a flat list
+  under it; long lists scroll with the mouse wheel
+- The font of the options window can be chosen on the General page: automatic (EllesmereUI's
+  font when it is loaded, otherwise the game's), the game's font, or any font other addons
+  have registered. It applies at once
+- The options window can be scaled from 50 to 150 %: with the slider at its top right, the
+  slider on the General page or by dragging the grip at its bottom right corner. A right
+  click on the grip goes back to 100 %
+- Collapse: the button at the top right hides the window behind a small bar with the addon's
+  icon, so you can see the game; a click on the bar brings the window back
 - Supply warnings: every built-in warning now starts switched off, at every level; switch on
   the ones you want on the supplies page. This replaces the rule of 2.77.1 (on from level
   60). Supplies of your own are on as before. Settings you already have stay as they are

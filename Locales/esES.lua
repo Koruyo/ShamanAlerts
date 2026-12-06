@@ -1144,3 +1144,15 @@ L["Supplies: a big warning when water, potions, reagents or other things run low
 L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."] = "General: ajustes para todas las alertas a la vez, como el desvanecimiento tras el combate, las teclas en los gráficos y la fuente. El tamaño y el aspecto de esta ventana también se ajustan aquí."
 L["Profiles & sharing: save your setup under a name, load it again or pass it on to others as text."] = "Perfiles y uso compartido: guarda tu configuración con un nombre, vuelve a cargarla o pásala a otros como texto."
 L["Help & diagnostics: the commands, a recording for troubleshooting and the reset of everything. The guided tour starts here again."] = "Ayuda y diagnóstico: los comandos, una grabación para buscar errores y el restablecimiento de todo. Aquí se inicia de nuevo la visita guiada."
+
+-- 2.77.2: collapse, window font
+L["Collapse"] = "Contraer"
+L["Expand"] = "Expandir"
+L["Close"] = "Cerrar"
+L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."] = "Oculta la ventana tras una barra pequeña para que veas el juego. Un clic en la barra trae la ventana de vuelta."
+L["Opens the options window again."] = "Vuelve a abrir la ventana de opciones."
+L["Closes the bar. The window opens again from the minimap button or with the slash command."] = "Cierra la barra. La ventana se abre de nuevo con el botón del minimapa o con el comando."
+L["Automatic"] = "Automático"
+L["Font of the game"] = "Fuente del juego"
+L["Window font: "] = "Fuente de la ventana: "
+L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."] = "La fuente de esta ventana. Automático usa la fuente de EllesmereUI cuando ese addon está cargado; si no, la del juego. La lista también ofrece las fuentes que otros addons han registrado."
