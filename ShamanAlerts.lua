@@ -5767,6 +5767,17 @@ end
 
 -- /sha spec [auto|elemental|enhancement|restoration]: Spezialisierung zeigen
 -- oder von Hand festlegen, falls das Spiel sie nicht verrät.
+-- Legt die Spezialisierung von Hand fest (nil: wieder aus den Talenten lesen).
+-- Sie gilt für alle Alarme und Vorräte.
+function ns.setSpecOverride(key)
+	db.specOverride = (type(key) == "string" and ns.SPEC_NAMES[key]) and key or nil
+	state.spec = nil
+	updateConditions()
+	if ns.Supplies and ns.Supplies.Update then pcall(ns.Supplies.Update) end
+	if ns.RefreshOptions then ns.RefreshOptions() end
+end
+function ns.specOverride() return db and db.specOverride and ns.SPEC_NAMES[db.specOverride] and db.specOverride or nil end
+
 commands.spec = function(rest)
 	local word = (rest or ""):lower():match("^%s*(%S*)")
 	if word ~= "" then
@@ -5775,17 +5786,13 @@ commands.spec = function(rest)
 			if #word >= 3 and spec:sub(1, #word) == word then match = spec end
 		end
 		if word == "auto" then
-			db.specOverride = nil
+			ns.setSpecOverride(nil)
 		elseif match then
-			db.specOverride = match
+			ns.setSpecOverride(match)
 		else
 			msg(L["Please enter auto, elemental, enhancement or restoration."])
 			return
 		end
-		state.spec = nil
-		updateConditions()
-		if ns.Supplies and ns.Supplies.Update then pcall(ns.Supplies.Update) end
-		if ns.RefreshOptions then ns.RefreshOptions() end
 	end
 	if db.specOverride and ns.SPEC_NAMES[db.specOverride] then
 		msg(L["Specialization set by hand: %s. /sha spec auto reads it from your talents again."], ns.SPEC_NAMES[db.specOverride])

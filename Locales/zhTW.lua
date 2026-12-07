@@ -1195,3 +1195,9 @@ L["A display time exists for alerts the addon switches itself: spell ready, weap
 -- 2.77.6: eigenes Leben mindestens
 L["Own health at least"] = "自身生命值至少"
 L["The alert only appears while your own health is at or above this share, for example a spell that costs health only above 50 %. 0 switches the condition off."] = "只有當你的生命值不低於此比例時才顯示提醒，例如消耗生命值的法術只在 50% 以上時提醒。0 表示關閉此條件。"
+
+-- 2.77.7: Spezialisierung wählen
+L["Your specialization"] = "你的專精"
+L["Your specialization: "] = "你的專精："
+L["automatic (%s)"] = "自動（%s）"
+L["The addon takes the talent tree that holds most of your points as your specialization. With a mixed build, set it yourself here. This applies to all alerts and supplies."] = "插件把點數最多的天賦樹當作你的專精。混合配點時請在這裡自行指定。對所有提醒和補給都有效。"

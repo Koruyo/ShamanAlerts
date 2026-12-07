@@ -883,12 +883,24 @@ local function newFlow(parent, left, width)
 		items[#items + 1] = { widget = widget, height = height, indent = indent or 0, rise = rise or 0 }
 		return widget
 	end
+	-- Mehrere Elemente nebeneinander in einer Zeile ("indents": Einzug je Platz).
+	-- Fehlt eines, rücken die übrigen nach links auf.
+	function flow:row(widgets, height, indents, rise)
+		local items = self.sections[#self.sections].items
+		items[#items + 1] = { row = widgets, height = height, indents = indents, rise = rise or 0 }
+	end
 	function flow:arrange()
 		local y = 0
 		for _, section in ipairs(self.sections) do
 			local any = false
 			for _, item in ipairs(section.items) do
-				if item.widget:IsShown() then any = true end
+				if item.row then
+					for _, widget in ipairs(item.row) do
+						if widget:IsShown() then any = true end
+					end
+				elseif item.widget:IsShown() then
+					any = true
+				end
 			end
 			section.header:SetShown(any)
 			section.header.line:SetShown(any)
@@ -897,7 +909,17 @@ local function newFlow(parent, left, width)
 				section.header:SetPoint("TOPLEFT", parent, "TOPLEFT", left, y)
 				y = y - 24
 				for _, item in ipairs(section.items) do
-					if item.widget:IsShown() then
+					if item.row then
+						local slot = 0
+						for _, widget in ipairs(item.row) do
+							if widget:IsShown() then
+								slot = slot + 1
+								widget:ClearAllPoints()
+								widget:SetPoint("TOPLEFT", parent, "TOPLEFT", left + item.indents[slot], y - item.rise)
+							end
+						end
+						if slot > 0 then y = y - item.height end
+					elseif item.widget:IsShown() then
 						item.widget:ClearAllPoints()
 						item.widget:SetPoint("TOPLEFT", parent, "TOPLEFT", left + item.indent, y - item.rise)
 						y = y - item.height
@@ -2443,40 +2465,30 @@ local function createFrame()
 			ns.RefreshOptions() -- kein Neuaufbau nötig: die Deckkraft wird laufend nachgestellt
 		end), L["The farther away your target is, the fainter the graphic. It has full strength while the target is within reach of the spell of this alert. Beyond that it gets fainter in steps: melee, 20 yards, the reach of your damage spell with the longest range, usually Lightning Bolt. Farther away than that, or without a target, it is invisible. When it fades out after combat or without a target, it keeps the strength it had last. /sha reach on switches this on for all alerts at once."]), CHECK)
 
-	-- Links unten: nur zeigen, solange einer der angehakten Talentbäume die meisten Punkte hat
-	left:section(L["Specialization"])
-	for index, key in ipairs(ns.SPECS) do
-		local check = tip(addCheck(rules, ns.SPEC_NAMES[key], 0, 0,
-			function() return ns.specWanted(selected, key) end,
-			function(value)
-				if not ns.setSpecWanted(selected, key, value) then ns.msg(L["At least one specialization must stay checked."]) end
-				ns.RefreshOptions() -- kein Neuaufbau nötig: die Bedingung wird laufend geprüft
-			end), L["The alert only appears while one of the checked talent trees holds most of your talent points. All three checked: always. /sha spec shows what the addon reads."])
-		check.hideFor = "stacks"
-		check.specKey = key
-		left:add(check, index == #ns.SPECS and CHECK or 0, (index - 1) * 118) -- alle drei in einer Zeile
-	end
-
 	-- Rechts: Zeitpunkt, Schwellen und Vorrang -----------------------------------
 	right:section(L["Timing and priority"])
-	right:add(tip(addSlider(rules, "Lead", L["Show earlier"], 0, 0, 0, 3, 0.1,
+	local paired = {} -- Regler, die zu zweit in einer Zeile stehen ("ab" links, "bis" rechts)
+	paired.Lead = tip(addSlider(rules, "Lead", L["Show earlier"], 0, 0, 0, 3, 0.1,
 		function(value) return value == 0 and L["(off)"] or (("%.1f s"):format(value):gsub("%.", L["."])) end,
 		function() return math.floor((cur().lead or 0) * 10 + 0.5) / 10 end,
 		function(value) cur().lead = math.floor(value * 10 + 0.5) / 10 end),
-		L["The alert already appears this many seconds before the cooldown ends."]), SLIDER, 4, RISE).visibleIf = function()
+		L["The alert already appears this many seconds before the cooldown ends."])
+	paired.Lead.visibleIf = function()
 			local kind = selected.def.kind
 			return kind == "ready" or (kind == "missing" and cur().needReady == true)
-		end
-	right:add(tip(addSlider(rules, "ShowFor", L["Show for at most"], 0, 0, 0, 30, 0.5,
+	end
+	paired.ShowFor = tip(addSlider(rules, "ShowFor", L["Show for at most"], 0, 0, 0, 30, 0.5,
 		function(value) return value == 0 and L["(off)"] or (("%.1f s"):format(value):gsub("%.", L["."])) end,
 		function() return cur().showFor or 0 end,
 		function(value)
 			cur().showFor = value
 			selected.shownAt = nil
 		end),
-		L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."]), SLIDER, 4, RISE).visibleIf = function()
+		L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."])
+	paired.ShowFor.visibleIf = function()
 			return ns.SHOW_FOR_KINDS[selected.def.kind] == true
-		end
+	end
+	right:row({ paired.Lead, paired.ShowFor }, SLIDER, { 4, 190 }, RISE)
 	right:add(tip(addSlider(rules, "MinHealth", L["Target has at least"], 0, 0, 0, 90, 5,
 		function(value) return value == 0 and L["(off)"] or (L["%d %% health"]):format(value) end,
 		function() return cur().minHealth end,
@@ -2484,38 +2496,44 @@ local function createFrame()
 		L["Below this health threshold of the target the alert stays invisible, because the spell is no longer worth it then."]), SLIDER, 4, RISE).visibleIf = function()
 			return selected.def.unit == "target" and selected.def.kind ~= "stacks"
 		end
-	right:add(tip(addSlider(rules, "MinMana", L["Own mana at least"], 0, 0, 0, 95, 5,
-		function(value) return value == 0 and L["(off)"] or (L["%d %% mana"]):format(value) end,
+	paired.MinMana = tip(addSlider(rules, "MinMana", L["Own mana at least"], 0, 0, 0, 95, 5,
+		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().minMana or 0 end,
 		function(value) cur().minMana = value end),
-		L["The alert only appears while your own mana is at or above this share, so it does not ask for a spell you cannot afford. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
+		L["The alert only appears while your own mana is at or above this share, so it does not ask for a spell you cannot afford. 0 switches the condition off."])
+	paired.MinMana.visibleIf = function()
 			local kind = selected.def.kind
 			return selected.def.unit == "player" and (kind == "ready" or kind == "missing")
-		end
-	right:add(tip(addSlider(rules, "MaxMana", L["Own mana at most"], 0, 0, 0, 95, 5,
-		function(value) return value == 0 and L["(off)"] or (L["%d %% mana"]):format(value) end,
+	end
+	paired.MaxMana = tip(addSlider(rules, "MaxMana", L["Own mana at most"], 0, 0, 0, 95, 5,
+		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().maxMana or 0 end,
 		function(value) cur().maxMana = value end),
-		L["The alert only appears while your own mana is at or below this share. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
+		L["The alert only appears while your own mana is at or below this share. 0 switches the condition off."])
+	paired.MaxMana.visibleIf = function()
 			local kind = selected.def.kind
 			return selected.def.unit == "player" and (kind == "ready" or kind == "missing")
-		end
-	right:add(tip(addSlider(rules, "MinOwnHealth", L["Own health at least"], 0, 0, 0, 95, 5,
+	end
+	right:row({ paired.MinMana, paired.MaxMana }, SLIDER, { 4, 190 }, RISE)
+	paired.MinOwnHealth = tip(addSlider(rules, "MinOwnHealth", L["Own health at least"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().minOwnHealth or 0 end,
 		function(value) cur().minOwnHealth = value end),
-		L["The alert only appears while your own health is at or above this share, for example a spell that costs health only above 50 %. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
+		L["The alert only appears while your own health is at or above this share, for example a spell that costs health only above 50 %. 0 switches the condition off."])
+	paired.MinOwnHealth.visibleIf = function()
 			local kind = selected.def.kind
 			return kind == "ready" or kind == "missing"
-		end
-	right:add(tip(addSlider(rules, "MaxOwnHealth", L["Own health at most"], 0, 0, 0, 95, 5,
+	end
+	paired.MaxOwnHealth = tip(addSlider(rules, "MaxOwnHealth", L["Own health at most"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().maxOwnHealth or 0 end,
 		function(value) cur().maxOwnHealth = value end),
-		L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
+		L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."])
+	paired.MaxOwnHealth.visibleIf = function()
 			local kind = selected.def.kind
 			return kind == "ready" or kind == "missing"
-		end
+	end
+	right:row({ paired.MinOwnHealth, paired.MaxOwnHealth }, SLIDER, { 4, 190 }, RISE)
 	right:add(tip(addSlider(rules, "Refresh", L["Early refresh"], 0, 0, 0, 5, 0.5,
 		function(value) return value == 0 and L["(off)"] or ((L["from %.1f s remaining"]):format(value):gsub("%.", L["."])) end,
 		function() return cur().refresh or 0 end,
@@ -2593,6 +2611,46 @@ local function createFrame()
 	end
 	widgets[#widgets + 1] = behindText
 	right:add(behindText, 44, 0, 6)
+
+	-- Rechts unten: nur zeigen, solange einer der angehakten Talentbäume die meisten Punkte hat
+	right:section(L["Specialization"])
+	for index, key in ipairs(ns.SPECS) do
+		local check = tip(addCheck(rules, ns.SPEC_NAMES[key], 0, 0,
+			function() return ns.specWanted(selected, key) end,
+			function(value)
+				if not ns.setSpecWanted(selected, key, value) then ns.msg(L["At least one specialization must stay checked."]) end
+				ns.RefreshOptions() -- kein Neuaufbau nötig: die Bedingung wird laufend geprüft
+			end), L["The alert only appears while one of the checked talent trees holds most of your talent points. All three checked: always. /sha spec shows what the addon reads."])
+		check.hideFor = "stacks"
+		check.specKey = key
+		right:add(check, index == #ns.SPECS and CHECK or 0, (index - 1) * 118) -- alle drei in einer Zeile
+	end
+	-- Welche Spezialisierung gilt: aus den Talenten gelesen (der Baum mit den meisten
+	-- Punkten) oder von Hand festgelegt. Das gilt für alle Alarme und Vorräte.
+	local function specChoices()
+		local list = { { "", L["automatic"] } }
+		for _, key in ipairs(ns.SPECS or {}) do list[#list + 1] = { key, (ns.SPEC_NAMES[key] or key) } end
+		return list
+	end
+	local function setSpec(key) ns.setSpecOverride(key ~= "" and key or nil) end
+	local specButton = tip(addButton(rules, "", 330, 0, 0, function()
+		local list, index = specChoices(), 1
+		for position, choice in ipairs(list) do
+			if choice[1] == (ns.specOverride() or "") then index = position end
+		end
+		setSpec(list[index % #list + 1][1])
+	end), L["The addon takes the talent tree that holds most of your points as your specialization. With a mixed build, set it yourself here. This applies to all alerts and supplies."], L["Your specialization"])
+	specButton.Refresh = function(self)
+		local forced = ns.specOverride()
+		local read = ns.currentSpec()
+		self:SetText(L["Your specialization: "] .. (forced and ns.SPEC_NAMES[forced] or L["automatic (%s)"]:format(read and ns.SPEC_NAMES[read] or L["unknown"])))
+	end
+	specButton.visibleIf = function() return true end
+	specButton.specChoice = true
+	widgets[#widgets + 1] = specButton
+	addDropdown(specButton, specChoices, function() return ns.specOverride() or "" end, setSpec)
+	right:add(specButton, 28, 0, 4)
+
 
 	-- Reiter "Sound" ------------------------------------------------------------
 	local sound = tabFrames.sound

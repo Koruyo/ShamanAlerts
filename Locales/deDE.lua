@@ -1181,3 +1181,9 @@ L["A display time exists for alerts the addon switches itself: spell ready, weap
 -- 2.77.6: eigenes Leben mindestens
 L["Own health at least"] = "Eigenes Leben mindestens"
 L["The alert only appears while your own health is at or above this share, for example a spell that costs health only above 50 %. 0 switches the condition off."] = "Der Alarm erscheint nur, solange dein eigenes Leben mindestens diesen Anteil hat, zum Beispiel ein Zauber, der Leben kostet, erst über 50 %. 0 schaltet die Bedingung aus."
+
+-- 2.77.7: Spezialisierung wählen
+L["Your specialization"] = "Deine Spezialisierung"
+L["Your specialization: "] = "Deine Spezialisierung: "
+L["automatic (%s)"] = "automatisch (%s)"
+L["The addon takes the talent tree that holds most of your points as your specialization. With a mixed build, set it yourself here. This applies to all alerts and supplies."] = "Das Addon nimmt den Talentbaum mit den meisten Punkten als deine Spezialisierung. Bei einer gemischten Skillung legst du sie hier selbst fest. Das gilt für alle Alarme und Vorräte."

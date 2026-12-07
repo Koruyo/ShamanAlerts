@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.77.7
+- New on the Conditions tab: "Your specialization". It shows which specialization the addon
+  reads from your talents (the tree with the most points) and lets you set it yourself. With a
+  mixed build an alert that is limited to one specialization could stay away without a visible
+  reason, for example "Water Shield missing", which is preset to Restoration. The choice
+  applies to all alerts and supplies and is the same as `/sha spec`
+- The Conditions tab is tidier: conditions that belong together ("at least" and "at most")
+  stand side by side, and the specialization moved to the right column
+
 ## 2.77.6
 - New condition on the Conditions tab: "Own health at least", the counterpart of "Own health at
   most", for spell-ready and missing alerts. Both together give a range. By command:

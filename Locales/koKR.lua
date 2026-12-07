@@ -1191,3 +1191,9 @@ L["A display time exists for alerts the addon switches itself: spell ready, weap
 -- 2.77.6: eigenes Leben mindestens
 L["Own health at least"] = "내 생명력 이상"
 L["The alert only appears while your own health is at or above this share, for example a spell that costs health only above 50 %. 0 switches the condition off."] = "내 생명력이 이 비율 이상일 때만 알림이 나타납니다. 예: 생명력을 소모하는 주문은 50% 위에서만. 0이면 조건을 끕니다."
+
+-- 2.77.7: Spezialisierung wählen
+L["Your specialization"] = "내 전문화"
+L["Your specialization: "] = "내 전문화: "
+L["automatic (%s)"] = "자동 (%s)"
+L["The addon takes the talent tree that holds most of your points as your specialization. With a mixed build, set it yourself here. This applies to all alerts and supplies."] = "애드온은 특성 점수가 가장 많은 계열을 전문화로 봅니다. 혼합 특성이라면 여기서 직접 정하세요. 모든 알림과 보급품에 적용됩니다."
