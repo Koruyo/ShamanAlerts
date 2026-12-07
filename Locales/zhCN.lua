@@ -1186,3 +1186,7 @@ L["Allowed: everywhere, group, raid, instance, solo."] = "允许：everywhere, g
 L["Show for at most"] = "最多显示"
 L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."] = "即使原因仍然成立，图形也会在这么多秒后消失。下次提示触发时它会再次出现，例如冷却再次结束时。设为 0 时，只要条件满足就一直显示。"
 L["A display time exists for alerts the addon switches itself: spell ready, weapon, pet, totem and counters."] = "显示时长仅适用于插件自行切换的提示：法术就绪、武器、宠物、图腾和计数。"
+
+-- 2.77.6: eigenes Leben mindestens
+L["Own health at least"] = "自身生命值至少"
+L["The alert only appears while your own health is at or above this share, for example a spell that costs health only above 50 %. 0 switches the condition off."] = "只有当你的生命值不低于此比例时才显示提示，例如消耗生命值的法术只在 50% 以上时提示。0 表示关闭此条件。"

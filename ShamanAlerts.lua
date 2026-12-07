@@ -1355,6 +1355,7 @@ local CUSTOM_DEFAULTS = {
 	minMana = 0, -- nur zeigen, solange das eigene Mana mindestens so viel Prozent hat (0 = immer)
 	showFor = 0, -- die Grafik steht höchstens so viele Sekunden (0 = solange die Bedingung gilt)
 	maxOwnHealth = 0, -- nur zeigen, solange das eigene Leben höchstens so viel Prozent hat (0 = immer)
+	minOwnHealth = 0, -- nur zeigen, solange das eigene Leben mindestens so viel Prozent hat (0 = immer)
 	where = "", -- nur hier: "group" (Gruppe oder Schlachtzug), "raid", "instance", "solo" ("" = überall)
 	needBoss = false, -- nur solange das Ziel ein Boss ist
 	specs = "", -- nur in diesen Spezialisierungen zeigen (Schlüssel durch Komma getrennt, "" = in jeder)
@@ -3736,7 +3737,7 @@ function ns.manaCurve(alert)
 	return alert.manaCurve or nil
 end
 
--- Weitere Bedingungen: eigenes Leben höchstens X % und der Ort (Gruppe, Schlachtzug,
+-- Weitere Bedingungen: eigenes Leben mindestens und höchstens X % und der Ort (Gruppe, Schlachtzug,
 -- Instanz, allein). Das eigene Leben kann im Kampf geheim sein: Dann rechnet das
 -- Spiel es über eine Stufenkurve in eine Deckkraft um, die ungelesen an die Grafik geht.
 do
@@ -3749,42 +3750,48 @@ do
 		end
 		return nil
 	end
-	local function limit(alert)
+	-- Untere und obere Schwelle eines Alarms (0 = keine)
+	local function limits(alert)
 		local kind = alert.def.kind
-		if kind ~= "ready" and kind ~= "missing" then return 0 end
-		return math.max(0, math.min(tonumber(alert.s.maxOwnHealth) or 0, 100))
+		if kind ~= "ready" and kind ~= "missing" then return 0, 0 end
+		local low = math.max(0, math.min(tonumber(alert.s.minOwnHealth) or 0, 100))
+		local high = math.max(0, math.min(tonumber(alert.s.maxOwnHealth) or 0, 100))
+		return low, high
 	end
 	-- Deckkraft der Grafik nach dem eigenen Leben; nil ohne diese Bedingung
 	function ns.ownHealthGate(alert)
-		local high = limit(alert)
-		if high <= 0 then return nil end
+		local low, high = limits(alert)
+		if low <= 0 and high <= 0 then return nil end
 		local value = ownHealth()
-		if value ~= nil then return value <= high and 1 or 0 end
-		if curves[high] == nil then
-			curves[high] = false
+		if value ~= nil then return (value >= low and (high <= 0 or value <= high)) and 1 or 0 end
+		local key = low .. ":" .. high
+		if curves[key] == nil then
+			curves[key] = false
 			if UnitHealthPercent and C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType then
 				local ok, curve = pcall(function()
+					-- Stufenkurve: 1 zwischen "mindestens" und "höchstens", sonst 0
 					local created = C_CurveUtil.CreateCurve()
 					created:SetType(Enum.LuaCurveType.Step)
-					created:AddPoint(0, 1)
-					created:AddPoint((high + 0.5) / 100, 0)
+					created:AddPoint(0, low > 0 and 0 or 1)
+					if low > 0 then created:AddPoint((low - 0.5) / 100, 1) end
+					if high > 0 and high < 100 then created:AddPoint((math.max(high, low) + 0.5) / 100, 0) end
 					return created
 				end)
-				if ok and curve then curves[high] = curve end
+				if ok and curve then curves[key] = curve end
 			end
 		end
-		if curves[high] then
-			local ok, alpha = pcall(UnitHealthPercent, "player", false, curves[high])
+		if curves[key] then
+			local ok, alpha = pcall(UnitHealthPercent, "player", false, curves[key])
 			if ok and alpha ~= nil then return alpha end
 		end
 		return 1 -- nicht zu ermitteln: lieber zeigen als verschweigen
 	end
 	-- Kennt das Addon das eigene Leben, entscheidet es selbst.
 	function ns.ownHealthAllows(alert)
-		local high = limit(alert)
-		if high <= 0 then return true end
+		local low, high = limits(alert)
+		if low <= 0 and high <= 0 then return true end
 		local value = ownHealth()
-		return value == nil or value <= high
+		return value == nil or (value >= low and (high <= 0 or value <= high))
 	end
 	-- Gruppe, Schlachtzug, Instanz oder allein: gilt der Alarm hier?
 	function ns.placeAllows(alert)
@@ -3823,7 +3830,7 @@ local function applyHealthGate(alert)
 		local ok, value = pcall(UnitPowerPercent, "player", 0, true, mana) -- 0 = Mana
 		if ok and value ~= nil then alpha = value end
 	end
-	-- "Eigenes Leben höchstens X %" geht einer Mana-Schwelle vor.
+	-- Die Bedingung an das eigene Leben geht einer Mana-Schwelle vor.
 	local own = ns.ownHealthGate(alert)
 	if own ~= nil then alpha = own end
 	for _, visual in ipairs(visuals) do pcall(visual.SetAlpha, visual, alpha) end
@@ -4830,7 +4837,7 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		for _, alert in ipairs(alerts) do
 			if alert.def.unit == "target" and alert.s.minHealth > 0 then applyHealthGate(alert) end
 			applyLowGate(alert)
-			if (alert.s.maxOwnHealth or 0) > 0 then updateAlert(alert) end
+			if (alert.s.maxOwnHealth or 0) > 0 or (alert.s.minOwnHealth or 0) > 0 then updateAlert(alert) end
 		end
 	elseif event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_COMBAT_CONFIG_CHANGED" or event == "TRAIT_TREE_CURRENCY_INFO_UPDATED" then
 		-- Talente geändert: Spezialisierung neu lesen
@@ -5070,7 +5077,7 @@ local FIELDS = {
 		alert.shownAt = nil
 		return true
 	end,
-	maxownhealth = numberField("maxOwnHealth", 0, 95, true),
+	maxownhealth = numberField("maxOwnHealth", 0, 95, true), minownhealth = numberField("minOwnHealth", 0, 95, true),
 	needboss = function(alert, text)
 		alert.s.needBoss = toBoolean(text, alert.s.needBoss)
 		return true

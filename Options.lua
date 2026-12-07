@@ -2409,7 +2409,7 @@ local function createFrame()
 			ns.RefreshOptions()
 			changed()
 		end), L["The alert only appears while your target is a player. Against ordinary enemies it stays invisible."]), CHECK).visibleIf = function()
-			return selected.def.kind == "missing" and selected.def.unit == "target"
+			return selected.def.kind ~= "stacks" -- bei jedem Alarm, den das Addon selbst schaltet
 		end
 	left:add(tip(addCheck(rules, L["Not against players (PvP)"], 0, 0,
 		function() return cur().noPlayer end,
@@ -2419,7 +2419,7 @@ local function createFrame()
 			ns.RefreshOptions()
 			changed()
 		end), L["While your target is a player, the alert stays invisible. Against ordinary enemies it appears as usual."]), CHECK).visibleIf = function()
-			return selected.def.kind == "missing" and selected.def.unit == "target"
+			return selected.def.kind ~= "stacks" -- bei jedem Alarm, den das Addon selbst schaltet
 		end
 	left:add(tip(addCheck(rules, L["Only against bosses"], 0, 0,
 		function() return cur().needBoss == true end,
@@ -2499,6 +2499,14 @@ local function createFrame()
 		L["The alert only appears while your own mana is at or below this share. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
 			local kind = selected.def.kind
 			return selected.def.unit == "player" and (kind == "ready" or kind == "missing")
+		end
+	right:add(tip(addSlider(rules, "MinOwnHealth", L["Own health at least"], 0, 0, 0, 95, 5,
+		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
+		function() return cur().minOwnHealth or 0 end,
+		function(value) cur().minOwnHealth = value end),
+		L["The alert only appears while your own health is at or above this share, for example a spell that costs health only above 50 %. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
+			local kind = selected.def.kind
+			return kind == "ready" or kind == "missing"
 		end
 	right:add(tip(addSlider(rules, "MaxOwnHealth", L["Own health at most"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
@@ -3304,7 +3312,7 @@ local function createFrame()
 		enable.Refresh = function(self)
 			local kind = kindAt()
 			self.supplyEnabled = kind and kind.key
-			self.tipTitle = kind and kind.text
+			self.tipTitle = kind and S.Text(kind)
 			enableRefresh(self)
 		end
 		local row = CreateFrame("Button", nil, supply)
@@ -3331,8 +3339,8 @@ local function createFrame()
 			if not kind then return end
 			local on = S.kindSettings(kind).enabled
 			self.supplyKey = kind.key
-			self.label:SetText(kind.text)
-			self.tipTitle = kind.text
+			self.label:SetText(S.Text(kind))
+			self.tipTitle = S.Text(kind)
 			self.tipBody = kind.custom and L["Your own supply."] or SUPPLY_TIPS[kind.key] or ""
 			self.chosenMark:SetShown(chosenKind == kind)
 			if chosenKind == kind then self.label:SetTextColor(skin.accent()) elseif on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.6, 0.6, 0.6) end

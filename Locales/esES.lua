@@ -1180,3 +1180,7 @@ L["Allowed: everywhere, group, raid, instance, solo."] = "Permitido: everywhere,
 L["Show for at most"] = "Mostrar como máximo"
 L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."] = "El gráfico desaparece tras estos segundos, aunque su motivo siga vigente. Vuelve la próxima vez que se active la alerta, por ejemplo cuando el tiempo de reutilización haya terminado de nuevo. Con 0 se queda mientras se cumplan sus condiciones."
 L["A display time exists for alerts the addon switches itself: spell ready, weapon, pet, totem and counters."] = "El tiempo de visualización existe para las alertas que el addon conmuta por sí mismo: hechizo listo, arma, mascota, tótem y contadores."
+
+-- 2.77.6: eigenes Leben mindestens
+L["Own health at least"] = "Tu salud como mínimo"
+L["The alert only appears while your own health is at or above this share, for example a spell that costs health only above 50 %. 0 switches the condition off."] = "La alerta solo aparece mientras tu salud esté en esta proporción o por encima, por ejemplo un hechizo que cuesta salud solo por encima del 50 %. 0 desactiva la condición."

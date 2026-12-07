@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.77.6
+- New condition on the Conditions tab: "Own health at least", the counterpart of "Own health at
+  most", for spell-ready and missing alerts. Both together give a range. By command:
+  `/sha set <alert> minownhealth <percent>`
+- "Only against players (PvP)" and "Not against players (PvP)" can now be set on every alert
+  the addon switches itself, not just on missing alerts for the target
+- Supplies: the weapon-stone warnings name what fits the equipped weapon and specialization
+  everywhere (sharpening stone, weightstone, wizard oil or mana oil): in the list of the
+  options window and in the test too, not just when a stone is really missing
+
 ## 2.77.5
 - New on the Conditions tab: "Show for at most". The graphic disappears after the set number
   of seconds, even while its reason still holds, and comes back the next time the alert
