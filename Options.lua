@@ -315,9 +315,11 @@ function skin.showMenu(owner, entries)
 	if type(ownScale) == "number" and type(baseScale) == "number" and baseScale > 0 and ownScale > 0 then menu:SetScale(ownScale / baseScale) end
 	local width = 0
 	for _, entry in ipairs(entries) do width = math.max(width, #tostring(entry.text or "")) end
-	menu:SetSize(math.max(180, math.min(420, width * 7 + 30)), math.min(#entries, skin.MENU_ROWS) * skin.MENU_ROW_H + 8)
+	local ownerWidth = owner.GetWidth and owner:GetWidth()
+	if type(ownerWidth) ~= "number" then ownerWidth = 0 end
+	menu:SetSize(math.max(180, ownerWidth, math.min(420, width * 7 + 30)), math.min(#entries, skin.MENU_ROWS) * skin.MENU_ROW_H + 8)
 	menu:ClearAllPoints()
-	menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -2)
+	menu:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
 	menu:Fill()
 	menu:Show()
 end
@@ -333,6 +335,38 @@ function skin.button(parent)
 	button:SetHighlightFontObject(skin.font("GameFontHighlight"))
 	button:SetDisabledFontObject(skin.font("GameFontDisable"))
 	if button.SetPushedTextOffset then button:SetPushedTextOffset(1, -1) end
+	return button
+end
+
+-- Auswahl-Knopf als Dropdown: der Wert steht linksbündig im Kasten, rechts ein
+-- Pfeil. "arrow" ist die Fläche, die die Liste öffnet; ohne sie öffnet der
+-- ganze Knopf die Liste und der Pfeil ist nur Zeichen.
+function skin.asDropdown(button, arrow)
+	if not (skin.modern and button.plate) then return button end
+	button.isDropdown = true
+	local text = button.GetFontString and button:GetFontString()
+	if not text then
+		text = button:CreateFontString(nil, "ARTWORK", skin.font("GameFontNormal"))
+		if button.SetFontString then button:SetFontString(text) end
+	end
+	text:ClearAllPoints()
+	text:SetPoint("LEFT", button, "LEFT", 8, 0)
+	text:SetPoint("RIGHT", button, "RIGHT", -26, 0)
+	text:SetJustifyH("LEFT")
+	if text.SetWordWrap then text:SetWordWrap(false) end
+	local holder = arrow or button
+	local chevron = holder:CreateTexture(nil, "ARTWORK")
+	chevron:SetSize(12, 12)
+	if arrow then
+		chevron:SetPoint("CENTER", arrow, "CENTER", 0, -1)
+	else
+		chevron:SetPoint("RIGHT", button, "RIGHT", -5, -1)
+	end
+	chevron:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+	if chevron.SetDesaturated then chevron:SetDesaturated(true) end
+	chevron:SetVertexColor(1, 1, 1, 0.7)
+	holder.chevron = chevron
+	button.chevron = chevron
 	return button
 end
 
@@ -402,7 +436,7 @@ end
 
 function skin.editBox(parent)
 	local box = CreateFrame("EditBox", nil, parent)
-	if box.SetFontObject then box:SetFontObject(skin.font("ChatFontNormal")) end
+	if box.SetFontObject then box:SetFontObject(skin.font("GameFontHighlight")) end
 	skin.fill(box, "BACKGROUND", skin.INPUT[1], skin.INPUT[2], skin.INPUT[3], 0.85)
 	skin.edge(box, 1, 1, 1, 0.14)
 	if box.SetTextInsets then box:SetTextInsets(5, 5, 0, 0) end
@@ -474,7 +508,17 @@ end
 -- sieht man das Spiel und hat die Einstellungen mit einem Klick wieder.
 -- Liefert den Knopf oben rechts im Fenster. makeButton(parent, text, width, onClick)
 -- baut einen Knopf im Aussehen des Fensters.
-function skin.addCollapse(window, makeButton)
+-- Für das Einklappen: die Vorschau des gewählten Alarms wieder zeigen oder wegnehmen.
+-- (Eigene Funktionen, weil der Aufbau des Fensters an der Grenze von 60 Upvalues liegt.)
+function skin.keepPreview()
+	if activePage == "alerts" and selected then ns.setMoving(selected) end
+end
+function skin.dropPreview()
+	ns.setMoving(nil)
+end
+
+-- onCollapsed() läuft, wenn die Leiste steht, onClosed(), wenn auch sie geschlossen wird.
+function skin.addCollapse(window, makeButton, onCollapsed, onClosed)
 	local mini = CreateFrame("Frame", FRAME_NAME .. "Mini", UIParent)
 	mini:SetSize(128, 44)
 	mini:SetFrameStrata("DIALOG")
@@ -502,7 +546,10 @@ function skin.addCollapse(window, makeButton)
 	mini.expandButton = makeButton(mini, "+", 34, expand)
 	mini.expandButton:ClearAllPoints()
 	mini.expandButton:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-	mini.closeButton = makeButton(mini, "X", 34, function() mini:Hide() end)
+	mini.closeButton = makeButton(mini, "X", 34, function()
+		mini:Hide()
+		if onClosed then onClosed() end
+	end)
 	mini.closeButton:ClearAllPoints()
 	mini.closeButton:SetPoint("LEFT", mini.expandButton, "RIGHT", 4, 0)
 	window.mini = mini
@@ -522,6 +569,7 @@ function skin.addCollapse(window, makeButton)
 		end
 		mini.placed = true
 		mini:Show()
+		if onCollapsed then onCollapsed() end
 	end
 	local button
 	if skin.modern then
@@ -656,7 +704,7 @@ local function markChosen(button, chosen)
 		button.plate:SetColorTexture(skin.PLATE[1], skin.PLATE[2], skin.PLATE[3], chosen and 1 or 0.75)
 	end
 	if chosen then
-		if button.LockHighlight then button:LockHighlight() end
+		if button.LockHighlight and not button.isTab then button:LockHighlight() end
 		if button.SetNormalFontObject then button:SetNormalFontObject(skin.font("GameFontHighlight")) end
 	else
 		if button.UnlockHighlight then button:UnlockHighlight() end
@@ -669,18 +717,32 @@ end
 -- verschwindet mit ihm. choices() liefert { { key, name }, ... }.
 local function addDropdown(button, choices, current, choose)
 	local arrow
+	local function openList(owner)
+		if not skin.modern and not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+		pcall(skin.contextMenu, owner, function(_, root)
+			for _, choice in ipairs(choices()) do
+				root:CreateRadio(choice[2], function() return current() == choice[1] end, function() choose(choice[1]) end)
+			end
+		end)
+	end
 	if skin.modern then
-		-- modern: Wert und Pfeil bilden einen Kasten, der Pfeil sitzt Rand an Rand daneben
-		button:SetWidth((button.width or 160) - 21)
-		arrow = skin.button(button)
-		arrow:SetSize(22, 22)
-		arrow:SetPoint("LEFT", button, "RIGHT", -1, 0)
-		arrow.chevron = arrow:CreateTexture(nil, "ARTWORK")
-		arrow.chevron:SetSize(12, 12)
-		arrow.chevron:SetPoint("CENTER", arrow, "CENTER", 0, -1)
-		arrow.chevron:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-		if arrow.chevron.SetDesaturated then arrow.chevron:SetDesaturated(true) end
-		arrow.chevron:SetVertexColor(1, 1, 1, 0.7)
+		-- modern: ein Kasten wie ein Dropdown. Der Wert steht links, rechts der Pfeil;
+		-- ein Klick irgendwo darauf öffnet die Liste.
+		button:SetWidth(button.width or 160)
+		arrow = CreateFrame("Button", nil, button)
+		arrow:SetWidth(22)
+		arrow:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
+		arrow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+		skin.fill(arrow, "HIGHLIGHT", 1, 1, 1, 0.1)
+		skin.asDropdown(button, arrow)
+		-- Bisher schaltete ein Klick auf den Knopf zum nächsten Wert weiter. Das bleibt
+		-- als "button.step" erhalten; skin.valueClickCycles holt es zurück.
+		local step = button.GetScript and button:GetScript("OnClick")
+		button.step = step
+		button:SetScript("OnClick", function(self, ...)
+			if skin.valueClickCycles and step then return step(self, ...) end
+			openList(button)
+		end)
 	else
 		button:SetWidth((button.width or 160) - 24)
 		arrow = CreateFrame("Button", nil, button)
@@ -690,14 +752,7 @@ local function addDropdown(button, choices, current, choose)
 		arrow:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
 		arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 	end
-	arrow:SetScript("OnClick", function(self)
-		if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
-		pcall(skin.contextMenu, self, function(_, root)
-			for _, choice in ipairs(choices()) do
-				root:CreateRadio(choice[2], function() return current() == choice[1] end, function() choose(choice[1]) end)
-			end
-		end)
-	end)
+	arrow:SetScript("OnClick", function(self) openList(skin.modern and button or self) end)
 	arrow:SetScript("OnEnter", function(self)
 		if not GameTooltip then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -705,7 +760,7 @@ local function addDropdown(button, choices, current, choose)
 		GameTooltip:Show()
 	end)
 	arrow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then arrow:Hide() end
+	if not skin.modern and not (MenuUtil and MenuUtil.CreateContextMenu) then arrow:Hide() end
 	button.dropdown = arrow
 	return arrow
 end
@@ -1658,9 +1713,11 @@ local function createFrame()
 	if UISpecialFrames then tinsert(UISpecialFrames, FRAME_NAME) end -- schließt mit Escape
 
 	-- Oben rechts: einklappen und die Größe des Fensters
+	-- Eingeklappt bleibt die Vorschau des gewählten Alarms stehen: So sieht man sie
+	-- auch dann, wenn das Fenster die Bildschirmmitte verdeckt hat.
 	local collapseButton = tip(skin.addCollapse(window, function(parent, text, width, onClick)
 		return addButton(parent, text, width, 0, 0, onClick)
-	end), L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."], L["Collapse"])
+	end, skin.keepPreview, skin.dropPreview), L["Hides the window behind a small bar, so you can see the game. A click on the bar brings the window back."], L["Collapse"])
 	tip(window.mini.icon, L["Opens the options window again."], L["Expand"])
 	tip(window.mini.expandButton, L["Opens the options window again."], L["Expand"])
 	tip(window.mini.closeButton, L["Closes the bar. The window opens again from the minimap button or with the slash command."], L["Close"])
@@ -2011,6 +2068,7 @@ local function createFrame()
 		end)
 		if not ok then stepLayout() end
 	end), L["Where the copies of the graphic stand: in the center, as an arc on one side, on two sides or all around."], L["Layout"])
+	skin.asDropdown(layoutButton)
 	layoutButton.Refresh = function(self)
 		self:SetText((ns.LAYOUTS[cur().layout] or ns.LAYOUTS.center).name)
 	end
@@ -2218,7 +2276,7 @@ local function createFrame()
 			end
 			ns.setImbue(selected, field, list[position % #list + 1])
 			ns.afterChange(selected)
-		end), L["Which enchant this weapon should carry. With \"any enchant\" every temporary enchant counts, also a sharpening stone or an oil. Each click picks the next one."], L["Expected enchant"])
+		end), L["Which enchant this weapon should carry. With \"any enchant\" every temporary enchant counts, also a sharpening stone or an oil."], L["Expected enchant"])
 		button.Refresh = function(self)
 			self:SetText((index == 1 and L["Main hand: %s"] or L["Off hand: %s"]):format(ns.imbueName(cur()[field])))
 		end
@@ -2438,7 +2496,7 @@ local function createFrame()
 		end
 		ns.FIELDS.yieldto(selected, list[index % #list + 1])
 		ns.afterChange(selected)
-	end), L["While the chosen other alert wants to show something, this one stays invisible. Each click picks the next alert."], L["Priority"])
+	end), L["While the chosen other alert wants to show something, this one stays invisible."], L["Priority"])
 	yieldButton.Refresh = function(self)
 		local partner = ns.alerts[cur().yieldTo or ""]
 		self:SetText(L["Stands behind: "] .. (partner and partner.def.title or L["(none)"]))
@@ -2509,6 +2567,7 @@ local function createFrame()
 
 	addButton(sound, "<", 24, 0, -58, function() stepSound(-1) end).soundStep = -1
 	local soundButton = addButton(sound, "", 240, 28, -58, function(self) openSoundMenu(self) end)
+	skin.asDropdown(soundButton)
 	soundButton.Refresh = function(self)
 		local list = soundChoices()
 		local index = currentSoundIndex(list)
@@ -2785,7 +2844,7 @@ local function createFrame()
 	end
 	addText(layers, L["All alerts lie in the strata:"], nil, 0, -70)
 	local strataButton = tip(addButton(layers, "", 300, 200, -65, stepStrata),
-		L["Decides for all alerts together whether they lie in front of or behind other parts of the interface. Unit frames, raid frames and action bars mostly lie in Medium or Low: with Low or Background the alerts stay behind them. Each click picks the next strata."])
+		L["Decides for all alerts together whether they lie in front of or behind other parts of the interface. Unit frames, raid frames and action bars mostly lie in Medium or Low: with Low or Background the alerts stay behind them."])
 	strataButton.Refresh = function(self) self:SetText(ns.STRATA_NAMES[ns.db.strata] or ns.STRATA_NAMES.MEDIUM) end
 	strataButton.strata = true
 	addDropdown(strataButton, choicesOf(ns.STRATA_ORDER, ns.STRATA_NAMES),
@@ -2955,7 +3014,7 @@ local function createFrame()
 		ns.db.hotkeyPlace = ns.HOTKEY_PLACES[index % #ns.HOTKEY_PLACES + 1]
 		ns.refreshHotkeys()
 		ns.RefreshOptions()
-	end), L["Where the key stands on the picture. Each click picks the next place."])
+	end), L["Where the key stands on the picture."])
 	placeButton.Refresh = function(self) self:SetText(L["Key: "] .. ns.HOTKEY_PLACE_NAMES[ns.db.hotkeyPlace]) end
 	placeButton.hotkeyPlace = true
 	addDropdown(placeButton, choicesOf(ns.HOTKEY_PLACES, ns.HOTKEY_PLACE_NAMES),
@@ -3003,6 +3062,7 @@ local function createFrame()
 		end)
 		if not ok then stepFace() end
 	end)
+	skin.asDropdown(fontButton)
 	fontButton.Refresh = function(self)
 		local face = ns.db.font.face
 		self:SetText(face == "auto" and L["Automatic (like the action bars)"] or face)
@@ -3102,6 +3162,7 @@ local function createFrame()
 		end)
 		if not ok then step() end
 	end), L["The font of this window. Automatic takes the font of EllesmereUI when that addon is loaded, otherwise the font of the game. The list also offers the fonts other addons have registered."])
+	skin.asDropdown(faceButton)
 	faceButton.Refresh = function(self)
 		local key = ns.db.optionsFont
 		self:SetText(L["Window font: "] .. (key == "auto" and L["Automatic"] or key == "game" and L["Font of the game"] or key))
@@ -3379,6 +3440,7 @@ local function createFrame()
 			end
 		end)
 	end), L["The sound of this warning. Besides the sounds of ShamanAlerts you can pick every sound that other addons offer through LibSharedMedia."], L["Sound"])
+	skin.asDropdown(soundButton)
 	soundButton.Refresh = function(self) self:SetText(L["Sound"] .. ": " .. soundName(chosenKind)) end
 	soundButton.supplySound = true
 	widgets[#widgets + 1] = soundButton
@@ -3485,7 +3547,7 @@ local function createFrame()
 	placeSupply.Refresh = function(self) self:SetText(S.IsUnlocked() and L["Lock position"] or L["Place"]) end
 	placeSupply.supplyPlace = true
 	widgets[#widgets + 1] = placeSupply
-	tip(addButton(supply, L["Test"], 200, 458, -576, function() S.Test() end), L["Shows the switched-on warnings for six seconds, with the sound of the first."])
+	tip(addButton(supply, L["Test"], 200, 458, -576, function() S.Test(chosenKind) end), L["Shows the switched-on warnings for six seconds, with the sound of the first."])
 	sink = supplySink
 
 	-- Seite "Profile & Austausch" -----------------------------------------------
@@ -3563,6 +3625,7 @@ local function createFrame()
 		end)
 	end), L["Deletes the chosen profile. The current settings stay as they are."])
 	view.profileButtons = { pick = pickProfile, load = loadProfile, delete = deleteProfile }
+	skin.asDropdown(pickProfile)
 	view.profileNote = profileNote
 
 	addHeader(prof, L["Sharing"], 0, -220, CONTENT_W)

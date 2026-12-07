@@ -4,6 +4,19 @@
 - The modern options window has a painted background: a dark plate with the addon's emblem
   engraved faintly, and a soft glow in the accent colour at the top. It can be switched off
   on the General page ("Background picture") for a plain dark window
+- Modern look: every selection is now drawn as a dropdown, one box with the value on the left
+  and an arrow on the right, and a click anywhere on it opens the list. This includes the
+  lists for font, sound, layout and profile, which looked like plain buttons before. In the
+  classic look a click still steps to the next value and the arrow opens the list
+- Modern look: the tabs are plain text with a line under the open one, and the input fields
+  use the same font size as the rest of the window
+- Fixed: the test of the supply warnings showed nothing when the options window covered the
+  top of the screen, which the larger window now often does. While testing or placing, the
+  warning lies above the window. The test shows every switched-on warning, also while one
+  of them is really due (before, only that one stayed). With no warning switched on, it
+  shows the supply chosen in the list, with its sound
+- Collapsing the window keeps the preview of the chosen alert on screen, so you can look at
+  it and drag it even where the window was in the way
 
 ## 2.77.2
 - Guided tour: walks you through the options window in 15 steps, frames what it is talking

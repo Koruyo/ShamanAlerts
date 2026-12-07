@@ -416,6 +416,7 @@ local frame, detail
 local lines = {}
 local ready = false -- erst nach dem Laden des Gepäcks zählen, sonst gäbe es Fehlalarm
 local unlocked, testUntil = false, nil
+local testKind -- der Vorrat, den der Test zeigt, wenn keine Warnung eingeschaltet ist
 local lastAny -- wann zuletzt ein Klang kam, damit sich zwei nicht überlagern
 local warning = {} -- Vorräte, die gerade warnen
 local wasLow = {} -- je Vorrat: "low" (Warnung), "weak" (Hinweis) oder nil
@@ -933,12 +934,32 @@ function Supplies.Update()
 		end
 	end
 	active = next(wasLow) ~= nil
-	local preview = unlocked or (testUntil and now < testUntil)
+	local testing = testUntil ~= nil and now < testUntil
+	local preview = unlocked or testing
+	if testing then
+		-- Der Test zeigt alle eingeschalteten Warnungen in ihrer Reihenfolge, nicht nur
+		-- die, die gerade wirklich anstehen.
+		local real = {}
+		for _, entry in ipairs(shown) do real[entry.kind] = entry end
+		shown = {}
+		for _, kind in ipairs(Supplies.KINDS) do
+			if real[kind] or kindSettings(kind).enabled then shown[#shown + 1] = real[kind] or Supplies.Check(kind) end
+		end
+	end
 	if preview and #shown == 0 then
 		for _, kind in ipairs(Supplies.KINDS) do
 			if kindSettings(kind).enabled then shown[#shown + 1] = Supplies.Check(kind) end
 		end
-		if #shown == 0 then shown[1] = Supplies.Check(Supplies.KINDS[1]) end
+		-- Nichts eingeschaltet: als Beispiel der Vorrat, der im Optionsfenster gewählt ist
+		local sample = (testKind and Supplies.KINDS[testKind.key] == testKind and testKind) or Supplies.KINDS[1]
+		if #shown == 0 then shown[1] = Supplies.Check(sample) end
+	end
+	-- Beim Testen und Platzieren liegt die Warnung über allem, auch über dem
+	-- Optionsfenster, das sonst die Bildschirmmitte verdecken kann.
+	local strata = preview and "FULLSCREEN_DIALOG" or "HIGH"
+	if frame.strata ~= strata then
+		frame.strata = strata
+		frame:SetFrameStrata(strata)
 	end
 
 	local width = 200
@@ -1029,15 +1050,20 @@ function Supplies.IsUnlocked() return unlocked end
 
 -- Zeigt die eingeschalteten Warnungen sechs Sekunden lang, mit dem Klang der ersten.
 -- Für einen Vorrat allein: nur sein Klang.
-function Supplies.Test()
+-- "sample": der im Optionsfenster gewählte Vorrat; ihn zeigt der Test, wenn keine Warnung eingeschaltet ist.
+function Supplies.Test(sample)
+	testKind = type(sample) == "table" and sample or nil
 	testUntil = (GetTime and GetTime() or 0) + 6
 	Supplies.Update()
+	local sounded = false
 	for _, kind in ipairs(Supplies.KINDS) do
 		if kindSettings(kind).enabled then
 			playKind(kind)
+			sounded = true
 			break
 		end
 	end
+	if not sounded and testKind then playKind(testKind) end
 	if C_Timer and C_Timer.After then C_Timer.After(6.1, Supplies.Update) end
 end
 
@@ -1078,6 +1104,7 @@ function Supplies.Init(db)
 		registerSounds()
 		frame = CreateFrame("Frame", "ShamanAlertsSupplies", UIParent)
 		frame:SetFrameStrata("HIGH")
+		frame.strata = "HIGH"
 		frame:SetClampedToScreen(true)
 		frame:RegisterForDrag("LeftButton")
 		frame:Hide()
