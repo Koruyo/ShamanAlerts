@@ -2354,6 +2354,27 @@ local function createFrame()
 	end)
 	left:add(rangeButton, 42, 214, RISE - 2)
 
+	-- Wo der Alarm gilt: überall, in Gruppe oder Schlachtzug, in einer Instanz, allein
+	local WHERE_ORDER = { "", "group", "raid", "instance", "solo" }
+	local WHERE_NAMES = { [""] = L["everywhere"], group = L["in a group or raid"], raid = L["in a raid"], instance = L["in an instance"], solo = L["alone"] }
+	local function setWhere(key)
+		cur().where = key
+		ns.RefreshOptions()
+		changed()
+	end
+	local whereButton = tip(addButton(rules, "", 330, 0, 0, function()
+		local index = 1
+		for position, key in ipairs(WHERE_ORDER) do
+			if key == (cur().where or "") then index = position end
+		end
+		setWhere(WHERE_ORDER[index % #WHERE_ORDER + 1])
+	end), L["The alert only counts here: in a group or raid, in a raid, inside an instance, or while you are alone."], L["Where"])
+	whereButton.Refresh = function(self) self:SetText(L["Where: "] .. WHERE_NAMES[cur().where or ""]) end
+	whereButton.whereChoice = true
+	widgets[#widgets + 1] = whereButton
+	addDropdown(whereButton, choicesOf(WHERE_ORDER, WHERE_NAMES), function() return cur().where or "" end, setWhere)
+	left:add(whereButton, 28, 0, 4)
+
 	-- Links Mitte: alles, was vom Ziel abhängt -----------------------------------
 	left:section(L["Target"])
 	left:add(tip(addCheck(rules, L["Only with an attackable target"], 0, 0,
@@ -2400,6 +2421,12 @@ local function createFrame()
 		end), L["While your target is a player, the alert stays invisible. Against ordinary enemies it appears as usual."]), CHECK).visibleIf = function()
 			return selected.def.kind == "missing" and selected.def.unit == "target"
 		end
+	left:add(tip(addCheck(rules, L["Only against bosses"], 0, 0,
+		function() return cur().needBoss == true end,
+		function(value)
+			cur().needBoss = value
+			changed()
+		end), L["The alert only counts while your target is a boss: what the game ranks as one or what shows a skull as its level."]), CHECK)
 	left:add(tip(addCheck(rules, L["Always against bosses"], 0, 0,
 		function() return cur().bossAlways end,
 		function(value)
@@ -2462,6 +2489,14 @@ local function createFrame()
 		L["The alert only appears while your own mana is at or below this share. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
 			local kind = selected.def.kind
 			return selected.def.unit == "player" and (kind == "ready" or kind == "missing")
+		end
+	right:add(tip(addSlider(rules, "MaxOwnHealth", L["Own health at most"], 0, 0, 0, 95, 5,
+		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
+		function() return cur().maxOwnHealth or 0 end,
+		function(value) cur().maxOwnHealth = value end),
+		L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."]), SLIDER, 4, RISE).visibleIf = function()
+			local kind = selected.def.kind
+			return kind == "ready" or kind == "missing"
 		end
 	right:add(tip(addSlider(rules, "Refresh", L["Early refresh"], 0, 0, 0, 5, 0.5,
 		function(value) return value == 0 and L["(off)"] or ((L["from %.1f s remaining"]):format(value):gsub("%.", L["."])) end,

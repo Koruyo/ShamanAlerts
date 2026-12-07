@@ -1353,6 +1353,9 @@ local CUSTOM_DEFAULTS = {
 	castFirst = false, -- nur bei "Zauber bereit": Vorrang an seiner Stelle, solange das Ziel etwas Unterbrechbares zaubert
 	maxMana = 0, -- nur zeigen, solange das eigene Mana höchstens so viel Prozent hat (0 = immer)
 	minMana = 0, -- nur zeigen, solange das eigene Mana mindestens so viel Prozent hat (0 = immer)
+	maxOwnHealth = 0, -- nur zeigen, solange das eigene Leben höchstens so viel Prozent hat (0 = immer)
+	where = "", -- nur hier: "group" (Gruppe oder Schlachtzug), "raid", "instance", "solo" ("" = überall)
+	needBoss = false, -- nur solange das Ziel ein Boss ist
 	specs = "", -- nur in diesen Spezialisierungen zeigen (Schlüssel durch Komma getrennt, "" = in jeder)
 	needPlayer = false, -- nur solange das Ziel ein Spieler ist (PvP)
 	noPlayer = false, -- nicht, solange das Ziel ein Spieler ist
@@ -3732,6 +3735,75 @@ function ns.manaCurve(alert)
 	return alert.manaCurve or nil
 end
 
+-- Weitere Bedingungen: eigenes Leben höchstens X % und der Ort (Gruppe, Schlachtzug,
+-- Instanz, allein). Das eigene Leben kann im Kampf geheim sein: Dann rechnet das
+-- Spiel es über eine Stufenkurve in eine Deckkraft um, die ungelesen an die Grafik geht.
+do
+	local curves = {}
+	local function ownHealth()
+		if type(UnitHealth) ~= "function" or type(UnitHealthMax) ~= "function" then return nil end
+		local ok, value, most = pcall(function() return UnitHealth("player"), UnitHealthMax("player") end)
+		if ok and type(value) == "number" and type(most) == "number" and not isSecret(value) and not isSecret(most) and most > 0 then
+			return value / most * 100
+		end
+		return nil
+	end
+	local function limit(alert)
+		local kind = alert.def.kind
+		if kind ~= "ready" and kind ~= "missing" then return 0 end
+		return math.max(0, math.min(tonumber(alert.s.maxOwnHealth) or 0, 100))
+	end
+	-- Deckkraft der Grafik nach dem eigenen Leben; nil ohne diese Bedingung
+	function ns.ownHealthGate(alert)
+		local high = limit(alert)
+		if high <= 0 then return nil end
+		local value = ownHealth()
+		if value ~= nil then return value <= high and 1 or 0 end
+		if curves[high] == nil then
+			curves[high] = false
+			if UnitHealthPercent and C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType then
+				local ok, curve = pcall(function()
+					local created = C_CurveUtil.CreateCurve()
+					created:SetType(Enum.LuaCurveType.Step)
+					created:AddPoint(0, 1)
+					created:AddPoint((high + 0.5) / 100, 0)
+					return created
+				end)
+				if ok and curve then curves[high] = curve end
+			end
+		end
+		if curves[high] then
+			local ok, alpha = pcall(UnitHealthPercent, "player", false, curves[high])
+			if ok and alpha ~= nil then return alpha end
+		end
+		return 1 -- nicht zu ermitteln: lieber zeigen als verschweigen
+	end
+	-- Kennt das Addon das eigene Leben, entscheidet es selbst.
+	function ns.ownHealthAllows(alert)
+		local high = limit(alert)
+		if high <= 0 then return true end
+		local value = ownHealth()
+		return value == nil or value <= high
+	end
+	-- Gruppe, Schlachtzug, Instanz oder allein: gilt der Alarm hier?
+	function ns.placeAllows(alert)
+		local where = alert.s.where or ""
+		if where == "" then return true end
+		local function ask(fn)
+			if type(fn) ~= "function" then return nil end
+			local ok, result = pcall(fn)
+			if not ok or isSecret(result) then return nil end
+			return result and true or false
+		end
+		local raid, group, instance = ask(IsInRaid), ask(IsInGroup), ask(IsInInstance)
+		if where == "raid" then return raid ~= false end
+		if where == "group" then return group ~= false or raid == true end
+		if where == "instance" then return instance ~= false end
+		if where == "solo" then return not (group == true or raid == true) end
+		return true
+	end
+end
+
 local function applyHealthGate(alert)
 	local visuals = alert.current and alert.current.visuals
 	if not visuals or #visuals == 0 then return end
@@ -3750,6 +3822,9 @@ local function applyHealthGate(alert)
 		local ok, value = pcall(UnitPowerPercent, "player", 0, true, mana) -- 0 = Mana
 		if ok and value ~= nil then alpha = value end
 	end
+	-- "Eigenes Leben höchstens X %" geht einer Mana-Schwelle vor.
+	local own = ns.ownHealthGate(alert)
+	if own ~= nil then alpha = own end
 	for _, visual in ipairs(visuals) do pcall(visual.SetAlpha, visual, alpha) end
 end
 
@@ -3920,6 +3995,10 @@ function conditionMet(alert)
 	end
 	-- Nur gegen Spieler: für Zauber, die sich nur im PvP lohnen (Frostschock als Bremse)
 	if alert.s.needPlayer and not targetIsPlayer() then return false end
+	-- Eigenes Leben höchstens X %, der Ort, nur gegen Bosse
+	if not ns.ownHealthAllows(alert) then return false end
+	if not ns.placeAllows(alert) then return false end
+	if alert.s.needBoss and not targetIsBoss() then return false end
 	-- Nicht gegen Spieler: für Zauber, die sich im PvP nicht lohnen (Flammenschock)
 	if alert.s.noPlayer and targetIsPlayer(false) then return false end
 	if ready and alert.s.needRange and spellInRange(alert) == false then return false end
@@ -4663,7 +4742,8 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 		self:RegisterUnitEvent("UNIT_AURA", "player", "target")
 		self:RegisterUnitEvent("UNIT_FACTION", "target")
-		self:RegisterUnitEvent("UNIT_HEALTH", "target")
+		self:RegisterUnitEvent("UNIT_HEALTH", "target", "player") -- das eigene Leben für "nur bis X % Leben"
+		for _, name in ipairs({ "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA" }) do pcall(self.RegisterEvent, self, name) end
 		self:RegisterUnitEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
 		pcall(self.RegisterUnitEvent, self, "UNIT_POWER_UPDATE", "player") -- für die Mana-Schwelle
 		-- Talente geändert: für die Beschränkung auf eine Spezialisierung
@@ -4724,6 +4804,7 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		for _, alert in ipairs(alerts) do
 			if alert.def.unit == "target" and alert.s.minHealth > 0 then applyHealthGate(alert) end
 			applyLowGate(alert)
+			if (alert.s.maxOwnHealth or 0) > 0 then updateAlert(alert) end
 		end
 	elseif event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_COMBAT_CONFIG_CHANGED" or event == "TRAIT_TREE_CURRENCY_INFO_UPDATED" then
 		-- Talente geändert: Spezialisierung neu lesen
@@ -4737,6 +4818,8 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		for _, alert in ipairs(alerts) do
 			if ((alert.s.maxMana or 0) > 0 or (alert.s.minMana or 0) > 0) and alert.current then applyHealthGate(alert) end
 		end
+	elseif event == "GROUP_ROSTER_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
+		updateConditions()
 	elseif event == "UNIT_AURA" then
 		onAuraChanged()
 	end
@@ -4951,6 +5034,20 @@ local FIELDS = {
 		return true
 	end,
 	minhealth = numberField("minHealth", 0, 95, true),
+	maxownhealth = numberField("maxOwnHealth", 0, 95, true),
+	needboss = function(alert, text)
+		alert.s.needBoss = toBoolean(text, alert.s.needBoss)
+		return true
+	end,
+	where = function(alert, text)
+		local wanted = (text or ""):lower():match("^%s*(%S*)")
+		if wanted == "everywhere" or wanted == "any" or wanted == "überall" then wanted = "" end
+		if wanted ~= "" and wanted ~= "group" and wanted ~= "raid" and wanted ~= "instance" and wanted ~= "solo" then
+			return false, L["Allowed: everywhere, group, raid, instance, solo."]
+		end
+		alert.s.where = wanted
+		return true
+	end,
 	maxmana = function(alert, text)
 		if alert.def.unit ~= "player" or (alert.def.kind ~= "ready" and alert.def.kind ~= "missing") then
 			return false, L["The mana threshold exists for spell-ready and missing alerts on yourself only."]

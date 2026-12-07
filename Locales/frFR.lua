@@ -1154,3 +1154,18 @@ L["The font of this window. Automatic takes the font of EllesmereUI when that ad
 -- 2.77.3: background picture
 L["Background picture"] = "Image de fond"
 L["Shows a painted background with a soft glow behind the modern window. Without it the window is plain and dark."] = "Affiche un fond peint avec une lueur douce derrière la fenêtre moderne. Sans lui, la fenêtre est sobre et sombre."
+
+-- 2.77.4: more conditions
+L["everywhere"] = "partout"
+L["in a group or raid"] = "en groupe ou en raid"
+L["in a raid"] = "en raid"
+L["in an instance"] = "en instance"
+L["alone"] = "seul"
+L["Where"] = "Où"
+L["Where: "] = "Où : "
+L["The alert only counts here: in a group or raid, in a raid, inside an instance, or while you are alone."] = "L'alerte ne compte qu'ici : en groupe ou en raid, en raid, dans une instance, ou tant que vous êtes seul."
+L["Only against bosses"] = "Seulement contre les boss"
+L["The alert only counts while your target is a boss: what the game ranks as one or what shows a skull as its level."] = "L'alerte ne compte que tant que votre cible est un boss : ce que le jeu classe comme tel ou ce qui affiche un crâne comme niveau."
+L["Own health at most"] = "Votre vie au plus"
+L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."] = "L'alerte n'apparaît que tant que votre vie est à cette part ou en dessous, par exemple un sort d'urgence sous 35 %. 0 désactive la condition."
+L["Allowed: everywhere, group, raid, instance, solo."] = "Autorisé : everywhere, group, raid, instance, solo."

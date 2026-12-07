@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.77.4
+- New conditions on the Conditions tab: "Own health at most" (for emergency spells; where the
+  game keeps your health secret in combat, it switches the graphic itself), "Where" (in a
+  group or raid, in a raid, in an instance, alone) and "Only against bosses". By command:
+  `/sha set <alert> maxownhealth|where|needboss <value>`
+
 ## 2.77.3
 - The modern options window has a painted background: a dark plate with the addon's emblem
   engraved faintly, and a soft glow in the accent colour at the top. It can be switched off

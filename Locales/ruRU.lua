@@ -1166,3 +1166,18 @@ L["The font of this window. Automatic takes the font of EllesmereUI when that ad
 -- 2.77.3: background picture
 L["Background picture"] = "Фоновое изображение"
 L["Shows a painted background with a soft glow behind the modern window. Without it the window is plain and dark."] = "Показывает за современным окном нарисованный фон с мягким свечением. Без него окно простое и тёмное."
+
+-- 2.77.4: more conditions
+L["everywhere"] = "везде"
+L["in a group or raid"] = "в группе или рейде"
+L["in a raid"] = "в рейде"
+L["in an instance"] = "в подземелье"
+L["alone"] = "в одиночку"
+L["Where"] = "Где"
+L["Where: "] = "Где: "
+L["The alert only counts here: in a group or raid, in a raid, inside an instance, or while you are alone."] = "Оповещение действует только здесь: в группе или рейде, в рейде, в подземелье или пока вы в одиночку."
+L["Only against bosses"] = "Только против боссов"
+L["The alert only counts while your target is a boss: what the game ranks as one or what shows a skull as its level."] = "Оповещение действует, только пока ваша цель — босс: то, что игра считает боссом, или то, у чего вместо уровня череп."
+L["Own health at most"] = "Своё здоровье не более"
+L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."] = "Оповещение появляется, только пока ваше здоровье не выше этой доли, например экстренное заклинание ниже 35 %. 0 отключает условие."
+L["Allowed: everywhere, group, raid, instance, solo."] = "Допустимо: everywhere, group, raid, instance, solo."

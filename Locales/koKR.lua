@@ -1167,3 +1167,18 @@ L["The font of this window. Automatic takes the font of EllesmereUI when that ad
 -- 2.77.3: background picture
 L["Background picture"] = "배경 그림"
 L["Shows a painted background with a soft glow behind the modern window. Without it the window is plain and dark."] = "모던 창 뒤에 부드러운 빛이 도는 그림 배경을 보여 줍니다. 끄면 창이 단순하고 어둡습니다."
+
+-- 2.77.4: more conditions
+L["everywhere"] = "어디서나"
+L["in a group or raid"] = "파티 또는 공격대에서"
+L["in a raid"] = "공격대에서"
+L["in an instance"] = "인스턴스에서"
+L["alone"] = "혼자일 때"
+L["Where"] = "장소"
+L["Where: "] = "장소: "
+L["The alert only counts here: in a group or raid, in a raid, inside an instance, or while you are alone."] = "알림은 여기서만 적용됩니다: 파티 또는 공격대, 공격대, 인스턴스 안, 또는 혼자일 때."
+L["Only against bosses"] = "우두머리에게만"
+L["The alert only counts while your target is a boss: what the game ranks as one or what shows a skull as its level."] = "대상이 우두머리일 때만 알림이 적용됩니다. 게임이 우두머리로 분류하거나 레벨이 해골로 표시되는 대상입니다."
+L["Own health at most"] = "내 생명력 이하"
+L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."] = "내 생명력이 이 비율 이하일 때만 알림이 나타납니다. 예: 35% 아래에서 비상용 주문. 0이면 조건을 끕니다."
+L["Allowed: everywhere, group, raid, instance, solo."] = "허용: everywhere, group, raid, instance, solo."

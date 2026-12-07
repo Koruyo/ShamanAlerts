@@ -1171,3 +1171,18 @@ L["The font of this window. Automatic takes the font of EllesmereUI when that ad
 -- 2.77.3: background picture
 L["Background picture"] = "背景圖"
 L["Shows a painted background with a soft glow behind the modern window. Without it the window is plain and dark."] = "在現代風格視窗後顯示帶柔和光暈的手繪背景。關閉後視窗為純色深色。"
+
+-- 2.77.4: more conditions
+L["everywhere"] = "任何地方"
+L["in a group or raid"] = "在小隊或團隊中"
+L["in a raid"] = "在團隊中"
+L["in an instance"] = "在副本中"
+L["alone"] = "單人時"
+L["Where"] = "地點"
+L["Where: "] = "地點： "
+L["The alert only counts here: in a group or raid, in a raid, inside an instance, or while you are alone."] = "提醒僅在此處生效：在小隊或團隊中、在團隊中、在副本內，或單人時。"
+L["Only against bosses"] = "僅對首領"
+L["The alert only counts while your target is a boss: what the game ranks as one or what shows a skull as its level."] = "只有當目標是首領時提醒才生效：遊戲將其歸為首領，或其等級顯示為骷髏。"
+L["Own health at most"] = "自身生命值至多"
+L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."] = "只有當你的生命值不高於此比例時才顯示提醒，例如低於 35% 時的保命法術。0 表示關閉此條件。"
+L["Allowed: everywhere, group, raid, instance, solo."] = "允許：everywhere, group, raid, instance, solo。"
