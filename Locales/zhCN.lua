@@ -1181,3 +1181,8 @@ L["The alert only counts while your target is a boss: what the game ranks as one
 L["Own health at most"] = "自身生命值至多"
 L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."] = "只有当你的生命值不高于此比例时才显示提示，例如低于 35% 时的保命法术。0 表示关闭此条件。"
 L["Allowed: everywhere, group, raid, instance, solo."] = "允许：everywhere, group, raid, instance, solo。"
+
+-- 2.77.5: display time
+L["Show for at most"] = "最多显示"
+L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."] = "即使原因仍然成立，图形也会在这么多秒后消失。下次提示触发时它会再次出现，例如冷却再次结束时。设为 0 时，只要条件满足就一直显示。"
+L["A display time exists for alerts the addon switches itself: spell ready, weapon, pet, totem and counters."] = "显示时长仅适用于插件自行切换的提示：法术就绪、武器、宠物、图腾和计数。"

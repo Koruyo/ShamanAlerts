@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.77.5
+- New on the Conditions tab: "Show for at most". The graphic disappears after the set number
+  of seconds, even while its reason still holds, and comes back the next time the alert
+  triggers, for example when the cooldown has run out again. It exists for the alerts the
+  addon switches itself (spell ready, weapon, pet, totem, counters); 0 leaves the graphic up
+  as before. By command: `/sha set <alert> showfor <seconds>`
+
 ## 2.77.4
 - New conditions on the Conditions tab: "Own health at most" (for emergency spells; where the
   game keeps your health secret in combat, it switches the graphic itself), "Where" (in a

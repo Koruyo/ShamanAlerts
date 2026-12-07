@@ -1353,6 +1353,7 @@ local CUSTOM_DEFAULTS = {
 	castFirst = false, -- nur bei "Zauber bereit": Vorrang an seiner Stelle, solange das Ziel etwas Unterbrechbares zaubert
 	maxMana = 0, -- nur zeigen, solange das eigene Mana höchstens so viel Prozent hat (0 = immer)
 	minMana = 0, -- nur zeigen, solange das eigene Mana mindestens so viel Prozent hat (0 = immer)
+	showFor = 0, -- die Grafik steht höchstens so viele Sekunden (0 = solange die Bedingung gilt)
 	maxOwnHealth = 0, -- nur zeigen, solange das eigene Leben höchstens so viel Prozent hat (0 = immer)
 	where = "", -- nur hier: "group" (Gruppe oder Schlachtzug), "raid", "instance", "solo" ("" = überall)
 	needBoss = false, -- nur solange das Ziel ein Boss ist
@@ -4026,6 +4027,10 @@ function conditionMet(alert)
 	return true
 end
 
+-- Alarme, die das Addon selbst ein- und ausschaltet: Nur bei ihnen kennt es den
+-- Moment des Erscheinens und kann die Anzeige nach einer Zeit beenden.
+ns.SHOW_FOR_KINDS = { ready = true, weapon = true, pet = true, totem = true, count = true }
+
 local function updateAlert(alert)
 	local visuals = alert.current and alert.current.visuals
 	if visuals and #visuals > 0 then
@@ -4061,6 +4066,27 @@ local function updateAlert(alert)
 				show = false
 				first = false
 			end
+		end
+		-- Anzeigedauer: Die Grafik steht höchstens so viele Sekunden. Sie kommt erst
+		-- wieder, wenn ihr Anlass zwischendurch weg war (der Zauber gewirkt wurde und
+		-- erneut bereit ist). Das geht bei den Alarmen, die das Addon selbst schaltet.
+		local limit = ns.SHOW_FOR_KINDS[kind] and (tonumber(alert.s.showFor) or 0) or 0
+		if limit > 0 and show and (kind ~= "ready" or ready == true) then
+			local now = GetTime and GetTime() or 0
+			if not alert.shownAt then
+				alert.shownAt = now
+				if C_Timer and C_Timer.After then
+					C_Timer.After(limit + 0.05, function()
+						if alert.shownAt and alert.current then updateAlert(alert) end
+					end)
+				end
+			end
+			if now - alert.shownAt >= limit then
+				show = false
+				first = false
+			end
+		else
+			alert.shownAt = nil
 		end
 		-- Vorrang: Will der andere Alarm etwas zeigen, bleibt nur die Kopie, die
 		-- an dessen Aura hängt.
@@ -5034,6 +5060,16 @@ local FIELDS = {
 		return true
 	end,
 	minhealth = numberField("minHealth", 0, 95, true),
+	showfor = function(alert, text)
+		if not ns.SHOW_FOR_KINDS[alert.def.kind] then
+			return false, L["A display time exists for alerts the addon switches itself: spell ready, weapon, pet, totem and counters."]
+		end
+		local value = toNumber(text)
+		if not value or value < 0 or value > 60 then return false, (L["Please enter a number from %s to %s."]):format(0, 60) end
+		alert.s.showFor = math.floor(value * 2 + 0.5) / 2
+		alert.shownAt = nil
+		return true
+	end,
 	maxownhealth = numberField("maxOwnHealth", 0, 95, true),
 	needboss = function(alert, text)
 		alert.s.needBoss = toBoolean(text, alert.s.needBoss)

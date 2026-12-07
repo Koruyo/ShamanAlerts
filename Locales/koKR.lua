@@ -1182,3 +1182,8 @@ L["The alert only counts while your target is a boss: what the game ranks as one
 L["Own health at most"] = "내 생명력 이하"
 L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."] = "내 생명력이 이 비율 이하일 때만 알림이 나타납니다. 예: 35% 아래에서 비상용 주문. 0이면 조건을 끕니다."
 L["Allowed: everywhere, group, raid, instance, solo."] = "허용: everywhere, group, raid, instance, solo."
+
+-- 2.77.5: display time
+L["Show for at most"] = "최대 표시 시간"
+L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."] = "이유가 계속 유효하더라도 이 시간(초)이 지나면 그래픽이 사라집니다. 다음에 알림이 다시 작동할 때, 예를 들어 재사용 대기시간이 다시 끝났을 때 돌아옵니다. 0이면 조건이 맞는 동안 계속 표시됩니다."
+L["A display time exists for alerts the addon switches itself: spell ready, weapon, pet, totem and counters."] = "표시 시간은 애드온이 직접 켜고 끄는 알림에만 있습니다: 주문 준비, 무기, 소환수, 토템, 카운터."

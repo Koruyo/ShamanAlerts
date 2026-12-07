@@ -1169,3 +1169,8 @@ L["The alert only counts while your target is a boss: what the game ranks as one
 L["Own health at most"] = "Votre vie au plus"
 L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."] = "L'alerte n'apparaît que tant que votre vie est à cette part ou en dessous, par exemple un sort d'urgence sous 35 %. 0 désactive la condition."
 L["Allowed: everywhere, group, raid, instance, solo."] = "Autorisé : everywhere, group, raid, instance, solo."
+
+-- 2.77.5: display time
+L["Show for at most"] = "Afficher au plus"
+L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."] = "Le graphisme disparaît après ce nombre de secondes, même si sa raison est toujours valable. Il revient la prochaine fois que l'alerte se déclenche, par exemple quand le temps de recharge est de nouveau écoulé. À 0, il reste tant que ses conditions sont remplies."
+L["A display time exists for alerts the addon switches itself: spell ready, weapon, pet, totem and counters."] = "Une durée d'affichage existe pour les alertes que l'addon commute lui-même : sort prêt, arme, familier, totem et compteurs."

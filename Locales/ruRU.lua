@@ -1181,3 +1181,8 @@ L["The alert only counts while your target is a boss: what the game ranks as one
 L["Own health at most"] = "Своё здоровье не более"
 L["The alert only appears while your own health is at or below this share, for example an emergency spell below 35 %. 0 switches the condition off."] = "Оповещение появляется, только пока ваше здоровье не выше этой доли, например экстренное заклинание ниже 35 %. 0 отключает условие."
 L["Allowed: everywhere, group, raid, instance, solo."] = "Допустимо: everywhere, group, raid, instance, solo."
+
+-- 2.77.5: display time
+L["Show for at most"] = "Показывать не дольше"
+L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."] = "Графика исчезает через столько секунд, даже если причина ещё действует. Она вернётся, когда оповещение сработает в следующий раз, например когда восстановление снова закончится. При 0 она остаётся, пока выполняются условия."
+L["A display time exists for alerts the addon switches itself: spell ready, weapon, pet, totem and counters."] = "Время показа есть у оповещений, которые аддон переключает сам: заклинание готово, оружие, питомец, тотем и счётчики."

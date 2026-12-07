@@ -2467,6 +2467,16 @@ local function createFrame()
 			local kind = selected.def.kind
 			return kind == "ready" or (kind == "missing" and cur().needReady == true)
 		end
+	right:add(tip(addSlider(rules, "ShowFor", L["Show for at most"], 0, 0, 0, 30, 0.5,
+		function(value) return value == 0 and L["(off)"] or (("%.1f s"):format(value):gsub("%.", L["."])) end,
+		function() return cur().showFor or 0 end,
+		function(value)
+			cur().showFor = value
+			selected.shownAt = nil
+		end),
+		L["The graphic disappears after this many seconds, even while its reason still holds. It comes back the next time the alert triggers, for example when the cooldown has run out again. 0 leaves it up as long as its conditions hold."]), SLIDER, 4, RISE).visibleIf = function()
+			return ns.SHOW_FOR_KINDS[selected.def.kind] == true
+		end
 	right:add(tip(addSlider(rules, "MinHealth", L["Target has at least"], 0, 0, 0, 90, 5,
 		function(value) return value == 0 and L["(off)"] or (L["%d %% health"]):format(value) end,
 		function() return cur().minHealth end,
