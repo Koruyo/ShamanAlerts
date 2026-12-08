@@ -3495,10 +3495,19 @@ end
 -- Deckkräfte (Vorlaufzeit, Lebens-Schwelle) liegen auf eigenen Rahmen, weil
 -- das Spiel sie im Kampf als geheime Zahl liefert.
 function ns.reachWrap(parent, layout)
-	-- An einem Rahmen, der an einem Aura-Container hängt, darf nur ein Rahmen derselben Art hängen.
-	local wrap = layout and createLayoutFrame(parent) or CreateFrame("Frame", nil, parent)
+	-- Darüber ein weiterer Rahmen für das Verblassen in der Vorlaufzeit eines vorrangigen Alarms
+	-- (ns.applyBehindLead): Auch diese Deckkraft ist im Kampf eine geheime Zahl und braucht ihren eigenen
+	-- Rahmen. An einem Aura-Container gibt es ihn nicht; dort darf nur ein Rahmen derselben Art hängen.
+	local outer
+	if not layout then
+		outer = CreateFrame("Frame", nil, parent)
+		outer:SetAllPoints(parent)
+		if outer.EnableMouse then outer:EnableMouse(false) end
+	end
+	local wrap = layout and createLayoutFrame(parent) or CreateFrame("Frame", nil, outer)
 	wrap:SetAllPoints(parent)
 	if wrap.EnableMouse then wrap:EnableMouse(false) end
+	wrap.behindWrap = outer
 	return wrap
 end
 
@@ -4006,6 +4015,76 @@ function standsBehind(alert, depth)
 	return false
 end
 
+-- Vorlaufzeit in der Rangfolge: Ein Alarm weiter vorn, dessen Zauber gleich bereit ist, zeigt sich
+-- schon in seiner Vorlaufzeit. Damit der nachrangige nicht erst verblasst, wenn der vordere wirklich
+-- bereit ist, sucht das Addon den ersten solchen Alarm. Ob dessen Abklingzeit schon in der
+-- Vorlaufzeit steckt, verrät das Spiel nur als geheime Zahl; die rechnet es über eine Stufenkurve
+-- selbst in die Deckkraft um (ns.behindLeadAlpha), und die geht ungelesen an einen eigenen Rahmen.
+function ns.leaderInLead(alert)
+	local list = alert.s.behind
+	if type(list) ~= "string" or list == "" then return nil end
+	for key in list:gmatch("[^,%s]+") do
+		local other = alerts[key]
+		if other and other ~= alert and other.s.enabled and classOK(other) and other.current and (other.s.lead or 0) > 0 then
+			local kind = other.def.kind
+			local timed = kind == "ready" or (kind == "missing" and other.s.needReady == true)
+			if timed and spellReady(other) == false and conditionMet(other) then
+				local fine = true
+				if kind == "missing" then
+					-- dieselben Grenzen wie beim Vorrang: eigene Uhr, keine Lebens-Schwelle im Weg
+					local remaining = (other.s.auraDuration or 0) > 0 and refreshRemaining(other)
+					if (other.s.auraDuration or 0) <= 0 or (remaining and remaining > 0) then fine = false end
+					if other.def.unit == "target" and (other.s.minHealth or 0) > 0 and not (other.s.bossAlways and targetIsBoss()) then fine = false end
+				end
+				if fine then return other end
+			end
+		end
+	end
+	return nil
+end
+
+-- Die Deckkraft für den nachrangigen Alarm: "dim", sobald dem vorderen höchstens seine Vorlaufzeit
+-- fehlt, sonst 1. Geht nichts davon, bleibt es bei 1.
+function ns.behindLeadAlpha(leader, dim)
+	local lead = leader.s.lead or 0
+	local id = readySpell(leader)
+	local getDuration = C_Spell and C_Spell.GetSpellCooldownDuration
+	if not (lead > 0 and id and getDuration and C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType) then return 1 end
+	local key = lead .. ":" .. dim
+	if leader.behindCurve == nil or leader.behindCurveAt ~= key then
+		local ok, curve = pcall(function()
+			local created = C_CurveUtil.CreateCurve()
+			created:SetType(Enum.LuaCurveType.Step)
+			created:AddPoint(0, dim)
+			created:AddPoint(lead, 1)
+			return created
+		end)
+		leader.behindCurve = ok and curve or false
+		leader.behindCurveAt = key
+	end
+	if not leader.behindCurve then return 1 end
+	local ok, duration = pcall(getDuration, id)
+	if not ok or duration == nil then return 1 end
+	local evaluated, alpha = pcall(function() return duration:EvaluateRemainingDuration(leader.behindCurve, 1) end)
+	if not evaluated or alpha == nil then return 1 end
+	return alpha
+end
+
+-- Stellt diese Deckkraft nach: laufend, solange ein Alarm weiter vorn abklingt ("alert.behindLeader").
+function ns.applyBehindLead(alert)
+	local current = alert.current
+	if not current then return end
+	local leader = alert.behindLeader
+	if not leader and current.behindLeadOff then return end -- steht schon auf voll sichtbar
+	current.behindLeadOff = leader == nil
+	local alpha = 1
+	if leader then alpha = ns.behindLeadAlpha(leader, math.max(0, math.min(0.8, tonumber(db and db.behindAlpha) or 0))) end
+	for _, visual in ipairs(ns.allVisuals(current)) do
+		local wrap = visual.reachWrap and visual.reachWrap.behindWrap
+		if wrap then pcall(wrap.SetAlpha, wrap, alpha) end
+	end
+end
+
 -- Gegenstück zur Lebens-Schwelle des Vorrang-Alarms: sichtbar nur, wenn das
 -- Ziel unter der Schwelle liegt.
 local function applyLowGate(alert)
@@ -4148,6 +4227,9 @@ local function updateAlert(alert)
 			alert.behindFactor = behindDim
 			pcall(ns.applyReach, alert)
 		end
+		-- Ist ein Alarm weiter vorn gleich bereit, verblasst dieser schon in dessen Vorlaufzeit.
+		alert.behindLeader = show and not first and ns.leaderInLead(alert) or nil
+		ns.applyBehindLead(alert)
 		-- Anzeigedauer: Die Grafik steht höchstens so viele Sekunden. Sie kommt erst
 		-- wieder, wenn ihr Anlass zwischendurch weg war (der Zauber gewirkt wurde und
 		-- erneut bereit ist). Das geht bei den Alarmen, die das Addon selbst schaltet.
@@ -4582,6 +4664,7 @@ leadDriver:SetScript("OnUpdate", function(_, elapsed)
 	leadElapsed = 0
 	for _, alert in ipairs(alerts) do
 		if alert.cooling and alert.current then setLeadAlpha(alert, true) end
+		if alert.behindLeader and alert.current then ns.applyBehindLead(alert) end
 	end
 end)
 

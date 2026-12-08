@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.78.2
+- Order: an alert already fades while the alert in front of it is in its lead time, the second
+  before its spell is ready and its graphic already shows. Until now it only faded once that
+  spell was really ready, so for a moment both stood at full strength side by side
+
 ## 2.78.1
 - Order (Shaman): Flame Shock now stands in front of Stormstrike, Earth Shock and Fire Nova, as
   in the sim's list. Until now the order only knew the three "spell ready" alerts, so with Flame
