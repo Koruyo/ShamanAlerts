@@ -3,8 +3,11 @@
 ## 2.78.0
 The alerts now follow the priority list of the WoW Forever sim (wowsims.com/forever).
 - Order: Stormstrike before Earth Shock before Fire Nova. While a spell further up in the sim's
-  list is ready, the ones behind it stay hidden, so of these alerts only the next spell is
-  visible. An order you never changed moves to the sim's once; one you set yourself stays
+  list is ready, the ones behind it step back, so of these alerts the next spell stands out.
+  An order you never changed moves to the sim's once; one you set yourself stays
+- An alert that steps back in the order is no longer hidden but shown faintly (30 %), so you
+  already see which spell comes next. The slider "Opacity while it steps back" on the Conditions
+  tab sets it for all alerts; 0 hides them completely as before
 - "Water Shield missing" now applies in every specialization as soon as you have learned Water
   Shield, and the Lightning Shield alert stays silent for a character who has learned it. With a
   mixed build the Water Shield alert no longer stays away

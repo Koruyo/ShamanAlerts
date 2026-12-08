@@ -2607,10 +2607,18 @@ local function createFrame()
 	local behindText = addText(rules, "", skin.font("GameFontHighlightSmall"), 0, 0, 350)
 	behindText.visibleIf = function() return selected.def.kind ~= "stacks" and #behindNames() > 0 end
 	behindText.Refresh = function(self)
-		self:SetText(L["Order: if one of these alerts shows something, this one stays invisible: "] .. table.concat(behindNames(), ", ") .. ".")
+		self:SetText(L["Order: while one of these alerts shows something, this one steps back: "] .. table.concat(behindNames(), ", ") .. ".")
 	end
 	widgets[#widgets + 1] = behindText
 	right:add(behindText, 44, 0, 6)
+	-- wie deutlich ein zurückstehender Alarm noch zu sehen ist: ein Wert für alle Alarme
+	local behindSlider = tip(addSlider(rules, "BehindAlpha", L["Opacity while it steps back"], 0, 0, 0, 80, 5,
+		function(value) return value == 0 and L["(invisible)"] or ("%d %%"):format(value) end,
+		function() return math.floor((ns.db.behindAlpha or 0) * 100 + 0.5) end,
+		function(value) ns.setBehindAlpha(value / 100) end),
+		L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."])
+	behindSlider.visibleIf = behindText.visibleIf
+	right:add(behindSlider, SLIDER, 4, RISE)
 
 	-- Rechts unten: nur zeigen, solange einer der angehakten Talentbäume die meisten Punkte hat
 	right:section(L["Specialization"])

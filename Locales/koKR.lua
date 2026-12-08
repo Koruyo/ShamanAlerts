@@ -1204,3 +1204,9 @@ L["Raid consumables missing!"] = "공격대 소모품이 없습니다!"
 L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."] = "WoW Forever 시뮬레이터가 직업과 전문화에 맞춰 사용하는 것 중 가방에 없는 것을 나열합니다: 영약, 음식, 비약, 주주 등, 물약, 룬, 폭약. 공격대 파티에서만 경고합니다. 아래 버튼으로 셀 아이템을 고릅니다."
 L["Opens the list of the sim's consumables for your class and specialization. A click on an item decides whether it counts."] = "직업과 전문화에 맞는 시뮬레이터의 소모품 목록을 엽니다. 아이템을 클릭하면 셀지 여부가 정해집니다."
 L["Items: %d of %d count"] = "아이템: %d / %d개 계산"
+
+-- 2.78.0: order, fainter instead of hidden
+L["Order: while one of these alerts shows something, this one steps back: "] = "순서: 다음 경보 중 하나가 표시되는 동안 이 경보는 물러납니다: "
+L["Opacity while it steps back"] = "물러나 있는 동안의 불투명도"
+L["(invisible)"] = "(보이지 않음)"
+L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."] = "순서에서 더 앞선 경보가 표시되는 동안 이 경보는 숨겨지지 않고 이만큼 흐리게 표시됩니다. 다음에 쓸 주문을 미리 볼 수 있습니다. 0이면 완전히 숨깁니다. 이 값은 모든 경보에 적용됩니다."

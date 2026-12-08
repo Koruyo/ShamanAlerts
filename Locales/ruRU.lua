@@ -1203,3 +1203,9 @@ L["Raid consumables missing!"] = "Не хватает расходников д�
 L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."] = "Перечисляет то, что симулятор WoW Forever использует для вашего класса и специализации и чего нет в сумках: настой, еда, эликсиры, джуджу и подобное, зелья, руны, взрывчатка. Предупреждает только в рейдовой группе. Кнопка ниже выбирает, какие предметы учитываются."
 L["Opens the list of the sim's consumables for your class and specialization. A click on an item decides whether it counts."] = "Открывает список расходников из симулятора для вашего класса и специализации. Щелчок по предмету решает, учитывается ли он."
 L["Items: %d of %d count"] = "Предметы: учитывается %d из %d"
+
+-- 2.78.0: order, fainter instead of hidden
+L["Order: while one of these alerts shows something, this one steps back: "] = "Порядок: пока одно из этих оповещений что-то показывает, это отступает: "
+L["Opacity while it steps back"] = "Непрозрачность, пока отступает"
+L["(invisible)"] = "(невидимо)"
+L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."] = "Пока оповещение, стоящее выше в порядке, что-то показывает, это не скрывается, а показывается настолько бледным: вы уже видите, какое заклинание следующее. 0 скрывает его полностью. Значение действует для всех оповещений."

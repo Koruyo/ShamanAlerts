@@ -1208,3 +1208,9 @@ L["Raid consumables missing!"] = "缺少團隊消耗品！"
 L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."] = "列出 WoW Forever 模擬器為你的職業和專精使用、而你背包裡沒有的東西：精煉藥劑、食物、藥劑、巫毒之類、藥水、符文、炸藥。只在團隊中提醒。下面的按鈕選擇哪些物品計入。"
 L["Opens the list of the sim's consumables for your class and specialization. A click on an item decides whether it counts."] = "開啟模擬器為你的職業和專精列出的消耗品。點擊物品決定它是否計入。"
 L["Items: %d of %d count"] = "物品：%d / %d 計入"
+
+-- 2.78.0: order, fainter instead of hidden
+L["Order: while one of these alerts shows something, this one steps back: "] = "順序：只要這些提醒之一在顯示，這個提醒就退後："
+L["Opacity while it steps back"] = "退後時的不透明度"
+L["(invisible)"] = "(不可見)"
+L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."] = "只要順序中更靠前的提醒在顯示，這個提醒不會隱藏，而是以這樣的淡度顯示：你已經能看到下一個法術是什麼。0 表示完全隱藏。該數值對所有提醒生效。"

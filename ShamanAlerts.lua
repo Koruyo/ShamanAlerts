@@ -3495,7 +3495,7 @@ function ns.applyReach(alert)
 		alert.lastReach = reach
 	end
 	-- dieselben Rahmen tragen auch das Ausblenden nach dem Kampf
-	local alpha = reach * (alert.fadeFactor or 1) * (alert.overlapFactor or 1)
+	local alpha = reach * (alert.fadeFactor or 1) * (alert.overlapFactor or 1) * (alert.behindFactor or 1)
 	if current.wrapAlpha == alpha then return end
 	current.wrapAlpha = alpha
 	if alert.def.kind == "stacks" then
@@ -4070,6 +4070,7 @@ end
 
 -- Alarme, die das Addon selbst ein- und ausschaltet: Nur bei ihnen kennt es den
 -- Moment des Erscheinens und kann die Anzeige nach einer Zeit beenden.
+ns.conditionMet = function(alert) return conditionMet(alert) end
 ns.SHOW_FOR_KINDS = { ready = true, weapon = true, pet = true, totem = true, count = true }
 
 local function updateAlert(alert)
@@ -4100,19 +4101,26 @@ local function updateAlert(alert)
 		-- außer hinter einem Alarm, der selbst auf den Zauber des Ziels wartet
 		-- (dem eigenen Unterbrechen-Alarm, falls er eingeschaltet ist).
 		local first = show and ns.castPriority(alert)
-		-- Rangfolge: Zeigt ein wichtigerer Alarm gerade etwas, schweigt dieser ganz.
+		-- Rangfolge: Zeigt ein wichtigerer Alarm gerade etwas, steht dieser zurück: blass
+		-- ("behindAlpha", für alle Alarme gemeinsam) oder mit 0 ganz unsichtbar.
+		local behindDim
 		if show then
 			local hidden, by = standsBehind(alert)
 			if hidden and not (first and not (by and by.s.needCasting)) then
-				show = false
+				local dim = tonumber(db and db.behindAlpha) or 0
+				if dim > 0 then behindDim = dim else show = false end
 				first = false
 			end
+		end
+		if alert.behindFactor ~= behindDim then
+			alert.behindFactor = behindDim
+			pcall(ns.applyReach, alert)
 		end
 		-- Anzeigedauer: Die Grafik steht höchstens so viele Sekunden. Sie kommt erst
 		-- wieder, wenn ihr Anlass zwischendurch weg war (der Zauber gewirkt wurde und
 		-- erneut bereit ist). Das geht bei den Alarmen, die das Addon selbst schaltet.
 		local limit = ns.SHOW_FOR_KINDS[kind] and (tonumber(alert.s.showFor) or 0) or 0
-		if limit > 0 and show and (kind ~= "ready" or ready == true) then
+		if limit > 0 and show and not behindDim and (kind ~= "ready" or ready == true) then
 			local now = GetTime and GetTime() or 0
 			if not alert.shownAt then
 				alert.shownAt = now
@@ -4199,6 +4207,13 @@ local function updateConditions()
 	end
 	-- Erst wenn feststeht, was gerade zu sehen ist: Verdeckte Grafiken werden blasser.
 	if ns.updateOverlap then pcall(ns.updateOverlap) end
+end
+
+-- Deckkraft der Alarme, die in der Rangfolge gerade zurückstehen (0 bis 0.8; 0 blendet sie ganz aus)
+function ns.setBehindAlpha(value)
+	value = tonumber(value) or 0
+	db.behindAlpha = math.max(0, math.min(0.8, value))
+	updateConditions()
 end
 
 -- Gemeinsame Lage: Ein Alarm kann Lage und Größe mit einem anderen teilen
@@ -4742,6 +4757,8 @@ local function initDB()
 	if not ns.STRATA_NAMES[db.strata] then db.strata = "MEDIUM" end -- Schicht aller Alarme
 	-- Um diesen Anteil wird eine Grafik blasser je Grafik, die vor ihr liegt und sie überdeckt (0 = aus)
 	if type(db.overlapDim) ~= "number" or db.overlapDim < 0 or db.overlapDim > 0.8 then db.overlapDim = 0.3 end
+	-- Rangfolge: so deckend zeigt sich ein Alarm, der gerade hinter einem anderen zurücksteht (0 = gar nicht)
+	if type(db.behindAlpha) ~= "number" or db.behindAlpha < 0 or db.behindAlpha > 0.8 then db.behindAlpha = 0.3 end
 	-- Das Optionsfenster: Maßstab (0.5 bis 1.5) und Aussehen ("classic" mit den Rahmen des Spiels, "modern" flach und dunkel)
 	if type(db.optionsScale) ~= "number" or db.optionsScale < 0.5 or db.optionsScale > 1.5 then db.optionsScale = 1 end
 	-- Modern ist die Voreinstellung (einmalig auch für alle, die den Zwischenstand mit "classic" hatten)

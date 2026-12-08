@@ -1194,3 +1194,9 @@ L["Raid consumables missing!"] = "Raid-Verbrauchsgüter fehlen!"
 L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."] = "Zählt auf, was die WoW-Forever-Sim für deine Klasse und Spezialisierung einnimmt und nicht in deinen Taschen liegt: Fläschchen, Essen, Elixiere, Juju und Ähnliches, Tränke, Runen, Sprengstoff. Gewarnt wird nur in einer Schlachtzugsgruppe. Mit dem Knopf darunter wählst du, welche Gegenstände zählen."
 L["Opens the list of the sim's consumables for your class and specialization. A click on an item decides whether it counts."] = "Öffnet die Liste der Verbrauchsgüter aus der Sim für deine Klasse und Spezialisierung. Ein Klick auf einen Gegenstand legt fest, ob er zählt."
 L["Items: %d of %d count"] = "Gegenstände: %d von %d zählen"
+
+-- 2.78.0: order, fainter instead of hidden
+L["Order: while one of these alerts shows something, this one steps back: "] = "Rangfolge: Solange einer dieser Alarme etwas zeigt, tritt dieser zurück: "
+L["Opacity while it steps back"] = "Deckkraft, solange er zurücktritt"
+L["(invisible)"] = "(unsichtbar)"
+L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."] = "Solange ein Alarm weiter vorn in der Rangfolge etwas zeigt, wird dieser nicht ausgeblendet, sondern so blass gezeigt. So siehst du schon, welcher Zauber als Nächstes kommt. 0 blendet ihn ganz aus. Der Wert gilt für alle Alarme."
