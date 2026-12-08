@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.78.1
+- Order (Shaman): Flame Shock now stands in front of Stormstrike, Earth Shock and Fire Nova, as
+  in the sim's list. Until now the order only knew the three "spell ready" alerts, so with Flame
+  Shock or Maelstrom Weapon on screen nothing stepped back. Flame Shock takes precedence while
+  it is missing and the shocks are ready; with a health threshold on its alert only on a boss,
+  because in combat the addon cannot read the health of an ordinary enemy
+- The fading is graded: for every alert in front of it, an alert becomes fainter by the set share
+  once more, with 50 % that is 50, 25 and 12 %, never below 10 %. The default is 50 % now
+  (30 % before); a value you set yourself stays
+- An alert whose spell is still on cooldown no longer takes precedence over others
+
 ## 2.78.0
 The alerts now follow the priority list of the WoW Forever sim (wowsims.com/forever).
 - Order: Stormstrike before Earth Shock before Fire Nova. While a spell further up in the sim's

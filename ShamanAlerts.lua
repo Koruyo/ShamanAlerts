@@ -1332,26 +1332,45 @@ end
 -- nächste Zauber zu sehen ist. Das geht nur zwischen "Zauber bereit"-Alarmen: Stapel und Procs zeichnet
 -- das Spiel selbst, und bei Debuffs weiß das Addon im Kampf nicht sicher, ob sie fehlen.
 ns.ROTATION_ORDER = {
+	{ "flameshock", "stormstrike", "earthshock", "firenova" },
+}
+-- Die Listen der ersten Fassung: Wer deren Rangfolge nie geändert hat, zieht auf die heutige um.
+local ROTATION_ORDER_1 = {
 	{ "stormstrike", "earthshock", "firenova" },
 }
 do
-	local byKey = {}
-	for _, def in ipairs(ALERT_DEFS) do byKey[def.key] = def end
-	for _, list in ipairs(ns.ROTATION_ORDER) do
-		for index, key in ipairs(list) do
-			local def = byKey[key]
-			if def and index > 1 then
-				local old = def.defaults.behind or ""
-				local ahead = {}
-				if old ~= "" then ahead[1] = old end
-				for before = 1, index - 1 do
-					if byKey[list[before]] then ahead[#ahead + 1] = list[before] end
+	local byKey, base = {}, {}
+	for _, def in ipairs(ALERT_DEFS) do
+		byKey[def.key] = def
+		base[def.key] = def.defaults.behind or ""
+	end
+	-- Jeder Alarm einer Liste steht hinter allen davor. Wem er schon über "yieldTo" den Vortritt lässt
+	-- (Erdschock dem Flammenschock), der steht nicht noch einmal in der Rangfolge.
+	local function build(lists)
+		local result = {}
+		for _, list in ipairs(lists) do
+			for index, key in ipairs(list) do
+				local def = byKey[key]
+				if def and index > 1 then
+					local ahead = {}
+					if base[key] ~= "" then ahead[1] = base[key] end
+					for before = 1, index - 1 do
+						local other = list[before]
+						if byKey[other] and other ~= (def.defaults.yieldTo or "") then ahead[#ahead + 1] = other end
+					end
+					result[key] = table.concat(ahead, ",")
 				end
-				def.oldBehind = old -- wer die alte Rangfolge nie geändert hat, bekommt einmalig die neue
-				def.defaults.behind = table.concat(ahead, ",")
-				def.defaults.orderRevision = 1
 			end
 		end
+		return result
+	end
+	local first, now = build(ROTATION_ORDER_1), build(ns.ROTATION_ORDER)
+	for key, behind in pairs(now) do
+		local def = byKey[key]
+		def.oldBehind = base[key]
+		def.behindHistory = { [0] = base[key], [1] = first[key] or base[key] } -- je Revision, was damals voreingestellt war
+		def.defaults.behind = behind
+		def.defaults.orderRevision = 2
 	end
 end
 
@@ -3940,6 +3959,11 @@ local function claimsPriority(other, depth)
 		if (other.s.auraDuration or 0) <= 0 then return false end
 		local remaining = refreshRemaining(other)
 		if remaining ~= nil and remaining > 0 then return false end
+		-- Klingt sein Zauber noch ab, kann er gerade nicht gewirkt werden: kein Vorrang.
+		if other.s.needReady and spellReady(other) == false then return false end
+		-- Hängt er an einer Lebens-Schwelle des Ziels, weiß das Addon im Kampf nicht, ob er gerade zu
+		-- sehen ist. Vorrang hat er dann nur, wo die Schwelle nicht gilt: bei einem Boss ("bossAlways").
+		if other.def.unit == "target" and (other.s.minHealth or 0) > 0 and not (other.s.bossAlways and targetIsBoss()) then return false end
 	end
 	-- Steht der andere selbst gerade zurück, zeigt er nichts und hat keinen Vorrang.
 	return not standsBehind(other, depth + 1)
@@ -3968,10 +3992,17 @@ function standsBehind(alert, depth)
 	end
 	local list = alert.s.behind
 	if depth > 3 or type(list) ~= "string" or list == "" then return false end
+	-- dritte Antwort: wie viele Alarme gerade vor diesem stehen (für die Abstufung der Deckkraft)
+	local first, count = nil, 0
 	for key in list:gmatch("[^,%s]+") do
 		local other = alerts[key]
-		if other and other ~= alert and claimsPriority(other, depth) then return true, other end
+		if other and other ~= alert and claimsPriority(other, depth) then
+			first = first or other
+			count = count + 1
+			if depth > 0 then break end -- in der Tiefe zählt nur, ob überhaupt einer davor steht
+		end
 	end
+	if first then return true, first, count end
 	return false
 end
 
@@ -4105,10 +4136,11 @@ local function updateAlert(alert)
 		-- ("behindAlpha", für alle Alarme gemeinsam) oder mit 0 ganz unsichtbar.
 		local behindDim
 		if show then
-			local hidden, by = standsBehind(alert)
+			local hidden, by, ahead = standsBehind(alert)
 			if hidden and not (first and not (by and by.s.needCasting)) then
 				local dim = tonumber(db and db.behindAlpha) or 0
-				if dim > 0 then behindDim = dim else show = false end
+				-- je Alarm, der davor steht, einmal blasser: mit 50 % also 50, 25, 12 %
+				if dim > 0 then behindDim = math.max(0.1, dim ^ math.max(1, ahead or 1)) else show = false end
 				first = false
 			end
 		end
@@ -4683,8 +4715,9 @@ local function upgradeSettings(def, stored)
 	if stored.leadRevision == nil and stored.lead == 0.5 then stored.lead = def.defaults.lead end
 	-- Seit 2.78 folgt die Rangfolge den Prioritätslisten der Sim (ns.ROTATION_ORDER).
 	-- Wer sie nie geändert hat, bekommt einmalig die neue.
-	if def.defaults.orderRevision and stored.orderRevision == nil then
-		if (stored.behind or "") == (def.oldBehind or "") then stored.behind = def.defaults.behind end
+	if def.defaults.orderRevision and (tonumber(stored.orderRevision) or 0) < def.defaults.orderRevision then
+		local was = def.behindHistory and def.behindHistory[tonumber(stored.orderRevision) or 0] or ""
+		if (stored.behind or "") == was then stored.behind = def.defaults.behind end
 		stored.orderRevision = def.defaults.orderRevision
 	end
 	-- Seit 2.78 gilt der Wasserschild-Alarm in jeder Spezialisierung (vorher nur für Heiler).
@@ -4758,7 +4791,12 @@ local function initDB()
 	-- Um diesen Anteil wird eine Grafik blasser je Grafik, die vor ihr liegt und sie überdeckt (0 = aus)
 	if type(db.overlapDim) ~= "number" or db.overlapDim < 0 or db.overlapDim > 0.8 then db.overlapDim = 0.3 end
 	-- Rangfolge: so deckend zeigt sich ein Alarm, der gerade hinter einem anderen zurücksteht (0 = gar nicht)
-	if type(db.behindAlpha) ~= "number" or db.behindAlpha < 0 or db.behindAlpha > 0.8 then db.behindAlpha = 0.3 end
+	if type(db.behindAlpha) ~= "number" or db.behindAlpha < 0 or db.behindAlpha > 0.8 then db.behindAlpha = 0.5 end
+	-- Seit 2.78.1 stuft die Deckkraft je Rang ab; ab Werk sind es 50 % statt der 30 % aus der Version davor.
+	if db.behindRevision == nil then
+		if db.behindAlpha == 0.3 then db.behindAlpha = 0.5 end
+		db.behindRevision = 1
+	end
 	-- Das Optionsfenster: Maßstab (0.5 bis 1.5) und Aussehen ("classic" mit den Rahmen des Spiels, "modern" flach und dunkel)
 	if type(db.optionsScale) ~= "number" or db.optionsScale < 0.5 or db.optionsScale > 1.5 then db.optionsScale = 1 end
 	-- Modern ist die Voreinstellung (einmalig auch für alle, die den Zwischenstand mit "classic" hatten)
