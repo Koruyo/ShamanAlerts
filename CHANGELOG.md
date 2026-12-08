@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.78.0
+The alerts now follow the priority list of the WoW Forever sim (wowsims.com/forever).
+- Order: Stormstrike before Earth Shock before Fire Nova. While a spell further up in the sim's
+  list is ready, the ones behind it stay hidden, so of these alerts only the next spell is
+  visible. An order you never changed moves to the sim's once; one you set yourself stays
+- "Water Shield missing" now applies in every specialization as soon as you have learned Water
+  Shield, and the Lightning Shield alert stays silent for a character who has learned it. With a
+  mixed build the Water Shield alert no longer stays away
+- Supplies: new warning "Raid consumables missing!" (off by default, like every supply). In a
+  raid group or raid it lists what the sim takes for your class and specialization and is not in
+  your bags: flask, food, elixirs, juju, Dragonbreath Chili and the like, potions, runes,
+  explosives. On the Supplies page a button opens the list; a click on an item decides whether it
+  counts. Oils and weapon stones stay with the weapon stone supply
+- Off by default from now on, because the sim's lists do not contain them: Lightning Shield and
+  Clearcasting. Settings you already have keep their switches; "Reset" brings the new defaults
+
 ## 2.77.7
 - New on the Conditions tab: "Your specialization". It shows which specialization the addon
   reads from your talents (the tree with the most points) and lets you set it yourself. With a

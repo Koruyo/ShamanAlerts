@@ -550,9 +550,10 @@ local ALERT_DEFS = {
 		learnNames = { "Lightning Shield", "Blitzschlagschild" },
 		useSpellbook = true, -- die Zauber-ID ist auch die Buff-ID
 		requireKnown = true,
+		unlessKnown = "watershield", -- wer das Wasserschild gelernt hat, trägt es (so auch die Sim): dann schweigt dieser Alarm
 		defaultIcon = "Interface\\Icons\\Spell_Nature_LightningShield",
 		defaults = {
-			enabled = true,
+			enabled = false, -- seit 2.78 ab Werk aus: Die Prioritätslisten der Sim wirken es nie
 			threshold = 1,
 			size = 120, x = 0, y = 0, alpha = 1,
 			layout = "top", count = 1, distance = 280, spread = 20, rotate = false, angle = 0, flip = false, perStack = false,
@@ -795,7 +796,7 @@ local ALERT_DEFS = {
 		learnNames = { "Clearcasting", "Freizaubern" },
 		defaultIcon = "Interface\\Icons\\Spell_Shadow_ManaBurn",
 		defaults = {
-			enabled = true,
+			enabled = false, -- seit 2.78 ab Werk aus: steht in keiner Prioritätsliste der Sim
 			threshold = 1,
 			-- Proc aus dem Talent Elementarfokus: unter dem Sturmschlag-Alarm
 			size = 120, x = 0, y = 0, alpha = 1,
@@ -1114,7 +1115,8 @@ local ALERT_DEFS = {
 		defaultIcon = "Interface\\Icons\\Ability_Shaman_WaterShield",
 		defaults = {
 			enabled = true,
-			specs = "restoration", -- wer das Blitzschlagschild trägt, braucht diesen Alarm nicht
+			specs = "", -- seit 2.78 in jeder Spezialisierung: Wer es geskillt hat, hält es oben (so die Sim)
+			shieldSpecRevision = 1,
 			threshold = 1,
 			size = 104, x = 0, y = 0, alpha = 1,
 			layout = "top", count = 1, distance = 350, spread = 20, rotate = false, angle = 0, flip = false, perStack = false,
@@ -1322,6 +1324,34 @@ do
 	for _, def in ipairs(ALERT_DEFS) do
 		if LAYERS[def.key] then def.defaults.layer = LAYERS[def.key] end
 		if def.key == "powerinfusion" then def.defaults.specs = "elemental,restoration" end
+	end
+end
+
+-- Reihenfolge nach der Prioritätsliste der Sim (wowsims Forever, Stand 12/2026): Ist ein Zauber
+-- weiter vorn in der Liste bereit, schweigen die dahinter, so dass von diesen Alarmen immer nur der
+-- nächste Zauber zu sehen ist. Das geht nur zwischen "Zauber bereit"-Alarmen: Stapel und Procs zeichnet
+-- das Spiel selbst, und bei Debuffs weiß das Addon im Kampf nicht sicher, ob sie fehlen.
+ns.ROTATION_ORDER = {
+	{ "stormstrike", "earthshock", "firenova" },
+}
+do
+	local byKey = {}
+	for _, def in ipairs(ALERT_DEFS) do byKey[def.key] = def end
+	for _, list in ipairs(ns.ROTATION_ORDER) do
+		for index, key in ipairs(list) do
+			local def = byKey[key]
+			if def and index > 1 then
+				local old = def.defaults.behind or ""
+				local ahead = {}
+				if old ~= "" then ahead[1] = old end
+				for before = 1, index - 1 do
+					if byKey[list[before]] then ahead[#ahead + 1] = list[before] end
+				end
+				def.oldBehind = old -- wer die alte Rangfolge nie geändert hat, bekommt einmalig die neue
+				def.defaults.behind = table.concat(ahead, ",")
+				def.defaults.orderRevision = 1
+			end
+		end
 	end
 end
 
@@ -2883,6 +2913,9 @@ end
 -- (findet nur Zauber aus dem eigenen Zauberbuch) und über die Zauber-IDs. Gibt
 -- es keine der Funktionen, gilt "ja".
 local function spellKnown(alert)
+	-- "unlessKnown": Kann der Charakter den Zauber des anderen Alarms (und ist der eingeschaltet), schweigt dieser.
+	local rival = alert.def.unlessKnown and alerts[alert.def.unlessKnown]
+	if rival and rival ~= alert and rival.s.enabled and spellKnown(rival) then return false end
 	if not alert.def.requireKnown then return true end
 	if alert.known == nil then
 		local known, checked = false, false
@@ -2911,6 +2944,7 @@ local function spellKnown(alert)
 	end
 	return alert.known
 end
+ns.spellKnown = spellKnown
 
 -- Ist der Zauber des Alarms gerade wirkbar? false heißt: bekannt, aber das Mana
 -- reicht nicht. nil heißt: unbekannt oder vom Spiel nicht verraten. Das Spiel
@@ -4632,6 +4666,17 @@ local function upgradeSettings(def, stored)
 	end
 	-- Die Vorlaufzeit stand anfangs auf einer halben Sekunde; gewünscht ist eine ganze.
 	if stored.leadRevision == nil and stored.lead == 0.5 then stored.lead = def.defaults.lead end
+	-- Seit 2.78 folgt die Rangfolge den Prioritätslisten der Sim (ns.ROTATION_ORDER).
+	-- Wer sie nie geändert hat, bekommt einmalig die neue.
+	if def.defaults.orderRevision and stored.orderRevision == nil then
+		if (stored.behind or "") == (def.oldBehind or "") then stored.behind = def.defaults.behind end
+		stored.orderRevision = def.defaults.orderRevision
+	end
+	-- Seit 2.78 gilt der Wasserschild-Alarm in jeder Spezialisierung (vorher nur für Heiler).
+	if def.key == "watershield" and stored.shieldSpecRevision == nil then
+		if stored.specs == "restoration" then stored.specs = "" end
+		stored.shieldSpecRevision = 1
+	end
 end
 
 local function initSettings(def, stored)

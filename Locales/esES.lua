@@ -1190,3 +1190,10 @@ L["Your specialization"] = "Tu especialización"
 L["Your specialization: "] = "Tu especialización: "
 L["automatic (%s)"] = "automática (%s)"
 L["The addon takes the talent tree that holds most of your points as your specialization. With a mixed build, set it yourself here. This applies to all alerts and supplies."] = "El addon toma como especialización el árbol de talentos con más puntos. Con una configuración mixta, elígela tú aquí. Vale para todas las alertas y los suministros."
+
+-- 2.78.0: raid consumables
+L["Raid consumables"] = "Consumibles de banda"
+L["Raid consumables missing!"] = "¡Faltan consumibles de banda!"
+L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."] = "Enumera lo que la sim de WoW Forever usa para tu clase y especialización y no está en tus bolsas: frasco, comida, elixires, juju y similares, pociones, runas, explosivos. Solo avisa en un grupo de banda. El botón de abajo elige qué objetos cuentan."
+L["Opens the list of the sim's consumables for your class and specialization. A click on an item decides whether it counts."] = "Abre la lista de consumibles de la sim para tu clase y especialización. Un clic en un objeto decide si cuenta."
+L["Items: %d of %d count"] = "Objetos: cuentan %d de %d"

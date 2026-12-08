@@ -1197,3 +1197,10 @@ L["Your specialization"] = "내 전문화"
 L["Your specialization: "] = "내 전문화: "
 L["automatic (%s)"] = "자동 (%s)"
 L["The addon takes the talent tree that holds most of your points as your specialization. With a mixed build, set it yourself here. This applies to all alerts and supplies."] = "애드온은 특성 점수가 가장 많은 계열을 전문화로 봅니다. 혼합 특성이라면 여기서 직접 정하세요. 모든 알림과 보급품에 적용됩니다."
+
+-- 2.78.0: raid consumables
+L["Raid consumables"] = "공격대 소모품"
+L["Raid consumables missing!"] = "공격대 소모품이 없습니다!"
+L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."] = "WoW Forever 시뮬레이터가 직업과 전문화에 맞춰 사용하는 것 중 가방에 없는 것을 나열합니다: 영약, 음식, 비약, 주주 등, 물약, 룬, 폭약. 공격대 파티에서만 경고합니다. 아래 버튼으로 셀 아이템을 고릅니다."
+L["Opens the list of the sim's consumables for your class and specialization. A click on an item decides whether it counts."] = "직업과 전문화에 맞는 시뮬레이터의 소모품 목록을 엽니다. 아이템을 클릭하면 셀지 여부가 정해집니다."
+L["Items: %d of %d count"] = "아이템: %d / %d개 계산"

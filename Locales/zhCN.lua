@@ -1196,3 +1196,10 @@ L["Your specialization"] = "你的专精"
 L["Your specialization: "] = "你的专精："
 L["automatic (%s)"] = "自动（%s）"
 L["The addon takes the talent tree that holds most of your points as your specialization. With a mixed build, set it yourself here. This applies to all alerts and supplies."] = "插件把点数最多的天赋树当作你的专精。混合加点时请在这里自行指定。对所有提醒和补给都有效。"
+
+-- 2.78.0: raid consumables
+L["Raid consumables"] = "团队消耗品"
+L["Raid consumables missing!"] = "缺少团队消耗品！"
+L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."] = "列出 WoW Forever 模拟器为你的职业和专精使用、而你背包里没有的东西：合剂、食物、药剂、巫毒之类、药水、符文、炸药。只在团队中提醒。下面的按钮选择哪些物品计入。"
+L["Opens the list of the sim's consumables for your class and specialization. A click on an item decides whether it counts."] = "打开模拟器为你的职业和专精列出的消耗品。点击物品决定它是否计入。"
+L["Items: %d of %d count"] = "物品：%d / %d 计入"

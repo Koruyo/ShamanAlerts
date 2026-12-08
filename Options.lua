@@ -3317,6 +3317,7 @@ local function createFrame()
 		bandage = L["Counts all bandages."],
 		totems = L["Warns while one of the four totems is missing from your bags whose element you already use."],
 		hearth = L["Warns while your hearthstone is not in your bags."],
+		raid = L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."],
 		repair = L["Warns when an equipped item has at most this much durability left."],
 		bags = L["Warns when your bags have at most this many free slots left."],
 		stones = L["Warns in dungeons, raids and battlegrounds while a weapon carries no sharpening stone, weightstone or oil. Your shaman enchant does not count."],
@@ -3534,6 +3535,30 @@ local function createFrame()
 		atRefresh(self)
 	end
 	atSlider.visibleIf = function() return not chosenKind.missing end
+	-- Raid-Verbrauchsgüter: welche Gegenstände der Sim-Liste zählen. Ein Klick auf einen Eintrag schaltet ihn um.
+	local function raidItems() return S.RaidItems(nil) end
+	local raidButton = tip(addButton(supply, "", 330, RX, -184, function(self)
+		pcall(skin.contextMenu, self, function(_, root)
+			for _, id in ipairs(raidItems()) do
+				root:CreateRadio(S.RaidName(id), function() return S.RaidWanted(id) end, function()
+					S.SetRaidWanted(id, not S.RaidWanted(id))
+					S.Update()
+					ns.RefreshOptions()
+				end)
+			end
+		end)
+	end), L["Opens the list of the sim's consumables for your class and specialization. A click on an item decides whether it counts."], L["Raid consumables"])
+	raidButton.Refresh = function(self)
+		local wanted, total = 0, 0
+		for _, id in ipairs(raidItems()) do
+			total = total + 1
+			if S.RaidWanted(id) then wanted = wanted + 1 end
+		end
+		self:SetText((L["Items: %d of %d count"]):format(wanted, total))
+	end
+	raidButton.visibleIf = function() return chosenKind.key == "raid" end
+	raidButton.raidChoice = true
+	widgets[#widgets + 1] = raidButton
 
 	local soundButton = tip(addButton(supply, "", 250, RX, -220, function(self)
 		local list = S.SoundChoices()

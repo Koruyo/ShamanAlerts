@@ -115,6 +115,28 @@ local TOTEMS = {
 -- Abfragen beim Spiel
 -------------------------------------------------------------------------------
 
+-- Raid-Verbrauchsgüter: was die Sim (wowsims Forever, Stand 12/2026) je Klasse und Spezialisierung einnimmt:
+-- Fläschchen, Essen, Elixiere, Juju und Ähnliches, Tränke, Runen, Sprengstoff. Öle und Wetzsteine zählt der Waffenvorrat.
+local RAID_LISTS = {
+	SHAMAN = {
+		elemental = { 13512, 13935, 250343, 6373, 13454, 250338, 250341, 250335, 8423, 13444, 12662 },
+		enhancement = { 13512, 250067, 250341, 250343, 13454, 9264, 13452, 9088, 250329, 6373, 10646, 12217, 12460, 8410, 12451, 13444, 12662, 260814 },
+		restoration = { 13511, 249870, 250333, 250337, 250341, 250329, 13444, 12662 },
+	},
+}
+-- englische Namen, falls das Spiel den Gegenstand noch nicht kennt
+local RAID_NAMES = {
+	[6373] = "Elixir of Fire Power", [8410] = "R.O.I.D.S.", [8423] = "Cerebral Cortex Compound",
+	[9088] = "Gift of Arthas", [9264] = "Elixir of Shadow Power", [10646] = "Goblin Sapper Charge",
+	[12217] = "Dragonbreath Chili", [12451] = "Juju Power", [12460] = "Juju Might",
+	[12662] = "Demonic Rune", [13444] = "Major Mana Potion", [13452] = "Elixir of the Mongoose",
+	[13454] = "Greater Arcane Elixir", [13511] = "Flask of Distilled Wisdom", [13512] = "Flask of Supreme Power",
+	[13935] = "Baked Salmon", [249870] = "Sage's Tea", [250067] = "Bat Hachee",
+	[250329] = "Elixir of the Phalanx", [250333] = "Greater Cleric's Elixir", [250335] = "Elixir of Greater Fortitude",
+	[250337] = "Elixir of the Owl", [250338] = "Elixir of Sages", [250341] = "Greater Mageblood Elixir",
+	[250343] = "Elixir of Nature Power", [260814] = "SAF-T Clever Dynamite",
+}
+
 local function plainNumber(value)
 	if type(value) ~= "number" then return nil end
 	if issecretvalue and issecretvalue(value) then return nil end
@@ -252,6 +274,27 @@ local function equippedFamily(buying)
 end
 
 -- Die niedrigste Haltbarkeit der angelegten Ausrüstung in Prozent
+-- Die Gegenstände der Sim-Liste für die gespielte Klasse und Spezialisierung. Für eine andere Klasse
+-- (das Optionsfenster zeigt sie auf Wunsch) oder ohne erkannte Spezialisierung: alles, was die Klasse in
+-- irgendeiner Spezialisierung einnimmt.
+function Supplies.RaidItems(class)
+	local own = "SHAMAN"
+	local lists = RAID_LISTS[class or own or ""]
+	if not lists then return {} end
+	if lists.all then return lists.all end
+	local spec = (class == nil or class == own) and ns.currentSpec and ns.currentSpec() or nil
+	if spec and lists[spec] then return lists[spec] end
+	local keys, seen, union = {}, {}, {}
+	for key in pairs(lists) do keys[#keys + 1] = key end
+	table.sort(keys)
+	for _, key in ipairs(keys) do
+		for _, id in ipairs(lists[key]) do
+			if not seen[id] then seen[id] = true; union[#union + 1] = id end
+		end
+	end
+	return union
+end
+
 local function lowestDurability()
 	if not GetInventoryItemDurability then return nil end
 	local lowest
@@ -366,6 +409,31 @@ Supplies.KINDS = {
 		key = "bags", icon = "Interface\\Icons\\INV_Misc_Bag_08", label = L["Bag space"], text = L["Bags almost full!"], sound = "bags_full.ogg", color = { 0.85, 0.6, 1 },
 		enabled = false, at = 3, max = 20, step = 1,
 		measure = function() return freeSlots() end,
+	},
+	{
+		-- Raid-Verbrauchsgüter: was laut Sim zur Klasse und Spezialisierung gehört und nicht in den Taschen liegt.
+		-- Gewarnt wird in einer Schlachtzugsgruppe; welche Gegenstände zählen, wählt man selbst ab (Supplies.SetRaidWanted).
+		key = "raid", icon = 13512, label = L["Raid consumables"], text = L["Raid consumables missing!"], sound = "pop.ogg", color = { 0.6, 1, 0.8 },
+		enabled = false, missing = true, raidOnly = true, instanceHide = false, art = "elixir", -- das Bild des Elixiers gibt es schon
+		measure = function()
+			local absent, first, any = {}, nil, false
+			for _, id in ipairs(Supplies.RaidItems()) do
+				if Supplies.RaidWanted(id) then
+					any = true
+					if itemCount(id) == 0 then
+						absent[#absent + 1] = Supplies.RaidName(id)
+						first = first or id
+					end
+				end
+			end
+			if not any then return nil end
+			-- die Zeile soll lesbar bleiben: höchstens fünf Namen, der Rest als Zahl
+			local shown = {}
+			for index = 1, math.min(#absent, 5) do shown[index] = absent[index] end
+			local detail = table.concat(shown, ", ")
+			if #absent > 5 then detail = detail .. (" +%d"):format(#absent - 5) end
+			return #absent, detail, nil, { art = "elixir", icon = first }
+		end,
 	},
 	{
 		-- Wetzsteine, Gewichtssteine (und Öle): nur dort, wo es darauf ankommt
@@ -629,7 +697,7 @@ local function kindSettings(kind)
 	-- je Vorrat: nur außerhalb des Kampfes, nie in Dungeons, Schlachtzügen, Schlachtfeldern und Arenen
 	-- (aus 2.57.0 gilt der gemeinsame Schalter weiter, bis er je Vorrat geändert wird)
 	if type(stored.combatHide) ~= "boolean" then stored.combatHide = settings.combatHide ~= false end
-	if type(stored.instanceHide) ~= "boolean" then stored.instanceHide = not kind.instanceOnly and settings.instanceHide ~= false end
+	if type(stored.instanceHide) ~= "boolean" then stored.instanceHide = not kind.instanceOnly and kind.instanceHide ~= false and settings.instanceHide ~= false end
 	-- nur in Dungeons, Schlachtzügen, Schlachtfeldern und Arenen (schließt "nie dort" aus)
 	if type(stored.instanceOnly) ~= "boolean" then stored.instanceOnly = kind.instanceOnly == true end
 	if stored.instanceOnly then stored.instanceHide = false end
@@ -649,6 +717,30 @@ local function kindSettings(kind)
 	return stored
 end
 Supplies.kindSettings = kindSettings
+
+-- Raid-Verbrauchsgüter: Name eines Gegenstands, und ob er mitzählt. Abgewählte stehen als
+-- Liste von IDs in "skip" ("13512,10646"), damit die Einstellung ein einfacher Text bleibt.
+function Supplies.RaidName(id)
+	return itemName(id) or RAID_NAMES[id] or ("#" .. tostring(id))
+end
+local function raidSkipped()
+	local stored = kindSettings(Supplies.KINDS.raid)
+	local skipped = {}
+	if type(stored.skip) ~= "string" then stored.skip = "" end
+	for id in stored.skip:gmatch("%d+") do skipped[tonumber(id)] = true end
+	return skipped, stored
+end
+function Supplies.RaidWanted(id)
+	return raidSkipped()[id] ~= true
+end
+function Supplies.SetRaidWanted(id, flag)
+	local skipped, stored = raidSkipped()
+	skipped[id] = (not flag) or nil
+	local ids = {}
+	for skippedID in pairs(skipped) do ids[#ids + 1] = skippedID end
+	table.sort(ids)
+	stored.skip = table.concat(ids, ",")
+end
 
 -- Schaltet eine Warnung ein oder aus.
 function Supplies.SetEnabled(kind, flag)
@@ -699,6 +791,19 @@ local function inGroupContent()
 	return ok and inside and HIDDEN_INSTANCES[kind] or false
 end
 
+-- In einer Schlachtzugsgruppe oder in einem Schlachtzug?
+local function inRaid()
+	if IsInRaid then
+		local ok, raid = pcall(IsInRaid)
+		if ok and raid == true then return true end
+	end
+	if IsInInstance then
+		local ok, inside, kind = pcall(IsInInstance)
+		if ok and inside and kind == "raid" then return true end
+	end
+	return false
+end
+
 local function inCombat()
 	if InCombatLockdown and InCombatLockdown() then return true end
 	if UnitAffectingCombat then
@@ -720,6 +825,8 @@ function Supplies.Allowed(kind)
 		if stored.combatHide and inCombat() then return false end
 		if stored.instanceHide and inGroupContent() then return false end
 		if stored.instanceOnly and not inGroupContent() then return false end
+		-- Raid-Verbrauchsgüter: nur in einer Schlachtzugsgruppe oder einem Schlachtzug
+		if kind.raidOnly and not inRaid() then return false end
 		if ns.specAllows and not ns.specAllows({ s = stored }) then return false end
 	end
 	return true
@@ -798,7 +905,7 @@ function Supplies.Picture(kind, info)
 		return tonumber(chosen) or chosen, asIcon
 	end
 	if not folder then return nil end
-	local motif = info and info.art and SUPPLY_ART[info.art] and info.art or kind.key
+	local motif = info and info.art and SUPPLY_ART[info.art] and info.art or kind.art or kind.key
 	if not SUPPLY_ART[motif] then return nil end
 	return MEDIA .. folder .. "\\supply_" .. motif .. ".tga"
 end
