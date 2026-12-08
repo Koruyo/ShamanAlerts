@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.78.3
+- As in the sim: Fire Nova also on a single target (it is the last spell of the list there; the
+  enemy count is switched off once, also where you had set one), Mana Tide Totem for Elemental
+  too and from 50 % mana
+
 ## 2.78.2
 - Order: an alert already fades while the alert in front of it is in its lead time, the second
   before its spell is ready and its graphic already shows. Until now it only faded once that

@@ -775,7 +775,8 @@ local ALERT_DEFS = {
 			needAggro = false,
 			needTarget = true, -- nur mit einem angreifbaren Ziel
 			needRange = true,
-			needEnemies = true, minEnemies = 4, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
+			simRevision = 1, -- seit 2.78.3 wie in der Sim: auch auf ein einzelnes Ziel (dort als letzter Zauber der Liste)
+			needEnemies = false, minEnemies = 4, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
 			needFireTotem = true, -- nur solange ein Feuertotem steht
 			totemHint = true, -- ohne Feuertotem statt der Grafik das Bild eines Feuertotems zeigen: erst stellen, dann Feuernova
 			needCasting = false, -- nur solange das Ziel etwas Unterbrechbares zaubert
@@ -1072,7 +1073,8 @@ local ALERT_DEFS = {
 		defaultIcon = "Interface\\Icons\\Spell_Frost_SummonWaterElemental",
 		defaults = {
 			enabled = true,
-			specs = "restoration",
+			specs = "elemental,restoration", -- seit 2.78.3 auch als Elementar, wie in der Sim
+			simRevision = 1,
 			threshold = 1,
 			-- Lange Abklingzeit, lohnt sich erst bei wenig Mana: deshalb die Mana-Schwelle.
 			size = 140, x = 0, y = 0, alpha = 1,
@@ -1096,7 +1098,7 @@ local ALERT_DEFS = {
 			needCasting = false, -- nur solange das Ziel etwas Unterbrechbares zaubert
 			yieldTo = "",
 			lead = 1, leadRevision = 1, -- so viele Sekunden vor "bereit" schon anzeigen
-			maxMana = 40, -- nur zeigen, solange das eigene Mana höchstens so viel Prozent hat (0 = immer)
+			maxMana = 50, -- nur zeigen, solange das eigene Mana höchstens so viel Prozent hat (0 = immer)
 			minHealth = 0,
 			auraName = L["Mana Tide Totem"],
 			spellIDs = { [16190] = true, [17354] = true, [17359] = true, [1325256] = true },
@@ -4802,6 +4804,16 @@ local function upgradeSettings(def, stored)
 		local was = def.behindHistory and def.behindHistory[tonumber(stored.orderRevision) or 0] or ""
 		if (stored.behind or "") == was then stored.behind = def.defaults.behind end
 		stored.orderRevision = def.defaults.orderRevision
+	end
+	-- Seit 2.78.3 wie in der Sim: Feuernova auch auf ein Ziel, Manaflut auch als Elementar und ab 50 % Mana.
+	if def.key == "firenova" and stored.simRevision == nil then
+		if stored.needEnemies == true then stored.needEnemies = false end
+		stored.simRevision = 1
+	end
+	if def.key == "manatide" and stored.simRevision == nil then
+		if stored.specs == "restoration" then stored.specs = def.defaults.specs end
+		if stored.maxMana == 40 then stored.maxMana = def.defaults.maxMana end
+		stored.simRevision = 1
 	end
 	-- Seit 2.78 gilt der Wasserschild-Alarm in jeder Spezialisierung (vorher nur für Heiler).
 	if def.key == "watershield" and stored.shieldSpecRevision == nil then
