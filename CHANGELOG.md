@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.79.0
+- The supply "Weapon stone supply" can count chosen kinds: a button next to the threshold opens
+  the list of sharpening stones, weightstones, wizard oil, mana oil and, new, shadow oil. With
+  kinds ticked it counts those whatever weapon you carry and warns about the scarcest; without
+  a choice it keeps counting what suits your weapon and specialization. Shadow oil has no
+  picture of its own yet and shows the icon of the item
+- The supply warning "Weapon stones" is now called "Weapon buff": it warns while a weapon
+  carries no stone or oil at all; which one does not matter. Your shaman enchant still does not
+  count. With kinds chosen for the weapon stone supply, the text names the first of them
+
 ## 2.78.6
 - "Fire totem missing" is now an alert of its own that works together with Fire Nova. In a new
   installation it is switched on and stands at the place of Fire Nova: without a fire totem it

@@ -1216,3 +1216,20 @@ L["It only shows if your mana is enough for the totem, and only for a character 
 -- 2.78.6: fire totem alert apart from Fire Nova
 L["Magma Totem"] = "Тотем магмы"
 L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] = "Показывается только персонажу, который уже ставил тотем огня. С опцией «Показывать только при достаточном количестве маны» также ждёт, пока маны хватит на тотем."
+
+-- 2.79.0: Sorten des Waffenvorrats
+L["Shadow oil"] = "Масло тени"
+L["Buy shadow oil!"] = "Купите масло тени!"
+L["Apply shadow oil!"] = "Нанесите масло тени!"
+L["Suits the equipped weapon"] = "По надетому оружию"
+L["suits the weapon"] = "по оружию"
+L["Counts"] = "Считает"
+L["Counts: %s"] = "Считает: %s"
+L["%d kinds"] = "видов: %d"
+L["The button on the right picks the kinds yourself, shadow oil included."] = "Кнопкой справа виды выбираются вручную, включая масло тени."
+L["Chooses what this supply counts. Without a choice it counts what suits your equipped weapon and specialization. With one or more kinds ticked it counts those, whatever weapon you carry, and warns about the scarcest."] = "Выбирает, что считает этот запас. Без выбора — то, что подходит к надетому оружию и специализации. С одним или несколькими отмеченными видами — только их, с любым оружием, и предупреждает о самом скудном."
+
+-- 2.79.0: Waffenbuff
+L["Weapon buff"] = "Усиление оружия"
+L["Apply a weapon buff!"] = "Нанесите усиление на оружие!"
+L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Предупреждает в подземельях, рейдах и на полях боя, пока на оружии нет усиления. Считается любой точильный камень, грузик и масло, но не чары шамана."

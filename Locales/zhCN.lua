@@ -1216,3 +1216,20 @@ L["It only shows if your mana is enough for the totem, and only for a character 
 -- 2.78.6: fire totem alert apart from Fire Nova
 L["Magma Totem"] = "熔岩图腾"
 L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] = "只对曾经放过火焰图腾的角色显示。启用“仅在法力充足时显示”后，还会等到法力足够放置图腾。"
+
+-- 2.79.0: Sorten des Waffenvorrats
+L["Shadow oil"] = "暗影之油"
+L["Buy shadow oil!"] = "购买暗影之油！"
+L["Apply shadow oil!"] = "涂上暗影之油！"
+L["Suits the equipped weapon"] = "适合所装备的武器"
+L["suits the weapon"] = "适合武器"
+L["Counts"] = "计数"
+L["Counts: %s"] = "计数：%s"
+L["%d kinds"] = "%d 种"
+L["The button on the right picks the kinds yourself, shadow oil included."] = "右侧按钮可自行选择种类，包括暗影之油。"
+L["Chooses what this supply counts. Without a choice it counts what suits your equipped weapon and specialization. With one or more kinds ticked it counts those, whatever weapon you carry, and warns about the scarcest."] = "选择此补给计数的内容。不选时计数适合所装备武器和专精的物品。勾选一种或多种时只计数这些，无论装备何种武器，并提醒最缺少的一种。"
+
+-- 2.79.0: Waffenbuff
+L["Weapon buff"] = "武器增益"
+L["Apply a weapon buff!"] = "涂上武器增益！"
+L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "在地下城、团队副本和战场中，武器没有武器增益时提醒。任何磨刀石、平衡石和油都算，你的萨满武器强化不算。"

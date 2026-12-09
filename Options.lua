@@ -3328,8 +3328,8 @@ local function createFrame()
 		raid = L["Lists what the WoW Forever sim takes for your class and specialization and is not in your bags: flask, food, elixirs, juju and the like, potions, runes, explosives. It warns only in a raid group. The button below chooses which items count."],
 		repair = L["Warns when an equipped item has at most this much durability left."],
 		bags = L["Warns when your bags have at most this many free slots left."],
-		stones = L["Warns in dungeons, raids and battlegrounds while a weapon carries no sharpening stone, weightstone or oil. Your shaman enchant does not count."],
-		weaponstock = L["Counts what suits your equipped weapon and specialization: sharpening stones for axes, swords and daggers, weightstones for maces, staves and fist weapons, wizard oil as Elemental and mana oil as Restoration."],
+		stones = L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."],
+		weaponstock = L["Counts what suits your equipped weapon and specialization: sharpening stones for axes, swords and daggers, weightstones for maces, staves and fist weapons, wizard oil as Elemental and mana oil as Restoration."] .. " " .. L["The button on the right picks the kinds yourself, shadow oil included."],
 	}
 	local kinds = S and S.KINDS or {}
 	local chosenKind = kinds[1]
@@ -3567,6 +3567,35 @@ local function createFrame()
 	raidButton.visibleIf = function() return chosenKind.key == "raid" end
 	raidButton.raidChoice = true
 	widgets[#widgets + 1] = raidButton
+
+	-- Waffenvorrat: welche Sorten er zählt (ohne Wahl die zur angelegten Waffe passende)
+	local stockButton = tip(addButton(supply, "", 220, RX + 200, -184, function(self)
+		pcall(skin.contextMenu, self, function(_, root)
+			root:CreateRadio(L["Suits the equipped weapon"], function() return S.StockChosen() == nil end, function()
+				S.SetStockWanted(nil)
+				S.Update()
+				ns.RefreshOptions()
+			end)
+			for _, key in ipairs(S.WEAPON_ORDER) do
+				root:CreateRadio(S.WEAPON_SUPPLIES[key].label, function() return S.StockWanted(key) end, function()
+					S.SetStockWanted(key, not S.StockWanted(key))
+					S.Update()
+					ns.RefreshOptions()
+				end)
+			end
+		end)
+	end), L["Chooses what this supply counts. Without a choice it counts what suits your equipped weapon and specialization. With one or more kinds ticked it counts those, whatever weapon you carry, and warns about the scarcest."], L["Counts"])
+	stockButton.Refresh = function(self)
+		local names = {}
+		for _, key in ipairs(S.WEAPON_ORDER) do
+			if S.StockWanted(key) then names[#names + 1] = S.WEAPON_SUPPLIES[key].label end
+		end
+		local shown = #names == 0 and L["suits the weapon"] or #names == 1 and names[1] or (L["%d kinds"]):format(#names)
+		self:SetText((L["Counts: %s"]):format(shown))
+	end
+	stockButton.visibleIf = function() return chosenKind.key == "weaponstock" end
+	stockButton.stockChoice = true
+	widgets[#widgets + 1] = stockButton
 
 	local soundButton = tip(addButton(supply, "", 250, RX, -220, function(self)
 		local list = S.SoundChoices()

@@ -237,8 +237,16 @@ local WEAPON_SUPPLIES = {
 		ladder = { 20, 30, 45 },
 		items = { { 20745, 20 }, { 20747, 30 }, { 20748, 45 } },
 	},
+	-- Schattenöl: von Alchemisten, passt auf jede Waffe. Ein eigenes Bild gibt es
+	-- noch nicht, die Warnung zeigt das Symbol des Gegenstands (art = false).
+	shadow = {
+		label = L["Shadow oil"], text = L["Buy shadow oil!"], apply = L["Apply shadow oil!"], icon = 3824, art = false,
+		items = { { 3824, 1 } },
+	},
 }
 Supplies.WEAPON_SUPPLIES = WEAPON_SUPPLIES
+-- Reihenfolge der Sorten in der Auswahl des Waffenvorrats
+Supplies.WEAPON_ORDER = { "sharp", "blunt", "wizard", "mana", "shadow" }
 
 -- Unterklassen der Waffen (Enum.ItemWeaponSubclass)
 local BLADES = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true }
@@ -269,6 +277,16 @@ local function equippedFamily(buying)
 		if family then
 			return { text = buying and family.text or family.apply, icon = family.icon, art = family.art, label = family.label }
 		end
+	end
+	return nil
+end
+
+-- Die erste von Hand gewählte Sorte des Waffenvorrats (nil: keine Wahl). Sie gibt
+-- Text und Bild vor, auch für die Warnung zum fehlenden Waffenbuff.
+local function chosenFamily(buying)
+	for _, key in ipairs(Supplies.WEAPON_ORDER) do
+		local family = Supplies.StockWanted and Supplies.StockWanted(key) and WEAPON_SUPPLIES[key]
+		if family then return { text = buying and family.text or family.apply, icon = family.icon, art = family.art, label = family.label } end
 	end
 	return nil
 end
@@ -437,9 +455,10 @@ Supplies.KINDS = {
 	},
 	{
 		-- Wetzsteine, Gewichtssteine (und Öle): nur dort, wo es darauf ankommt
-		key = "stones", icon = 12404, label = L["Weapon stones"], text = L["Apply a weapon stone!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
+		-- Waffenbuff: Jeder Stein und jedes Öl zählt, nur der Waffenzauber des Schamanen nicht.
+		key = "stones", icon = 12404, label = L["Weapon buff"], text = L["Apply a weapon buff!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
 		enabled = false, missing = true, instanceOnly = true, poll = true,
-		words = function() return equippedFamily(false) end,
+		words = function() return chosenFamily(false) or equippedFamily(false) end,
 		measure = function()
 			if not ns.weaponStone then return nil end
 			local absent, armed, info = {}, false, nil
@@ -450,7 +469,7 @@ Supplies.KINDS = {
 					if state == false then
 						absent[#absent + 1] = slot == 16 and L["main hand"] or L["off hand"]
 						local family = WEAPON_SUPPLIES[weaponSupply(slot) or ""]
-						if family and not info then info = { text = family.apply, icon = family.icon, art = family.art, label = family.label } end
+						if family and not info then info = chosenFamily(false) or { text = family.apply, icon = family.icon, art = family.art, label = family.label } end
 					end
 				end
 			end
@@ -462,8 +481,23 @@ Supplies.KINDS = {
 		-- Nachschub dafür: zählt, was zur angelegten Waffe und zur Spezialisierung passt
 		key = "weaponstock", icon = 12404, label = L["Weapon stone supply"], text = L["Buy weapon stones!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
 		enabled = false, at = 2, max = 40, step = 1,
-		words = function() return equippedFamily(true) end,
+		words = function() return chosenFamily(true) or equippedFamily(true) end,
 		measure = function(level)
+			-- Von Hand gewählte Sorten zählen, egal welche Waffe angelegt ist; es warnt die knappste.
+			if Supplies.StockChosen() then
+				local best
+				for _, key in ipairs(Supplies.WEAPON_ORDER) do
+					local family = Supplies.StockWanted(key) and WEAPON_SUPPLIES[key]
+					if family then
+						local total, _, older = countFor(family.items, family.ladder, level)
+						if total and (not best or total + (older or 0) < best.total + (best.older or 0)) then
+							best = { total = total, older = older, family = family }
+						end
+					end
+				end
+				if not best then return nil end
+				return best.total, best.family.label, best.older, { text = best.family.text, icon = best.family.icon, label = best.family.label, art = best.family.art }
+			end
 			local best, seen
 			for _, slot in ipairs({ 16, 17 }) do
 				local key = weaponSupply(slot)
@@ -749,6 +783,32 @@ function Supplies.SetEnabled(kind, flag)
 	return stored
 end
 
+-- Waffenvorrat: welche Sorten er zählt. Ohne Wahl (nil) die zur angelegten Waffe
+-- und Spezialisierung passende; sonst die angehakten, als Liste von Schlüsseln.
+function Supplies.StockChosen()
+	local stored = Supplies.KINDS.weaponstock and kindSettings(Supplies.KINDS.weaponstock)
+	local list = stored and stored.families
+	return type(list) == "string" and list ~= "" and list or nil
+end
+
+function Supplies.StockWanted(key)
+	local list = Supplies.StockChosen()
+	return list ~= nil and ("," .. list .. ","):find("," .. key .. ",", 1, true) ~= nil
+end
+
+-- on = nil: zurück auf "passend zur Waffe"
+function Supplies.SetStockWanted(key, on)
+	local stored = kindSettings(Supplies.KINDS.weaponstock)
+	if key == nil then stored.families = nil return end
+	local wanted = {}
+	for _, name in ipairs(Supplies.WEAPON_ORDER) do
+		local keep = Supplies.StockWanted(name)
+		if name == key then keep = on and true or false end
+		if keep then wanted[#wanted + 1] = name end
+	end
+	stored.families = #wanted > 0 and table.concat(wanted, ",") or nil
+end
+
 -- Stand eines Vorrats: { kind, value, detail, applies, low }
 -- Der Text einer Warnung. Bei den Waffensteinen richtet er sich nach der angelegten
 -- Waffe und der Spezialisierung: Wetzstein, Gewichtsstein, Zauberöl oder Manaöl.
@@ -905,6 +965,7 @@ function Supplies.Picture(kind, info)
 		return tonumber(chosen) or chosen, asIcon
 	end
 	if not folder then return nil end
+	if info and info.art == false then return nil end -- Sorte ohne eigenes Bild: Symbol des Gegenstands
 	local motif = info and info.art and SUPPLY_ART[info.art] and info.art or kind.art or kind.key
 	if not SUPPLY_ART[motif] then return nil end
 	return MEDIA .. folder .. "\\supply_" .. motif .. ".tga"

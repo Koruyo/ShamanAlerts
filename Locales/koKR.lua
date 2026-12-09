@@ -1217,3 +1217,20 @@ L["It only shows if your mana is enough for the totem, and only for a character 
 -- 2.78.6: fire totem alert apart from Fire Nova
 L["Magma Totem"] = "용암 토템"
 L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] = "불 토템을 한 번이라도 세운 캐릭터에게만 표시됩니다. \"마나가 충분할 때만 표시\"를 켜면 토템에 쓸 마나가 충분해질 때까지 기다립니다."
+
+-- 2.79.0: Sorten des Waffenvorrats
+L["Shadow oil"] = "어둠의 오일"
+L["Buy shadow oil!"] = "어둠의 오일을 사세요!"
+L["Apply shadow oil!"] = "어둠의 오일을 바르세요!"
+L["Suits the equipped weapon"] = "착용한 무기에 맞게"
+L["suits the weapon"] = "무기에 맞게"
+L["Counts"] = "세는 항목"
+L["Counts: %s"] = "세는 항목: %s"
+L["%d kinds"] = "%d종류"
+L["The button on the right picks the kinds yourself, shadow oil included."] = "오른쪽 버튼으로 어둠의 오일을 포함해 종류를 직접 고릅니다."
+L["Chooses what this supply counts. Without a choice it counts what suits your equipped weapon and specialization. With one or more kinds ticked it counts those, whatever weapon you carry, and warns about the scarcest."] = "이 보급품이 세는 것을 고릅니다. 선택하지 않으면 착용한 무기와 전문화에 맞는 것을 셉니다. 하나 이상 표시하면 무기와 상관없이 그것만 세고 가장 부족한 것을 경고합니다."
+
+-- 2.79.0: Waffenbuff
+L["Weapon buff"] = "무기 강화"
+L["Apply a weapon buff!"] = "무기 강화를 바르세요!"
+L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "던전, 공격대, 전장에서 무기에 강화가 없으면 경고합니다. 숫돌, 무게추, 오일은 모두 인정되지만 주술사 무기 강화는 아닙니다."

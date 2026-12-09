@@ -1204,3 +1204,20 @@ L["It only shows if your mana is enough for the totem, and only for a character 
 -- 2.78.6: fire totem alert apart from Fire Nova
 L["Magma Totem"] = "Totem de magma"
 L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] = "Elle n'apparaît que pour un personnage qui a déjà posé un totem de feu. Avec « Afficher uniquement avec assez de mana », elle attend aussi que votre mana suffise pour le totem."
+
+-- 2.79.0: Sorten des Waffenvorrats
+L["Shadow oil"] = "Huile d'ombre"
+L["Buy shadow oil!"] = "Achetez de l'huile d'ombre !"
+L["Apply shadow oil!"] = "Appliquez l'huile d'ombre !"
+L["Suits the equipped weapon"] = "Selon l'arme équipée"
+L["suits the weapon"] = "selon l'arme"
+L["Counts"] = "Compte"
+L["Counts: %s"] = "Compte : %s"
+L["%d kinds"] = "%d sortes"
+L["The button on the right picks the kinds yourself, shadow oil included."] = "Le bouton à droite permet de choisir les sortes vous-même, huile d'ombre comprise."
+L["Chooses what this supply counts. Without a choice it counts what suits your equipped weapon and specialization. With one or more kinds ticked it counts those, whatever weapon you carry, and warns about the scarcest."] = "Choisit ce que compte cette réserve. Sans choix, elle compte ce qui convient à l'arme équipée et à la spécialisation. Avec une ou plusieurs sortes cochées, elle compte celles-ci, quelle que soit l'arme, et avertit pour la plus rare."
+
+-- 2.79.0: Waffenbuff
+L["Weapon buff"] = "Buff d'arme"
+L["Apply a weapon buff!"] = "Appliquez un buff d'arme !"
+L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Avertit en donjon, en raid et en champ de bataille tant qu'une arme ne porte aucun buff d'arme. Toute pierre à aiguiser, pierre de lest et huile compte, votre enchantement de chaman non."
