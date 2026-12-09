@@ -1212,3 +1212,7 @@ L["While an alert further up in the order shows something, this one is not hidde
 
 -- fire totem hint: mana and use
 L["It only shows if your mana is enough for the totem, and only for a character who has placed a fire totem before."] = "Она появляется, только если маны хватает на тотем, и только у персонажа, который уже ставил тотем огня."
+
+-- 2.78.6: fire totem alert apart from Fire Nova
+L["Magma Totem"] = "Тотем магмы"
+L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] = "Показывается только персонажу, который уже ставил тотем огня. С опцией «Показывать только при достаточном количестве маны» также ждёт, пока маны хватит на тотем."

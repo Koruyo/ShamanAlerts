@@ -782,8 +782,15 @@ local ALERT_DEFS = {
 			-- Feuertotems stellt (ns.fireTotemAffordable, db.fireTotemUsed). Gespeicherte Einstellungen bleiben.
 			simRevision = 2,
 			needEnemies = false, minEnemies = 4, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
+			-- Ab Werk nur ab 50 % Mana (gerechnet in der Sim am 09.12.2026): Je Mana ist die Feuernova der teuerste
+			-- Zauber; bei knappem Mana nimmt sie Schocks und Sturmschlag das Mana weg und kostet Schaden, mit der
+			-- Schwelle verliert sie nirgends mehr als 2 %. Gilt nur für neue Einstellungen, gespeicherte bleiben.
+			-- Der Feuertotem-Hinweis hängt nicht an der Schwelle: Das Magmatotem lohnt auch bei wenig Mana.
+			minMana = 50,
 			needFireTotem = true, -- nur solange ein Feuertotem steht
-			totemHint = true, -- ohne Feuertotem statt der Grafik das Bild eines Feuertotems zeigen: erst stellen, dann Feuernova
+			-- Seit 2.78.6 ab Werk aus: An das Feuertotem erinnert der eigene Alarm "Feuertotem fehlt" (sha_totemfire), der
+			-- an derselben Stelle steht und nicht an den Bedingungen der Feuernova hängt. Gespeicherte Einstellungen bleiben.
+			totemHint = false, -- ohne Feuertotem statt der Grafik das Bild eines Feuertotems zeigen: erst stellen, dann Feuernova
 			needCasting = false, -- nur solange das Ziel etwas Unterbrechbares zaubert
 			yieldTo = "",
 			lead = 1, leadRevision = 1, -- so viele Sekunden vor "bereit" schon anzeigen
@@ -1539,7 +1546,7 @@ do
 		-- die drei Bilder des Alarms, benannt nach seinem Zauber
 		if not o.texture then
 			for _, style in ipairs(STYLES) do
-				registerTextures(style[1], style[2], style[3], { { o.art or key, o.title or gameName(o.id, o.fallback) } }, true, "BLEND")
+				registerTextures(style[1], style[2], style[3], { { o.art or key, o.artName or o.title or gameName(o.id, o.fallback) } }, true, "BLEND")
 			end
 		end
 		return def
@@ -1575,9 +1582,25 @@ do
 		{ "sha_totemwater", L["Water totem"], "art_totem_water", 20 },
 		{ "sha_totemair", L["Air totem"], "art_totem_air", 30 },
 	}) do
-		derive("swiftness", entry[1], { title = L["%s missing"]:format(entry[2]), texture = entry[3],
+		local set = { layout = "bottom", distance = 300, x = (element - 2.5) * 72, size = 64, combatOnly = true, needTarget = false, lead = 0, pulse = false }
+		-- Seit 2.78.6 ist "Feuertotem fehlt" ab Werk an und ersetzt den Feuertotem-Hinweis der Feuernova: Das
+		-- Magmatotem lohnt fast immer (Sim), die Feuernova nur bei genug Mana. Der Alarm steht an der Stelle der
+		-- Feuernova ("placeLike") und ganz vorne, fragt nach dem Mana für das Totem ("needUsable",
+		-- ns.fireTotemAffordable) und zeigt sich nur, wenn der Charakter schon einmal ein Feuertotem gestellt hat.
+		local fire = element == 1
+		if fire then
+			set.needUsable, set.pulse, set.placeLike, set.layer = true, true, "firenova", 99 -- vor allen anderen
+			set.splitRevision = 1 -- gespeicherte Einstellungen von vorher behalten ihren eigenen Platz (upgradeSettings)
+			for _, def in ipairs(ALERT_DEFS) do
+				if def.key == "firenova" then
+					for _, key in ipairs({ "layout", "count", "distance", "spread", "size", "x", "y" }) do set[key] = def.defaults[key] end
+				end
+			end
+		end
+		derive("swiftness", entry[1], { title = L["%s missing"]:format(entry[2]), texture = not fire and entry[3] or nil, on = fire,
+			artName = fire and L["Magma Totem"] or nil,
 			def = { kind = "totem", element = element, elementName = entry[2], minLevel = entry[4], requireKnown = false, useSpellbook = nil },
-			set = { layout = "bottom", distance = 300, x = (element - 2.5) * 72, size = 64, combatOnly = true, needTarget = false, lead = 0, pulse = false } })
+			set = set })
 	end
 
 	-- Beim Laden kennt das Spiel die Namen mancher Zauber noch nicht: bei der Anmeldung noch einmal lesen.
@@ -2602,7 +2625,8 @@ local function buildPlain(alert)
 		styleGraphic(graphic, alert, spot, true)
 		-- Feuertotem-Hinweis: eine zweite Grafik an derselben Stelle, die statt
 		-- der gewöhnlichen erscheint, solange kein Feuertotem steht.
-		if settings.totemHint and alert.def.kind == "ready" and TEXTURES.art_totem_fire then
+		local hintArt = TEXTURES.wow_sha_totemfire or TEXTURES.art_totem_fire -- seit 2.78.6 das Magmatotem
+		if settings.totemHint and alert.def.kind == "ready" and hintArt then
 			local hint = CreateFrame("Frame", nil, wrap)
 			hint:SetAllPoints(lead)
 			hint:EnableMouse(false)
@@ -2611,7 +2635,7 @@ local function buildPlain(alert)
 			art.back:SetAllPoints(hint)
 			art.back:SetColorTexture(0, 0, 0, 0)
 			art.main:SetAllPoints(art.back)
-			art.main:SetTexture(TEXTURES.art_totem_fire.path)
+			art.main:SetTexture(hintArt.path)
 			art.main:SetBlendMode("BLEND")
 			art.main:SetVertexColor(1, 1, 1, settings.alpha)
 			if settings.pulse then addPulse(art.main) end
@@ -4171,8 +4195,9 @@ function conditionMet(alert)
 	if alert.s.needUsable and spellUsable(alert, hintTotem) == false then return false end
 	-- Wer je ein Feuertotem gestellt hat, nutzt sie: Nur dann erinnert der Hinweis daran. Wer nie eines
 	-- stellt, sähe sonst in jedem Kampf ein Totem-Bild, das er nicht zuordnen kann.
-	if alert.s.needFireTotem and db and not db.fireTotemUsed and ns.Totems and ns.Totems.IsActive(1) == true then db.fireTotemUsed = true end
-	if hintTotem then
+	local fireAlert = alert.def.kind == "totem" and alert.def.element == 1
+	if (alert.s.needFireTotem or fireAlert) and db and not db.fireTotemUsed and ns.Totems and ns.Totems.IsActive(1) == true then db.fireTotemUsed = true end
+	if hintTotem or fireAlert then
 		if not (db and db.fireTotemUsed) then return false end
 		-- "Nur bei genug Mana": Das gilt auch für das Totem, zu dem der Hinweis auffordert.
 		if alert.s.needUsable and ns.fireTotemAffordable() == false then return false end
@@ -4850,6 +4875,18 @@ local function upgradeSettings(def, stored)
 		if stored.simRevision == 1 and stored.needEnemies == false then stored.needEnemies = true end
 		stored.simRevision = 2
 	end
+	-- 2.78.6 trennt das Feuertotem von der Feuernova, aber nur in neuen Einstellungen. Wer die Alarme schon
+	-- gespeichert hat, behält den Hinweis in der Feuernova und "Feuertotem fehlt" an seinem eigenen Platz und auf
+	-- seiner Ebene. Wer den Alarm schon eingeschaltet hatte, gilt als jemand, der Feuertotems stellt.
+	if def.key == "sha_totemfire" and stored.splitRevision == nil then
+		if stored.placeLike == nil then stored.placeLike = "" end
+		if stored.layer == nil then stored.layer = 0 end
+		if stored.enabled == true and db and db.fireTotemUsed == nil then db.fireTotemUsed = true end
+		stored.splitRevision = 1
+	end
+	-- Die Mana-Schwelle der Feuernova (ab Werk 50 %) gilt nur für neue Einstellungen: Wer den Alarm schon
+	-- gespeichert hat, behält ihn ohne Schwelle. Ohne diese Zeile füllte initSettings den fehlenden Wert auf.
+	if def.key == "firenova" and stored.minMana == nil then stored.minMana = 0 end
 	if def.key == "manatide" and stored.simRevision == nil then
 		if stored.specs == "restoration" then stored.specs = def.defaults.specs end
 		if stored.maxMana == 40 then stored.maxMana = def.defaults.maxMana end

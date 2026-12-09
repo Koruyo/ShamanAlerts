@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.78.6
+- "Fire totem missing" is now an alert of its own that works together with Fire Nova. In a new
+  installation it is switched on and stands at the place of Fire Nova: without a fire totem it
+  shows a Magma Totem, with one standing Fire Nova takes over. It does not depend on the
+  conditions of Fire Nova (mana threshold, enemy count, cooldown) and is not faded behind
+  Stormstrike and the shocks, because the sim places the totems before everything else
+- The alert only shows for a character who has placed a fire totem before, and with "Show only
+  with enough mana" only while your mana is enough for the Magma Totem (or the Searing Totem)
+- New picture: the Magma Totem, in three styles. The totem hint of the Fire Nova alert shows it too
+- In a new installation the Fire Nova alert only shows while you have at least 50 % mana. Per
+  point of mana Fire Nova is the most expensive spell of the list; when mana runs short it takes
+  it from the shocks and Stormstrike. Runs in the sim (wowsims Forever, 9 December 2026): with
+  the threshold Fire Nova never loses more than 2 % against the better of "always" and "never"
+- Settings you already have stay as they are: the totem hint inside the Fire Nova alert, "Fire
+  totem missing" at its own place and switched as you left it, Fire Nova at any mana. To switch
+  over, untick "Without a fire totem show a totem instead" in the Fire Nova alert and press
+  "Reset" in "Fire totem missing". The mana slider is "Own mana at least" on the Conditions tab
+
 ## 2.78.5
 - Fire Nova and its fire totem hint only show with enough mana. "Only with enough mana" now
   also asks whether your mana is enough for the totem the hint wants you to place: the highest

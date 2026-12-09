@@ -52,8 +52,8 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
 - **One place for the shocks**: they follow an order (Interrupt, Frost Shock against players,
   Flame Shock, general shock), so only the most important one is shown and only the picture
   changes.
-- **393 graphics** made for this addon: 175 painted ones, 119 in the style of WoW ability icons,
-  65 plain ones and 34 Maelstrom Weapon pictures that build up piece by piece with every stack.
+- **396 graphics** made for this addon: 176 painted ones, 120 in the style of WoW ability icons,
+  66 plain ones and 34 Maelstrom Weapon pictures that build up piece by piece with every stack.
   Every alert has a painted, a WoW-style and a plain picture to choose from. Place every alert
   in the center, as an arc, on both sides or all around your character, and set size, color,
   glow, pulse, rotation and mirroring per alert. The picture browser shows a large preview of
@@ -181,7 +181,7 @@ ist voll, der Flammenschock läuft gleich aus, Sturmschlag ist bereit, das Blitz
   Schrift; eine geführte Tour erklärt jede Seite.
 - Ebenen: die Reihenfolge der Alarme per Ziehen festlegen und wählen, ob sie hinter oder vor
   Einheitenfenstern liegen.
-- 393 eigene Grafiken: gemalt, im Stil der WoW-Symbole und schlicht, dazu die Bilder anderer
+- 396 eigene Grafiken: gemalt, im Stil der WoW-Symbole und schlicht, dazu die Bilder anderer
   Addons über LibSharedMedia. Verdeckte Grafiken werden blasser, damit die vordere lesbar bleibt.
 - Profile speichern und laden, Einstellungen als kurzen Text exportieren und importieren.
 - Eigene Bilder: TGA oder BLP in einen eigenen Ordner unter `Interface\AddOns` legen, das Spiel

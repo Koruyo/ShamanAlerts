@@ -3857,6 +3857,8 @@ function ns.RefreshOptions(relocate)
 			or kind == "active" and L["%s: shows while it is active."]
 		local name = def.elementName or def.noteName
 		if pattern and name then sentence = (pattern:gsub("%%s", (name:gsub("%%", "%%%%")))) end
+		-- das Feuertotem: nur für Schamanen, die Feuertotems stellen; mit "nur bei genug Mana" fragt es nach dem Mana für das Totem
+		if sentence and kind == "totem" and def.element == 1 then sentence = sentence .. " " .. L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] end
 	end
 	view.desc:SetText(sentence or KIND_DESCRIPTIONS[kind] or "")
 	for _, button in ipairs(view.tabs) do

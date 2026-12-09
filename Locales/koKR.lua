@@ -1213,3 +1213,7 @@ L["While an alert further up in the order shows something, this one is not hidde
 
 -- fire totem hint: mana and use
 L["It only shows if your mana is enough for the totem, and only for a character who has placed a fire totem before."] = "마나가 토템에 충분할 때만, 그리고 불 토템을 한 번이라도 세운 캐릭터에게만 표시됩니다."
+
+-- 2.78.6: fire totem alert apart from Fire Nova
+L["Magma Totem"] = "용암 토템"
+L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] = "불 토템을 한 번이라도 세운 캐릭터에게만 표시됩니다. \"마나가 충분할 때만 표시\"를 켜면 토템에 쓸 마나가 충분해질 때까지 기다립니다."
