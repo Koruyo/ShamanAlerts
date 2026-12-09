@@ -2328,7 +2328,7 @@ local function createFrame()
 		function(value)
 			cur().totemHint = value
 			changed()
-		end, "ready"), L["While none of your fire totems stands, the alert shows the picture of a fire totem in place of its own: first place the totem, then cast. Meant for Fire Nova."]), CHECK)
+		end, "ready"), L["While none of your fire totems stands, the alert shows the picture of a fire totem in place of its own: first place the totem, then cast. Meant for Fire Nova."] .. " " .. L["It only shows if your mana is enough for the totem, and only for a character who has placed a fire totem before."]), CHECK)
 	local enemiesCheck = tip(addCheck(rules, "", 0, 0,
 		function() return cur().needEnemies end,
 		function(value)

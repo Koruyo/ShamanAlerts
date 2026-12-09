@@ -777,8 +777,11 @@ local ALERT_DEFS = {
 			needRange = true,
 			-- 2.78.3 schaltete die Gegnerzahl ab, weil die Liste der Sim die Feuernova auch auf ein Ziel wirkt. Ohne
 			-- Feuertotem stand damit in jedem Kampf der Feuertotem-Hinweis da. Seit 2.78.4 gilt wieder die Gegnerzahl.
+			-- Seit 2.78.5 ab Werk wieder auch auf ein einzelnes Ziel (so wirkt sie die Sim), dafür erscheint der
+			-- Feuertotem-Hinweis nur noch, wenn das Mana für das Totem reicht und der Charakter überhaupt
+			-- Feuertotems stellt (ns.fireTotemAffordable, db.fireTotemUsed). Gespeicherte Einstellungen bleiben.
 			simRevision = 2,
-			needEnemies = true, minEnemies = 4, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
+			needEnemies = false, minEnemies = 4, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
 			needFireTotem = true, -- nur solange ein Feuertotem steht
 			totemHint = true, -- ohne Feuertotem statt der Grafik das Bild eines Feuertotems zeigen: erst stellen, dann Feuernova
 			needCasting = false, -- nur solange das Ziel etwas Unterbrechbares zaubert
@@ -4128,6 +4131,32 @@ local function targetIsPlayer(ifUnknown)
 	return plain(result, ifUnknown) and true or false
 end
 
+-- Reicht das Mana für das Feuertotem, das zur Feuernova gehört? Geprüft wird das höchste gelernte Totem des
+-- glühenden Magmas (das hält der Verstärker in der Sim immer oben), sonst das Totem der Verbrennung.
+-- true oder false; nil, wenn keines gelernt ist oder das Spiel es nicht verrät.
+ns.FIRE_TOTEM_IDS = { 10587, 10586, 10585, 8190, 10438, 10437, 6365, 6364, 6363, 3599 }
+function ns.fireTotemAffordable()
+	local check = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
+	if not check then return nil end
+	for _, id in ipairs(ns.FIRE_TOTEM_IDS) do
+		local known = false
+		for _, byID in ipairs({ IsPlayerSpell, IsSpellKnown }) do
+			if type(byID) == "function" then
+				local ok, result = pcall(byID, id)
+				if ok and not isSecret(result) and result == true then known = true end
+			end
+		end
+		if known then
+			local ok, usable, noMana = pcall(check, id)
+			if not ok or usable == nil or isSecret(usable) then return nil end
+			if usable == true then return true end
+			if not isSecret(noMana) and noMana == true then return false end
+			return nil
+		end
+	end
+	return nil
+end
+
 function conditionMet(alert)
 	local combat = inCombat()
 	if alert.s.combatOnly and not combat then return false end
@@ -4140,6 +4169,14 @@ function conditionMet(alert)
 	-- Feuertotem-Hinweis: Ohne Feuertotem ist die Feuernova nicht wirkbar. Genau dann soll das Totem-Bild erscheinen.
 	local hintTotem = alert.current ~= nil and alert.current.hints ~= nil and ns.Totems ~= nil and ns.Totems.IsActive(1) == false
 	if alert.s.needUsable and spellUsable(alert, hintTotem) == false then return false end
+	-- Wer je ein Feuertotem gestellt hat, nutzt sie: Nur dann erinnert der Hinweis daran. Wer nie eines
+	-- stellt, sähe sonst in jedem Kampf ein Totem-Bild, das er nicht zuordnen kann.
+	if alert.s.needFireTotem and db and not db.fireTotemUsed and ns.Totems and ns.Totems.IsActive(1) == true then db.fireTotemUsed = true end
+	if hintTotem then
+		if not (db and db.fireTotemUsed) then return false end
+		-- "Nur bei genug Mana": Das gilt auch für das Totem, zu dem der Hinweis auffordert.
+		if alert.s.needUsable and ns.fireTotemAffordable() == false then return false end
+	end
 	if not ns.specAllows(alert) then return false end
 	-- Die Aggro-Bedingung gilt nur im Kampf. Außerhalb darf der Alarm ans Nachbuffen erinnern.
 	if alert.s.needAggro and combat and hasAggro() == false then return false end

@@ -1209,3 +1209,6 @@ L["Order: while one of these alerts shows something, this one steps back: "] = "
 L["Opacity while it steps back"] = "退后时的不透明度"
 L["(invisible)"] = "(不可见)"
 L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."] = "只要顺序中更靠前的提醒在显示，这个提醒不会隐藏，而是以这样的淡度显示：你已经能看到下一个法术是什么。0 表示完全隐藏。该数值对所有提醒生效。"
+
+-- fire totem hint: mana and use
+L["It only shows if your mana is enough for the totem, and only for a character who has placed a fire totem before."] = "只有法力足够放置图腾、并且该角色曾经放过火焰图腾时才显示。"

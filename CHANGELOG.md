@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.78.5
+- Fire Nova and its fire totem hint only show with enough mana. "Only with enough mana" now
+  also asks whether your mana is enough for the totem the hint wants you to place: the highest
+  Magma Totem you have learned, otherwise the Searing Totem
+- The fire totem hint only shows for a character who has placed a fire totem before. A shaman
+  who never uses fire totems no longer sees a totem picture in every fight
+- With these two limits Fire Nova is offered on a single enemy again in a new installation, as
+  the sim list casts it. Settings you already have keep their enemy count
+
 ## 2.78.4
 - Fixed: a fire totem picture stood on screen in every fight and ignored what you set. It was
   the fire totem hint of the Fire Nova alert, not an alert of its own, so switching off or

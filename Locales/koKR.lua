@@ -1210,3 +1210,6 @@ L["Order: while one of these alerts shows something, this one steps back: "] = "
 L["Opacity while it steps back"] = "물러나 있는 동안의 불투명도"
 L["(invisible)"] = "(보이지 않음)"
 L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."] = "순서에서 더 앞선 경보가 표시되는 동안 이 경보는 숨겨지지 않고 이만큼 흐리게 표시됩니다. 다음에 쓸 주문을 미리 볼 수 있습니다. 0이면 완전히 숨깁니다. 이 값은 모든 경보에 적용됩니다."
+
+-- fire totem hint: mana and use
+L["It only shows if your mana is enough for the totem, and only for a character who has placed a fire totem before."] = "마나가 토템에 충분할 때만, 그리고 불 토템을 한 번이라도 세운 캐릭터에게만 표시됩니다."
