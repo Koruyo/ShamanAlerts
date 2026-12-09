@@ -1244,3 +1244,8 @@ L["Food buff"] = "Бафф от еды"
 L["Eat buff food!"] = "Съешьте еду с баффом!"
 L["Well Fed"] = "Сытость"
 L["Warns in dungeons, raids and battlegrounds while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Предупреждает в подземельях, рейдах и на полях боя, пока на вас нет баффа от еды. Подходит любая еда с баффом. В бою игра скрывает ваши баффы, поэтому предупреждение ждёт конца боя."
+
+-- 2.79.0: Waffen- und Essensbuff nur in Schlachtzügen
+L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Предупреждает в рейдах, пока на вас нет баффа от еды. Подходит любая еда с баффом. В бою игра скрывает ваши баффы, поэтому предупреждение ждёт конца боя."
+L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Предупреждает в рейдах, пока на оружии нет усиления. Считается любой точильный камень, грузик и масло, но не чары шамана."
+L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "Предупреждает в рейдах, пока на оружии нет масла: волшебное масло для урона, масло маны для лечения."

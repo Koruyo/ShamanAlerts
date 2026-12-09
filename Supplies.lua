@@ -580,9 +580,9 @@ Supplies.KINDS = {
 	},
 	{
 		-- Wetzsteine, Gewichtssteine (und Öle): nur dort, wo es darauf ankommt
-		-- Waffenbuff: Jeder Stein und jedes Öl zählt, nur der Waffenzauber des Schamanen nicht.
+		-- Waffenbuff, nur in Schlachtzügen: Jeder Stein und jedes Öl zählt, nur der Waffenzauber des Schamanen nicht.
 		key = "stones", icon = 12404, label = L["Weapon buff"], text = L["Apply a weapon buff!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
-		enabled = false, missing = true, instanceOnly = true, poll = true,
+		enabled = false, missing = true, instanceOnly = true, raidOnly = true, poll = true,
 		words = function() return chosenFamily(false) or equippedFamily(false) end,
 		measure = function()
 			if not ns.weaponStone then return nil end
@@ -603,10 +603,10 @@ Supplies.KINDS = {
 		end,
 	},
 	{
-		-- Essensbuff: in Dungeons, Schlachtzügen und auf Schlachtfeldern, solange kein Buff
+		-- Essensbuff: nur in Schlachtzügen, solange kein Buff
 		-- von Essen auf dir liegt. Jedes Buff-Essen zählt, gewählt wird nichts.
 		key = "wellfed", icon = "Interface\\Icons\\Spell_Misc_Food", label = L["Food buff"], text = L["Eat buff food!"], sound = "food_buy.ogg", color = { 1, 0.6, 0.2 },
-		enabled = false, missing = true, instanceOnly = true, poll = true, art = "food", -- das Bild des Essens gibt es schon
+		enabled = false, missing = true, instanceOnly = true, raidOnly = true, poll = true, art = "food", -- das Bild des Essens gibt es schon
 		measure = function()
 			if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return nil end
 			local fed = Supplies.WellFed()
@@ -1071,7 +1071,7 @@ function Supplies.Allowed(kind)
 		if stored.combatHide and inCombat() then return false end
 		if stored.instanceHide and inGroupContent() then return false end
 		if stored.instanceOnly and not inGroupContent() then return false end
-		-- Raid-Verbrauchsgüter: nur in einer Schlachtzugsgruppe oder einem Schlachtzug
+		-- Raid-Verbrauchsgüter, Waffen- und Essensbuff: nur in einer Schlachtzugsgruppe oder einem Schlachtzug
 		if kind.raidOnly and not inRaid() then return false end
 		if ns.specAllows and not ns.specAllows({ s = stored }) then return false end
 	end

@@ -1245,3 +1245,8 @@ L["Food buff"] = "음식 강화"
 L["Eat buff food!"] = "강화 음식을 드세요!"
 L["Well Fed"] = "포만감"
 L["Warns in dungeons, raids and battlegrounds while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "던전, 공격대, 전장에서 음식 강화 효과가 없으면 경고합니다. 어떤 강화 음식이든 인정됩니다. 전투 중에는 게임이 강화 효과를 숨기므로 경고는 전투가 끝날 때까지 기다립니다."
+
+-- 2.79.0: Waffen- und Essensbuff nur in Schlachtzügen
+L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "공격대에서 음식 강화 효과가 없으면 경고합니다. 어떤 강화 음식이든 인정됩니다. 전투 중에는 게임이 강화 효과를 숨기므로 경고는 전투가 끝날 때까지 기다립니다."
+L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "공격대에서 무기에 강화가 없으면 경고합니다. 숫돌, 무게추, 오일은 모두 인정되지만 주술사 무기 강화는 아닙니다."
+L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "공격대에서 무기에 오일이 없으면 경고합니다. 피해에는 마법사 오일, 치유에는 마나 오일."

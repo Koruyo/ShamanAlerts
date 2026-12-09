@@ -1237,3 +1237,8 @@ L["Food buff"] = "Bônus de comida"
 L["Eat buff food!"] = "Coma comida com bônus!"
 L["Well Fed"] = "Bem Alimentado"
 L["Warns in dungeons, raids and battlegrounds while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Avisa em masmorras, raides e campos de batalha enquanto você não tiver bônus de comida. Qualquer comida com bônus conta. Em combate o jogo esconde seus bônus, então o aviso espera o fim da luta."
+
+-- 2.79.0: Waffen- und Essensbuff nur in Schlachtzügen
+L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Avisa em raides enquanto você não tiver bônus de comida. Qualquer comida com bônus conta. Em combate o jogo esconde seus bônus, então o aviso espera o fim da luta."
+L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Avisa em raides enquanto uma arma não tiver bônus. Toda pedra de amolar, pedra de peso e óleo conta, seu encantamento de xamã não."
+L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "Avisa em raides enquanto sua arma não tiver óleo: óleo de feiticeiro para dano, óleo de mana para cura."

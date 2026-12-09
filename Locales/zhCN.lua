@@ -1244,3 +1244,8 @@ L["Food buff"] = "食物增益"
 L["Eat buff food!"] = "吃增益食物！"
 L["Well Fed"] = "进食充分"
 L["Warns in dungeons, raids and battlegrounds while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "在地下城、团队副本和战场中，身上没有食物增益时提醒。任何增益食物都算。战斗中游戏会隐藏你的增益，提醒会等到战斗结束。"
+
+-- 2.79.0: Waffen- und Essensbuff nur in Schlachtzügen
+L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "在团队副本中，身上没有食物增益时提醒。任何增益食物都算。战斗中游戏会隐藏你的增益，提醒会等到战斗结束。"
+L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "在团队副本中，武器没有武器增益时提醒。任何磨刀石、平衡石和油都算，你的萨满武器强化不算。"
+L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "在团队副本中，武器没有油时提醒：伤害用巫师之油，治疗用法力之油。"
