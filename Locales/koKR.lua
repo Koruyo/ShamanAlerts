@@ -1234,3 +1234,8 @@ L["Chooses what this supply counts. Without a choice it counts what suits your e
 L["Weapon buff"] = "무기 강화"
 L["Apply a weapon buff!"] = "무기 강화를 바르세요!"
 L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "던전, 공격대, 전장에서 무기에 강화가 없으면 경고합니다. 숫돌, 무게추, 오일은 모두 인정되지만 주술사 무기 강화는 아닙니다."
+
+-- 2.79.0: weitere Raid-Verbrauchsgüter
+L["(Sim)"] = "(심)"
+L["Many more consumables, for example Elixir of the Grizzly, can be ticked there."] = "그곳에서 회색곰의 비약 같은 다른 소모품도 많이 표시할 수 있습니다."
+L["Opens the list of consumables for your class and specialization. What the sim takes is marked (Sim) and counts from the start; everything else counts once you tick it, for example Elixir of the Grizzly. A click on an item switches it."] = "직업과 전문화에 맞는 소모품 목록을 엽니다. 심이 쓰는 것은 (심)으로 표시되어 처음부터 셉니다. 나머지는 회색곰의 비약처럼 표시하면 셉니다. 항목을 클릭하면 전환됩니다."

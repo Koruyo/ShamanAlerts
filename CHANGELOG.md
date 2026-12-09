@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2.79.0
+- Raid consumables: besides what the sim takes, the list offers many more consumables from the
+  sim's database that suit the role of your specialization, for example Elixir of the Grizzly,
+  Elixir of the Whale, the flasks of the Titans and of Chromatic Resistance, Spirit of Zanza,
+  buff food, protection potions and explosives. They count only once ticked; the sim's own
+  choices are marked "(Sim)" in the list and count from the start
 - The supply "Weapon stone supply" can count chosen kinds: a button next to the threshold opens
   the list of sharpening stones, weightstones, wizard oil, mana oil and, new, shadow oil. With
   kinds ticked it counts those whatever weapon you carry and warns about the scarcest; without

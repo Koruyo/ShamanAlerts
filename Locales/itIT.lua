@@ -1224,3 +1224,8 @@ L["Chooses what this supply counts. Without a choice it counts what suits your e
 L["Weapon buff"] = "Potenziamento arma"
 L["Apply a weapon buff!"] = "Applica un potenziamento all'arma!"
 L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Avvisa in spedizioni, incursioni e campi di battaglia finché un'arma non ha alcun potenziamento. Conta ogni cote, pietra per appesantire e olio, il tuo incanto da sciamano no."
+
+-- 2.79.0: weitere Raid-Verbrauchsgüter
+L["(Sim)"] = "(Sim)"
+L["Many more consumables, for example Elixir of the Grizzly, can be ticked there."] = "Lì si possono spuntare molti altri consumabili, per esempio l'elisir del grizzly."
+L["Opens the list of consumables for your class and specialization. What the sim takes is marked (Sim) and counts from the start; everything else counts once you tick it, for example Elixir of the Grizzly. A click on an item switches it."] = "Apre l'elenco dei consumabili per la tua classe e specializzazione. Ciò che usa la sim è segnato (Sim) e conta da subito; il resto conta quando lo spunti, per esempio l'elisir del grizzly. Un clic su un oggetto lo alterna."

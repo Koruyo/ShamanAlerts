@@ -1233,3 +1233,8 @@ L["Chooses what this supply counts. Without a choice it counts what suits your e
 L["Weapon buff"] = "武器增益"
 L["Apply a weapon buff!"] = "涂上武器增益！"
 L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "在地下城、团队副本和战场中，武器没有武器增益时提醒。任何磨刀石、平衡石和油都算，你的萨满武器强化不算。"
+
+-- 2.79.0: weitere Raid-Verbrauchsgüter
+L["(Sim)"] = "（模拟）"
+L["Many more consumables, for example Elixir of the Grizzly, can be ticked there."] = "可在那里勾选更多消耗品，例如灰熊药剂。"
+L["Opens the list of consumables for your class and specialization. What the sim takes is marked (Sim) and counts from the start; everything else counts once you tick it, for example Elixir of the Grizzly. A click on an item switches it."] = "打开适合你职业和专精的消耗品列表。模拟器使用的标有（模拟）并从一开始就计数；其他的勾选后才计数，例如灰熊药剂。点击条目可切换。"

@@ -135,7 +135,73 @@ local RAID_NAMES = {
 	[250329] = "Elixir of the Phalanx", [250333] = "Greater Cleric's Elixir", [250335] = "Elixir of Greater Fortitude",
 	[250337] = "Elixir of the Owl", [250338] = "Elixir of Sages", [250341] = "Greater Mageblood Elixir",
 	[250343] = "Elixir of Nature Power", [260814] = "SAF-T Clever Dynamite",
+	[13510] = "Flask of the Titans", [13513] = "Flask of Chromatic Resistance", [274273] = "Flask of Natural Accuracy",
+	[274274] = "Flask of Natural Aggression", [274275] = "Flask of Natural Precision", [274276] = "Flask of Natural Swiftness",
+	[250351] = "Elixir of the Grizzly", [250348] = "Elixir of the Whale", [9206] = "Elixir of Greater Strength",
+	[9187] = "Elixir of Greater Agility", [250350] = "Elixir of Ferocity", [250328] = "Elixir of Cunning",
+	[13453] = "Elixir of Brute Force", [12820] = "Winterfall Firewater", [246948] = "Distilled Firewater",
+	[21546] = "Elixir of Holy Power", [17708] = "Elixir of Frost Power", [13445] = "Elixir of Greater Defense",
+	[20004] = "Major Troll's Blood Elixir", [250336] = "Elixir of Wicked Regeneration", [20007] = "Mageblood Elixir",
+	[13447] = "Elixir of the Sages", [9179] = "Elixir of Greater Intellect", [250347] = "Elixir of Greater Spirit",
+	[5206] = "Bogling Root", [20079] = "Spirit of Zanza", [8411] = "Lung Juice Cocktail", [8412] = "Ground Scorpok Assay",
+	[8424] = "Gizzard Gum", [18269] = "Gordok Green Grog", [21151] = "Rumsey Rum Black Label",
+	[20452] = "Smoked Desert Dumplings", [250070] = "Bear Bruscitti", [250071] = "Steaming Stag Steak",
+	[250069] = "Flank au Poivre", [250072] = "Swiftstrike Steak", [13934] = "Mightfish Steak", [13933] = "Lobster Stew",
+	[250066] = "Soaring Pamplona", [250075] = "Prehistoric Pulled Raptor", [249876] = "Wicked Smoothie",
+	[250068] = "Savory Turtle Stew", [250081] = "Clam Linguine", [21023] = "Dirge's Kickin' Chimaerok Chops",
+	[13446] = "Major Healing Potion", [18253] = "Major Rejuvenation Potion", [13442] = "Mighty Rage Potion",
+	[13455] = "Greater Stoneshield Potion", [13456] = "Greater Frost Protection Potion", [13457] = "Greater Fire Protection Potion",
+	[13458] = "Greater Nature Protection Potion", [13459] = "Greater Shadow Protection Potion", [13460] = "Greater Holy Protection Potion",
+	[13461] = "Greater Arcane Protection Potion", [9224] = "Potion of Demon Slaying", [250937] = "Major Spellblasting Potion",
+	[250943] = "Major Frenzy Potion", [250949] = "Major Mender's Potion", [20520] = "Dark Rune", [15993] = "Thorium Grenade",
+	[16005] = "Dark Iron Bomb", [18641] = "Dense Dynamite", [18588] = "Ez-Thro Dynamite II", [260817] = "EZ-Thro Dark Bomb",
+	[260816] = "EZ-Thro Thorium Grenade", [260805] = "SAF-T Bomb", [260809] = "Tru-Trigger Frag Bomb",
+	[284868] = "Holy Hand Grenade of Alterac",
 }
+-- Weitere Verbrauchsgüter aus der Datenbank der Sim (wowsims Forever, Stand 12/2026), je
+-- nach Rolle zur Wahl. Ab Werk zählen sie nicht; wer sie mitnehmen will, hakt sie an.
+-- Rollen: P körperlicher Schaden, C Zauberschaden, H Heilung, T Tank. "only": nur diese Klassen.
+local RAID_EXTRA = {
+	-- Fläschchen
+	{ 13510, "T" }, { 13511, "H" }, { 13512, "C" }, { 13513, "PCHT" },
+	{ 274273, "P" }, { 274274, "P" }, { 274275, "P" }, { 274276, "P" },
+	-- Elixiere mit 2 % kritischem Treffer (nur eines wirkt)
+	{ 13452, "P" }, { 250351, "P" }, { 250337, "CH" }, { 250338, "CH" }, { 250348, "CH" },
+	-- Kampfelixiere
+	{ 9206, "P" }, { 9187, "P" }, { 250350, "P" }, { 250328, "P" }, { 13453, "PT" }, { 12820, "P" }, { 246948, "P" },
+	{ 13454, "C" }, { 9264, "C", only = "PRIEST,WARLOCK,SHAMAN" }, { 21546, "C", only = "PALADIN,PRIEST" },
+	{ 250343, "C", only = "SHAMAN,DRUID" }, { 6373, "C", only = "SHAMAN,MAGE,WARLOCK" }, { 17708, "C", only = "MAGE,SHAMAN" },
+	{ 250333, "H" },
+	-- Wächterelixiere
+	{ 250329, "PT" }, { 250335, "PCHT" }, { 13445, "T" }, { 20004, "PT" }, { 250336, "CH" }, { 20007, "CH" },
+	{ 250341, "CH" }, { 13447, "CH" }, { 9179, "CH" }, { 250347, "H" }, { 9088, "PT" },
+	-- Juju, Zanza, Rum und Ähnliches
+	{ 12451, "P" }, { 12460, "P" }, { 5206, "P" }, { 20079, "PCHT" }, { 8410, "P" }, { 8411, "T" }, { 8412, "P" },
+	{ 8423, "CH" }, { 8424, "H" }, { 18269, "T" }, { 21151, "T" },
+	-- Essen
+	{ 20452, "P" }, { 250070, "P" }, { 250071, "P" }, { 250069, "P" }, { 250072, "P" }, { 13934, "P" },
+	{ 13933, "C" }, { 13935, "C" }, { 250066, "CH" }, { 250067, "CH" }, { 250075, "CH" }, { 249870, "H" }, { 249876, "H" },
+	{ 250068, "T" }, { 250081, "T" }, { 21023, "T" }, { 12217, "PT" },
+	-- Tränke
+	{ 13444, "CH" }, { 13446, "PCHT" }, { 18253, "PCHT" }, { 13442, "PT", only = "WARRIOR,DRUID" }, { 13455, "T" },
+	{ 13456, "PCHT" }, { 13457, "PCHT" }, { 13458, "PCHT" }, { 13459, "PCHT" }, { 13460, "PCHT" }, { 13461, "PCHT" },
+	{ 9224, "P" }, { 250937, "C" }, { 250943, "P" }, { 250949, "H" },
+	-- Runen
+	{ 12662, "CH" }, { 20520, "CH" },
+	-- Sprengstoff
+	{ 10646, "P" }, { 15993, "P" }, { 16005, "P" }, { 18641, "P" }, { 18588, "P" }, { 260814, "P" }, { 260817, "P" },
+	{ 260816, "P" }, { 260805, "P" }, { 260809, "P" }, { 284868, "P" },
+}
+-- Die Rollen je Klasse und Spezialisierung ("all": Klassen ohne Unterschied)
+local RAID_ROLES = {
+	SHAMAN = { elemental = "C", enhancement = "PC", restoration = "H" },
+	WARRIOR = { arms = "P", fury = "P", protection = "PT" },
+	PALADIN = { holy = "H", protection = "TC", retribution = "PC" },
+	HUNTER = { all = "P" }, ROGUE = { all = "P" }, MAGE = { all = "C" }, WARLOCK = { all = "C" },
+	PRIEST = { discipline = "H", holy = "H", shadow = "C" },
+	DRUID = { balance = "C", feral = "PT", restoration = "H" },
+}
+
 
 local function plainNumber(value)
 	if type(value) ~= "number" then return nil end
@@ -295,7 +361,7 @@ end
 -- Die Gegenstände der Sim-Liste für die gespielte Klasse und Spezialisierung. Für eine andere Klasse
 -- (das Optionsfenster zeigt sie auf Wunsch) oder ohne erkannte Spezialisierung: alles, was die Klasse in
 -- irgendeiner Spezialisierung einnimmt.
-function Supplies.RaidItems(class)
+function Supplies.RaidPresets(class)
 	local own = "SHAMAN"
 	local lists = RAID_LISTS[class or own or ""]
 	if not lists then return {} end
@@ -311,6 +377,54 @@ function Supplies.RaidItems(class)
 		end
 	end
 	return union
+end
+
+-- Die Rollen der gespielten (oder einer anderen) Klasse: die der Spezialisierung,
+-- ohne erkannte Spezialisierung alle, die die Klasse haben kann.
+local function raidRoles(class)
+	local own = "SHAMAN"
+	local roles = RAID_ROLES[class or own or ""]
+	if not roles then return "" end
+	if roles.all then return roles.all end
+	local spec = (class == nil or class == own) and ns.currentSpec and ns.currentSpec() or nil
+	if spec and roles[spec] then return roles[spec] end
+	local union = ""
+	for _, letters in pairs(roles) do union = union .. letters end
+	return union
+end
+
+-- Die weiteren Verbrauchsgüter, die zur Rolle passen, ohne die Vorschläge der Sim
+function Supplies.RaidExtras(class)
+	local own = "SHAMAN"
+	local who = class or own or ""
+	local roles, preset, list = raidRoles(class), {}, {}
+	local presets = Supplies.RaidPresets(class)
+	if #presets == 0 then return list end -- eine Klasse ohne Liste hat auch keine weiteren
+	for _, id in ipairs(presets) do preset[id] = true end
+	for _, entry in ipairs(RAID_EXTRA) do
+		local fits = false
+		for letter in entry[2]:gmatch(".") do
+			if roles:find(letter, 1, true) then fits = true end
+		end
+		if fits and entry.only and not ("," .. entry.only .. ","):find("," .. who .. ",", 1, true) then fits = false end
+		if fits and not preset[entry[1]] then list[#list + 1] = entry[1] end
+	end
+	return list
+end
+
+-- Alles zur Wahl: zuerst die Vorschläge der Sim, dann die weiteren
+function Supplies.RaidItems(class)
+	local list = {}
+	for _, id in ipairs(Supplies.RaidPresets(class)) do list[#list + 1] = id end
+	for _, id in ipairs(Supplies.RaidExtras(class)) do list[#list + 1] = id end
+	return list
+end
+
+function Supplies.RaidIsPreset(id, class)
+	for _, presetID in ipairs(Supplies.RaidPresets(class)) do
+		if presetID == id then return true end
+	end
+	return false
 end
 
 local function lowestDurability()
@@ -757,23 +871,38 @@ Supplies.kindSettings = kindSettings
 function Supplies.RaidName(id)
 	return itemName(id) or RAID_NAMES[id] or ("#" .. tostring(id))
 end
-local function raidSkipped()
-	local stored = kindSettings(Supplies.KINDS.raid)
-	local skipped = {}
-	if type(stored.skip) ~= "string" then stored.skip = "" end
-	for id in stored.skip:gmatch("%d+") do skipped[tonumber(id)] = true end
-	return skipped, stored
+local function idSet(text)
+	local set = {}
+	for id in (type(text) == "string" and text or ""):gmatch("%d+") do set[tonumber(id)] = true end
+	return set
 end
-function Supplies.RaidWanted(id)
-	return raidSkipped()[id] ~= true
-end
-function Supplies.SetRaidWanted(id, flag)
-	local skipped, stored = raidSkipped()
-	skipped[id] = (not flag) or nil
+local function idList(set)
 	local ids = {}
-	for skippedID in pairs(skipped) do ids[#ids + 1] = skippedID end
+	for id in pairs(set) do ids[#ids + 1] = id end
 	table.sort(ids)
-	stored.skip = table.concat(ids, ",")
+	return table.concat(ids, ",")
+end
+-- Vorschläge der Sim zählen, bis man sie abhakt ("skip"); weitere Gegenstände
+-- erst, wenn man sie anhakt ("pick").
+local function raidChoices()
+	local stored = kindSettings(Supplies.KINDS.raid)
+	if type(stored.skip) ~= "string" then stored.skip = "" end
+	if type(stored.pick) ~= "string" then stored.pick = "" end
+	return idSet(stored.skip), idSet(stored.pick), stored
+end
+function Supplies.RaidWanted(id, class)
+	local skipped, picked = raidChoices()
+	if Supplies.RaidIsPreset(id, class) then return skipped[id] ~= true end
+	return picked[id] == true
+end
+function Supplies.SetRaidWanted(id, flag, class)
+	local skipped, picked, stored = raidChoices()
+	if Supplies.RaidIsPreset(id, class) then
+		skipped[id] = (not flag) or nil
+	else
+		picked[id] = flag and true or nil
+	end
+	stored.skip, stored.pick = idList(skipped), idList(picked)
 end
 
 -- Schaltet eine Warnung ein oder aus.
