@@ -1231,3 +1231,9 @@ L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon b
 L["(Sim)"] = "(Sim)"
 L["Many more consumables, for example Elixir of the Grizzly, can be ticked there."] = "Lá dá para marcar muitos outros consumíveis, por exemplo o elixir do urso-pardo."
 L["Opens the list of consumables for your class and specialization. What the sim takes is marked (Sim) and counts from the start; everything else counts once you tick it, for example Elixir of the Grizzly. A click on an item switches it."] = "Abre a lista de consumíveis da sua classe e especialização. O que a sim usa vem marcado com (Sim) e conta desde o início; o resto conta assim que você marcar, por exemplo o elixir do urso-pardo. Um clique num item alterna."
+
+-- 2.79.0: Essensbuff
+L["Food buff"] = "Bônus de comida"
+L["Eat buff food!"] = "Coma comida com bônus!"
+L["Well Fed"] = "Bem Alimentado"
+L["Warns in dungeons, raids and battlegrounds while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Avisa em masmorras, raides e campos de batalha enquanto você não tiver bônus de comida. Qualquer comida com bônus conta. Em combate o jogo esconde seus bônus, então o aviso espera o fim da luta."

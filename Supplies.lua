@@ -124,6 +124,17 @@ local RAID_LISTS = {
 		restoration = { 13511, 249870, 250333, 250337, 250341, 250329, 13444, 12662 },
 	},
 }
+-- Buffs von Essen (Zauber-IDs der Auren, aus den Spieldaten von WoW Forever 1.60.1). Rum,
+-- Grog und Drachenodemchili zählen nicht: Sie wirken neben dem Essen.
+local WELL_FED_SPELL = 19705
+local FOOD_BUFFS = {}
+for _, id in ipairs({
+	-- WoW Forever: ein gemeinsamer Buff "Satt" je Wert, für alle Essen mit diesem Wert
+	1248422, 1248420, 1248406, 1248421, 1249519, 1249520, 1249523, 1319310, 1249927, 1249926,
+	-- ältere und Feiertagsessen mit eigenem Buff
+	19705, 19710, 25661, 18191, 18125, 18141, 23697, 29332, 27723, 29333, 27721, 29334, 27722, 29335, 27720,
+}) do FOOD_BUFFS[id] = true end
+
 -- englische Namen, falls das Spiel den Gegenstand noch nicht kennt
 local RAID_NAMES = {
 	[6373] = "Elixir of Fire Power", [8410] = "R.O.I.D.S.", [8423] = "Cerebral Cortex Compound",
@@ -592,6 +603,18 @@ Supplies.KINDS = {
 		end,
 	},
 	{
+		-- Essensbuff: in Dungeons, Schlachtzügen und auf Schlachtfeldern, solange kein Buff
+		-- von Essen auf dir liegt. Jedes Buff-Essen zählt, gewählt wird nichts.
+		key = "wellfed", icon = "Interface\\Icons\\Spell_Misc_Food", label = L["Food buff"], text = L["Eat buff food!"], sound = "food_buy.ogg", color = { 1, 0.6, 0.2 },
+		enabled = false, missing = true, instanceOnly = true, poll = true, art = "food", -- das Bild des Essens gibt es schon
+		measure = function()
+			if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return nil end
+			local fed = Supplies.WellFed()
+			if fed == nil then return nil end -- im Kampf geheim: nicht raten
+			return fed and 0 or 1
+		end,
+	},
+	{
 		-- Nachschub dafür: zählt, was zur angelegten Waffe und zur Spezialisierung passt
 		key = "weaponstock", icon = 12404, label = L["Weapon stone supply"], text = L["Buy weapon stones!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
 		enabled = false, at = 2, max = 40, step = 1,
@@ -936,6 +959,40 @@ function Supplies.SetStockWanted(key, on)
 		if keep then wanted[#wanted + 1] = name end
 	end
 	stored.families = #wanted > 0 and table.concat(wanted, ",") or nil
+end
+
+-- Liegt ein Buff von Essen auf dir? nil: Das Spiel hält die Auren gerade geheim (im Kampf).
+-- Erkannt wird er an seinem Zauber (FOOD_BUFFS), an dem Namen, den das Spiel
+-- dem Buff "Satt" (Well Fed) gibt, oder am Symbol des Essens.
+local FOOD_ICONS = { [133943] = true, [136000] = true } -- inv_misc_food_01 (Forever), spell_misc_food
+function Supplies.WellFed()
+	local secret = C_Secrets and C_Secrets.ShouldAurasBeSecret
+	if secret then
+		local ok, restricted = pcall(secret)
+		if ok and restricted == true then return nil end
+	end
+	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+	if not get then return nil end
+	local fedName = C_Spell and C_Spell.GetSpellName and select(2, pcall(C_Spell.GetSpellName, WELL_FED_SPELL)) or nil
+	if type(fedName) ~= "string" or (issecretvalue and issecretvalue(fedName)) then fedName = L["Well Fed"] end
+	local found, unknown = false, false
+	local ok = pcall(function()
+		for index = 1, 80 do
+			local aura = get("player", index, "HELPFUL")
+			if not aura then break end
+			local id, name, icon = aura.spellId, aura.name, aura.icon
+			if (issecretvalue and (issecretvalue(id) or issecretvalue(name))) then
+				unknown = true
+			elseif FOOD_BUFFS[id] or name == fedName or FOOD_ICONS[icon] then
+				found = true
+				break
+			end
+		end
+	end)
+	if not ok then return nil end
+	if found then return true end
+	if unknown then return nil end
+	return false
 end
 
 -- Stand eines Vorrats: { kind, value, detail, applies, low }

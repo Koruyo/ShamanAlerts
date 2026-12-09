@@ -1243,3 +1243,9 @@ L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon b
 L["(Sim)"] = "（模擬）"
 L["Many more consumables, for example Elixir of the Grizzly, can be ticked there."] = "可在那裡勾選更多消耗品，例如灰熊藥劑。"
 L["Opens the list of consumables for your class and specialization. What the sim takes is marked (Sim) and counts from the start; everything else counts once you tick it, for example Elixir of the Grizzly. A click on an item switches it."] = "打開適合你職業和專精的消耗品列表。模擬器使用的標有（模擬）並從一開始就計數；其他的勾選後才計數，例如灰熊藥劑。點擊條目可切換。"
+
+-- 2.79.0: Essensbuff
+L["Food buff"] = "食物增益"
+L["Eat buff food!"] = "吃增益食物！"
+L["Well Fed"] = "充分進食"
+L["Warns in dungeons, raids and battlegrounds while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "在地城、團隊副本和戰場中，身上沒有食物增益時提醒。任何增益食物都算。戰鬥中遊戲會隱藏你的增益，提醒會等到戰鬥結束。"

@@ -1239,3 +1239,9 @@ L["Warns in dungeons, raids and battlegrounds while a weapon carries no weapon b
 L["(Sim)"] = "(심)"
 L["Many more consumables, for example Elixir of the Grizzly, can be ticked there."] = "그곳에서 회색곰의 비약 같은 다른 소모품도 많이 표시할 수 있습니다."
 L["Opens the list of consumables for your class and specialization. What the sim takes is marked (Sim) and counts from the start; everything else counts once you tick it, for example Elixir of the Grizzly. A click on an item switches it."] = "직업과 전문화에 맞는 소모품 목록을 엽니다. 심이 쓰는 것은 (심)으로 표시되어 처음부터 셉니다. 나머지는 회색곰의 비약처럼 표시하면 셉니다. 항목을 클릭하면 전환됩니다."
+
+-- 2.79.0: Essensbuff
+L["Food buff"] = "음식 강화"
+L["Eat buff food!"] = "강화 음식을 드세요!"
+L["Well Fed"] = "포만감"
+L["Warns in dungeons, raids and battlegrounds while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "던전, 공격대, 전장에서 음식 강화 효과가 없으면 경고합니다. 어떤 강화 음식이든 인정됩니다. 전투 중에는 게임이 강화 효과를 숨기므로 경고는 전투가 끝날 때까지 기다립니다."

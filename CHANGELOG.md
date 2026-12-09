@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2.79.0
+- New supply warning "Food buff": in dungeons, raids and battlegrounds it reminds you to eat
+  while no buff from food is on you. Every buff food counts, nothing to choose: the shared
+  "Well Fed" buffs of WoW Forever, the older ones and the holiday foods. Rum and Dragonbreath
+  Chili do not count, they work beside food. In combat the game hides your buffs, so the
+  warning waits until the fight is over. Off from the start
 - Raid consumables: besides what the sim takes, the list offers many more consumables from the
   sim's database that suit the role of your specialization, for example Elixir of the Grizzly,
   Elixir of the Whale, the flasks of the Titans and of Chromatic Resistance, Spirit of Zanza,
