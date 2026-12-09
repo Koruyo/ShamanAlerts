@@ -775,8 +775,10 @@ local ALERT_DEFS = {
 			needAggro = false,
 			needTarget = true, -- nur mit einem angreifbaren Ziel
 			needRange = true,
-			simRevision = 1, -- seit 2.78.3 wie in der Sim: auch auf ein einzelnes Ziel (dort als letzter Zauber der Liste)
-			needEnemies = false, minEnemies = 4, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
+			-- 2.78.3 schaltete die Gegnerzahl ab, weil die Liste der Sim die Feuernova auch auf ein Ziel wirkt. Ohne
+			-- Feuertotem stand damit in jedem Kampf der Feuertotem-Hinweis da. Seit 2.78.4 gilt wieder die Gegnerzahl.
+			simRevision = 2,
+			needEnemies = true, minEnemies = 4, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
 			needFireTotem = true, -- nur solange ein Feuertotem steht
 			totemHint = true, -- ohne Feuertotem statt der Grafik das Bild eines Feuertotems zeigen: erst stellen, dann Feuernova
 			needCasting = false, -- nur solange das Ziel etwas Unterbrechbares zaubert
@@ -4806,9 +4808,10 @@ local function upgradeSettings(def, stored)
 		stored.orderRevision = def.defaults.orderRevision
 	end
 	-- Seit 2.78.3 wie in der Sim: Feuernova auch auf ein Ziel, Manaflut auch als Elementar und ab 50 % Mana.
-	if def.key == "firenova" and stored.simRevision == nil then
-		if stored.needEnemies == true then stored.needEnemies = false end
-		stored.simRevision = 1
+	if def.key == "firenova" and (tonumber(stored.simRevision) or 0) < 2 then
+		-- wem 2.78.3 die Gegnerzahl abgeschaltet hat, der bekommt sie zurück (die Zahl selbst blieb gespeichert)
+		if stored.simRevision == 1 and stored.needEnemies == false then stored.needEnemies = true end
+		stored.simRevision = 2
 	end
 	if def.key == "manatide" and stored.simRevision == nil then
 		if stored.specs == "restoration" then stored.specs = def.defaults.specs end

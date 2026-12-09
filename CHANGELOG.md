@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.78.4
+- Fixed: a fire totem picture stood on screen in every fight and ignored what you set. It was
+  the fire totem hint of the Fire Nova alert, not an alert of its own, so switching off or
+  moving another alert changed nothing. 2.78.3 had switched off the enemy count of Fire Nova to
+  follow the sim list, which casts it on a single target too; with that, the hint showed
+  whenever no fire totem stood. Fire Nova asks for several enemies again (four by default), and
+  whoever had the count switched off by that version gets it back with the number they had
+
 ## 2.78.3
 - As in the sim: Fire Nova also on a single target (it is the last spell of the list there; the
   enemy count is switched off once, also where you had set one), Mana Tide Totem for Elemental
