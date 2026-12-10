@@ -1,11 +1,11 @@
 # Changelog
 
 ## 2.79.1
-- "Water Shield missing" (the blue orbs above your character) stays quiet while Lightning Shield
-  is up: whoever carries a shield is not asked for the other one any more. Since 2.78 the
-  alert is on in every specialization, so Enhancement shamans with Lightning Shield saw the
-  orbs all the time. To switch it off completely: open the options, right-click "Water Shield
-  missing" in the list on the left, or untick "Enabled" on its page
+- "Water Shield missing" (the blue orbs above your character) only appears when you have taken
+  the Water Shield talent, and then instead of Lightning Shield. Before, the addon also took a
+  Water Shield it only found by name for learned, so Enhancement shamans without the talent saw
+  the orbs all the time. To switch the alert off completely: open the options and right-click
+  "Water Shield missing" in the list on the left, or untick "Enabled" on its page
 
 ## 2.79.0
 - New supply warning "Food buff": in raids it reminds you to eat while no buff from food is on

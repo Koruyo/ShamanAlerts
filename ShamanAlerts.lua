@@ -1124,8 +1124,9 @@ local ALERT_DEFS = {
 		unit = "player",
 		filter = "HELPFUL",
 		learnNames = { "Water Shield", "Wasserschild" },
-		-- Ein Blitzschlagschild genügt auch: Wer es trägt, hat sich für einen Schild entschieden.
-		anyShield = "shield",
+		-- Auf Forever ein Talent: gelernt ist es nur, wenn das Spiel es per ID als
+		-- gelernt meldet. Die Suche nach dem Namen findet auch nicht geskillte Talente.
+		talentOnly = true,
 		useSpellbook = true, -- die Zauber-ID ist auch die Buff-ID
 		requireKnown = true,
 		defaultIcon = "Interface\\Icons\\Ability_Shaman_WaterShield",
@@ -2231,16 +2232,7 @@ end
 local function spellFilter(alert)
 	-- Ohne Liste: Das Spiel wählt selbst über den Filter (etwa jeden Buff, den man reinigen kann).
 	if alert.def.anyAura then return nil end
-	local ids = copyTable(alert.s.spellIDs)
-	-- "anyShield": Die Auren des anderen Schild-Alarms zählen hier mit (nur für die Anzeige,
-	-- nicht dafür, ob der Zauber gelernt ist).
-	local other = alert.def.anyShield and alerts[alert.def.anyShield]
-	if other and other.s and type(other.s.spellIDs) == "table" then
-		for id, on in pairs(other.s.spellIDs) do
-			if on then ids[id] = true end
-		end
-	end
-	return { includeSpellIDs = ids }
+	return { includeSpellIDs = copyTable(alert.s.spellIDs) }
 end
 
 -- Stapel-Alarm. Jede Kopie ist ein eigener AuraButton an ihrem Platz. Alles am
@@ -2980,7 +2972,8 @@ local function spellKnown(alert)
 	if not alert.def.requireKnown then return true end
 	if alert.known == nil then
 		local known, checked = false, false
-		local lookup = C_Spell and C_Spell.GetSpellInfo
+		local talentOnly = alert.def.talentOnly and type(IsPlayerSpell) == "function"
+		local lookup = not talentOnly and C_Spell and C_Spell.GetSpellInfo
 		if lookup then
 			checked = true
 			for name in pairs(auraNames(alert)) do
@@ -2988,7 +2981,8 @@ local function spellKnown(alert)
 				if ok and info ~= nil then known = true end
 			end
 		end
-		for _, byID in ipairs({ IsPlayerSpell, IsSpellKnown, C_SpellBook and C_SpellBook.IsSpellKnown }) do
+		local byIDs = talentOnly and { IsPlayerSpell } or { IsPlayerSpell, IsSpellKnown, C_SpellBook and C_SpellBook.IsSpellKnown }
+		for _, byID in ipairs(byIDs) do
 			if type(byID) == "function" then
 				checked = true
 				for id in pairs(alert.s.spellIDs) do
