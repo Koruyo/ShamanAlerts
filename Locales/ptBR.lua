@@ -1253,3 +1253,9 @@ L["With kinds picked by the button on the right, only those count and the scarce
 
 -- 2.79.2: weapon buff supply counts shadow oil
 L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "Conta os bônus de arma nas suas bolsas que servem na sua arma: pedras de amolar, pedras de peso, óleo de feiticeiro ou óleo de mana, conforme a arma e a especialização. O óleo de sombra serve em qualquer arma e também conta."
+
+-- Mana-Schwelle gilt ab einer Gegnerzahl nicht
+L["No mana minimum from"] = "Sem mínimo de mana a partir de"
+L["%d enemies"] = "%d inimigos"
+L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "A partir desta quantidade de inimigos no raio, \"Mana próprio no mínimo\" deixa de valer: contra um grupo o feitiço compensa o mana mais cedo. 0 mantém o mínimo de mana contra qualquer número de inimigos. O raio é o da contagem de inimigos desta aba. As placas de identificação inimigas precisam estar ativadas."
+L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  A partir de %d inimigos o mínimo de mana não vale (agora: %s)."

@@ -1260,3 +1260,9 @@ L["With kinds picked by the button on the right, only those count and the scarce
 
 -- 2.79.2: weapon buff supply counts shadow oil
 L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "Считает усиления оружия в сумках, подходящие к вашему оружию: точильные камни, грузики, волшебное масло или масло маны — по оружию и специализации. Масло тени подходит к любому оружию и тоже учитывается."
+
+-- Mana-Schwelle gilt ab einer Gegnerzahl nicht
+L["No mana minimum from"] = "Без порога маны начиная с"
+L["%d enemies"] = "%d противников"
+L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "Начиная с такого числа противников в радиусе условие «Своя мана не менее» не действует: против группы заклинание окупает ману быстрее. 0 оставляет порог маны при любом числе противников. Радиус тот же, что у числа противников на этой вкладке. Для этого должны быть включены индикаторы здоровья противников."
+L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  От %d противников порог маны не действует (сейчас: %s)."

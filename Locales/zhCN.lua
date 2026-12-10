@@ -1260,3 +1260,9 @@ L["With kinds picked by the button on the right, only those count and the scarce
 
 -- 2.79.2: weapon buff supply counts shadow oil
 L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "统计背包里适合你武器的武器增益：按武器和专精分别是磨刀石、平衡石、巫师之油或法力之油。暗影之油适用于所有武器，也计入其中。"
+
+-- Mana-Schwelle gilt ab einer Gegnerzahl nicht
+L["No mana minimum from"] = "法力下限不生效：自"
+L["%d enemies"] = "%d 个敌人"
+L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "范围内敌人达到这个数量时，“自身法力不低于”不再生效：对付一群敌人时法术更值得耗蓝。0 表示无论敌人多少都保留法力下限。范围与本页敌人数量的范围相同。需要开启敌方姓名板。"
+L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  敌人达到 %d 个时法力下限不生效（当前：%s）。"

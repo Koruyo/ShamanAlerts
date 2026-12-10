@@ -2499,7 +2499,11 @@ local function createFrame()
 	paired.MinMana = tip(addSlider(rules, "MinMana", L["Own mana at least"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().minMana or 0 end,
-		function(value) cur().minMana = value end),
+		function(value)
+			local was = (cur().minMana or 0) > 0
+			cur().minMana = value
+			if was ~= (value > 0) then ns.RefreshOptions() end -- "gilt nicht ab" kommt und geht mit der Schwelle
+		end),
 		L["The alert only appears while your own mana is at or above this share, so it does not ask for a spell you cannot afford. 0 switches the condition off."])
 	paired.MinMana.visibleIf = function()
 			local kind = selected.def.kind
@@ -2515,6 +2519,15 @@ local function createFrame()
 			return selected.def.unit == "player" and (kind == "ready" or kind == "missing")
 	end
 	right:row({ paired.MinMana, paired.MaxMana }, SLIDER, { 4, 190 }, RISE)
+	paired.ManaEnemies = tip(addSlider(rules, "ManaEnemies", L["No mana minimum from"], 0, 0, 0, 10, 1,
+		function(value) return value == 0 and L["(off)"] or (L["%d enemies"]):format(value) end,
+		function() return cur().manaEnemies or 0 end,
+		function(value) cur().manaEnemies = value end),
+		L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."])
+	paired.ManaEnemies.visibleIf = function()
+			return selected.def.unit == "player" and selected.def.kind == "ready" and (cur().minMana or 0) > 0
+	end
+	right:add(paired.ManaEnemies, SLIDER, 4, RISE)
 	paired.MinOwnHealth = tip(addSlider(rules, "MinOwnHealth", L["Own health at least"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().minOwnHealth or 0 end,

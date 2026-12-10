@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.79.3
+- New condition "No mana minimum from N enemies" next to "Own mana at least": from that many
+  enemies in range the mana minimum no longer applies, because against a group the spell is
+  worth its mana sooner. The slider shows once a mana minimum is set; 0 switches it off
+- Fire Nova uses it from the factory: against a single enemy it shows from 50 % mana, against
+  two or more whenever the mana is enough for it. Stored settings get the exemption only where
+  the mana minimum still stood at 50 % or was off; a minimum you set yourself stays as it is
+
 ## 2.79.2
 - The weapon buff supply now counts shadow oil without ticking it: shadow oil goes on every
   weapon, so whoever carries more of it than of the stones or oil that suit the weapon is

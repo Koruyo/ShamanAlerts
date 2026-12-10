@@ -1261,3 +1261,9 @@ L["With kinds picked by the button on the right, only those count and the scarce
 
 -- 2.79.2: weapon buff supply counts shadow oil
 L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "가방에 있는 무기 강화 중 내 무기에 맞는 것을 셉니다. 무기와 전문화에 따라 숫돌, 무게추, 마법사 오일 또는 마나 오일입니다. 어둠의 오일은 모든 무기에 바를 수 있어 함께 셉니다."
+
+-- Mana-Schwelle gilt ab einer Gegnerzahl nicht
+L["No mana minimum from"] = "마나 하한 해제 기준"
+L["%d enemies"] = "적 %d명"
+L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "주변의 적이 이 수 이상이면 \"자신의 마나 최소\"가 적용되지 않습니다. 무리를 상대로는 주문이 마나 값을 더 빨리 합니다. 0이면 적의 수와 관계없이 마나 하한이 유지됩니다. 범위는 이 탭의 적 수 범위와 같습니다. 적 이름표가 켜져 있어야 합니다."
+L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  적 %d명부터 마나 하한이 적용되지 않습니다 (지금: %s)."
