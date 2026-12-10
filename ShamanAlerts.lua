@@ -787,9 +787,10 @@ local ALERT_DEFS = {
 			-- Schwelle verliert sie nirgends mehr als 2 %. Gilt nur für neue Einstellungen, gespeicherte bleiben.
 			-- Der Feuertotem-Hinweis hängt nicht an der Schwelle: Das Magmatotem lohnt auch bei wenig Mana.
 			minMana = 50,
-			-- Seit 2.79.3: Ab zwei Gegnern gilt die Schwelle nicht, dort trifft die Feuernova mehrfach und lohnt ihr
-			-- Mana eher. Auf ein einzelnes Ziel bleibt es bei der Schwelle.
-			manaEnemies = 2,
+			-- Seit 2.79.3: Ab drei Gegnern gilt die Schwelle nicht. Dort bringt die Feuernova je Mana so viel wie
+			-- Erdschock und Sturmschlag (Sim, 09.12.2026: 1,5 Schaden je Mana und Ziel gegen 4,4 und 4,6); bei zwei
+			-- Gegnern noch nicht, in langen Kämpfen mit knappem Mana kostete sie dort Schaden.
+			manaEnemies = 3,
 			needFireTotem = true, -- nur solange ein Feuertotem steht
 			-- Seit 2.78.6 ab Werk aus: An das Feuertotem erinnert der eigene Alarm "Feuertotem fehlt" (sha_totemfire), der
 			-- an derselben Stelle steht und nicht an den Bedingungen der Feuernova hängt. Gespeicherte Einstellungen bleiben.
@@ -4901,10 +4902,10 @@ local function upgradeSettings(def, stored)
 	-- Die Mana-Schwelle der Feuernova (ab Werk 50 %) gilt nur für neue Einstellungen: Wer den Alarm schon
 	-- gespeichert hat, behält ihn ohne Schwelle. Ohne diese Zeile füllte initSettings den fehlenden Wert auf.
 	if def.key == "firenova" and stored.minMana == nil then stored.minMana = 0 end
-	-- 2.79.3: Die Ausnahme "ab zwei Gegnern" gilt nur, wo die Schwelle noch ab Werk steht (50) oder aus ist (0).
+	-- 2.79.3: Die Ausnahme "ab drei Gegnern" gilt nur, wo die Schwelle noch ab Werk steht (50) oder aus ist (0).
 	-- Wer sich eine eigene Schwelle gesetzt hat, behält sie gegen jede Gegnerzahl.
 	if def.key == "firenova" and stored.manaEnemies == nil then
-		stored.manaEnemies = (stored.minMana == 50 or stored.minMana == 0) and 2 or 0
+		stored.manaEnemies = (stored.minMana == 50 or stored.minMana == 0) and 3 or 0
 	end
 	if def.key == "manatide" and stored.simRevision == nil then
 		if stored.specs == "restoration" then stored.specs = def.defaults.specs end
