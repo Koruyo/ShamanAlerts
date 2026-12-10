@@ -1124,6 +1124,8 @@ local ALERT_DEFS = {
 		unit = "player",
 		filter = "HELPFUL",
 		learnNames = { "Water Shield", "Wasserschild" },
+		-- Ein Blitzschlagschild genügt auch: Wer es trägt, hat sich für einen Schild entschieden.
+		anyShield = "shield",
 		useSpellbook = true, -- die Zauber-ID ist auch die Buff-ID
 		requireKnown = true,
 		defaultIcon = "Interface\\Icons\\Ability_Shaman_WaterShield",
@@ -2229,7 +2231,16 @@ end
 local function spellFilter(alert)
 	-- Ohne Liste: Das Spiel wählt selbst über den Filter (etwa jeden Buff, den man reinigen kann).
 	if alert.def.anyAura then return nil end
-	return { includeSpellIDs = copyTable(alert.s.spellIDs) }
+	local ids = copyTable(alert.s.spellIDs)
+	-- "anyShield": Die Auren des anderen Schild-Alarms zählen hier mit (nur für die Anzeige,
+	-- nicht dafür, ob der Zauber gelernt ist).
+	local other = alert.def.anyShield and alerts[alert.def.anyShield]
+	if other and other.s and type(other.s.spellIDs) == "table" then
+		for id, on in pairs(other.s.spellIDs) do
+			if on then ids[id] = true end
+		end
+	end
+	return { includeSpellIDs = ids }
 end
 
 -- Stapel-Alarm. Jede Kopie ist ein eigener AuraButton an ihrem Platz. Alles am
