@@ -1242,3 +1242,14 @@ L["Warns in dungeons, raids and battlegrounds while no buff from food is on you.
 L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Avisa em raides enquanto você não tiver bônus de comida. Qualquer comida com bônus conta. Em combate o jogo esconde seus bônus, então o aviso espera o fim da luta."
 L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Avisa em raides enquanto uma arma não tiver bônus. Toda pedra de amolar, pedra de peso e óleo conta, seu encantamento de xamã não."
 L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "Avisa em raides enquanto sua arma não tiver óleo: óleo de feiticeiro para dano, óleo de mana para cura."
+
+-- 2.79.2: weapon buff everywhere
+L["Weapon buff supply"] = "Estoque de bônus de arma"
+L["Buy weapon buffs!"] = "Compre bônus de arma!"
+L["Warns only in dungeons, raids, battlegrounds and arenas, for example about a missing weapon buff."] = "Avisa só em masmorras, raides, campos de batalha e arenas, por exemplo sobre um bônus de arma em falta."
+
+-- 2.79.2: weapon buff supply counts every kind
+L["With kinds picked by the button on the right, only those count and the scarcest one warns."] = "Com tipos escolhidos pelo botão à direita, só esses contam e o mais escasso avisa."
+
+-- 2.79.2: weapon buff supply counts shadow oil
+L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "Conta os bônus de arma nas suas bolsas que servem na sua arma: pedras de amolar, pedras de peso, óleo de feiticeiro ou óleo de mana, conforme a arma e a especialização. O óleo de sombra serve em qualquer arma e também conta."

@@ -368,6 +368,32 @@ local function chosenFamily(buying)
 	return nil
 end
 
+-- Waffenbuff-Vorrat ohne eigene Wahl: Je angelegter Waffe zählt die Sorte, die auf sie gehört (Wetzstein,
+-- Gewichtsstein, Zauberöl, Manaöl), und dazu das Schattenöl, das auf jede Waffe passt. Wer mehr Schattenöl
+-- dabeihat als von der passenden Sorte, nutzt offenbar das: Dann zählt es und gibt der Warnung den Namen.
+-- Bei zwei Waffen verschiedener Art gilt die knappere. nil: Auf keine angelegte Waffe gehört etwas.
+local function carriedFamily(level)
+	local shadow = WEAPON_SUPPLIES.shadow
+	local shadowTotal, _, shadowOlder = countFor(shadow.items, shadow.ladder, level)
+	local shadowHave = (shadowTotal or 0) + (shadowOlder or 0)
+	local worst, seen
+	for _, slot in ipairs({ 16, 17 }) do
+		local key = weaponSupply(slot)
+		local family = WEAPON_SUPPLIES[key or ""]
+		if family and key ~= seen then
+			seen = seen or key
+			local total, _, older = countFor(family.items, family.ladder, level)
+			local entry = { total = total or 0, older = older, family = family }
+			entry.have = entry.total + (older or 0)
+			if shadowHave > entry.have then
+				entry.total, entry.older, entry.family, entry.have = shadowTotal or 0, shadowOlder, shadow, shadowHave
+			end
+			if not worst or entry.have < worst.have then worst = entry end
+		end
+	end
+	return worst
+end
+
 -- Die niedrigste Haltbarkeit der angelegten Ausrüstung in Prozent
 -- Die Gegenstände der Sim-Liste für die gespielte Klasse und Spezialisierung. Für eine andere Klasse
 -- (das Optionsfenster zeigt sie auf Wunsch) oder ohne erkannte Spezialisierung: alles, was die Klasse in
@@ -583,7 +609,11 @@ Supplies.KINDS = {
 		-- Waffenbuff, nur in Schlachtzügen: Jeder Stein und jedes Öl zählt, nur der Waffenzauber des Schamanen nicht.
 		key = "stones", icon = 12404, label = L["Weapon buff"], text = L["Apply a weapon buff!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
 		enabled = false, missing = true, instanceOnly = true, raidOnly = true, poll = true,
-		words = function() return chosenFamily(false) or equippedFamily(false) end,
+		-- Text und Name heißen immer "Waffenbuff"; von der Sorte (gewählt oder zur Waffe passend) kommen nur Symbol und Bild.
+		words = function()
+			local family = chosenFamily(false) or equippedFamily(false)
+			return family and { icon = family.icon, art = family.art } or nil
+		end,
 		measure = function()
 			if not ns.weaponStone then return nil end
 			local absent, armed, info = {}, false, nil
@@ -594,7 +624,10 @@ Supplies.KINDS = {
 					if state == false then
 						absent[#absent + 1] = slot == 16 and L["main hand"] or L["off hand"]
 						local family = WEAPON_SUPPLIES[weaponSupply(slot) or ""]
-						if family and not info then info = chosenFamily(false) or { text = family.apply, icon = family.icon, art = family.art, label = family.label } end
+						if family and not info then
+							local chosen = chosenFamily(false)
+							info = { icon = (chosen or family).icon, art = (chosen or family).art }
+						end
 					end
 				end
 			end
@@ -616,9 +649,19 @@ Supplies.KINDS = {
 	},
 	{
 		-- Nachschub dafür: zählt, was zur angelegten Waffe und zur Spezialisierung passt
-		key = "weaponstock", icon = 12404, label = L["Weapon stone supply"], text = L["Buy weapon stones!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
+		key = "weaponstock", icon = 12404, label = L["Weapon buff supply"], text = L["Buy weapon buffs!"], sound = "war_horn.ogg", sharedSound = true, color = { 0.8, 0.85, 0.95 },
 		enabled = false, at = 2, max = 40, step = 1,
-		words = function() return chosenFamily(true) or equippedFamily(true) end,
+		-- Text und Name: die gewählte Sorte, sonst die Sorte in den Taschen (carriedFamily). Ist nichts da, bleibt
+		-- es beim allgemeinen "Waffenbuffs kaufen!", nur Symbol und Bild richten sich nach der angelegten Waffe.
+		words = function()
+			local chosen = chosenFamily(true)
+			if chosen then return chosen end
+			local carried = carriedFamily(playerLevel())
+			if not carried then return nil end
+			local family = carried.family
+			if carried.have == 0 then return { icon = family.icon, art = family.art } end
+			return { text = family.text, icon = family.icon, art = family.art, label = family.label }
+		end,
 		measure = function(level)
 			-- Von Hand gewählte Sorten zählen, egal welche Waffe angelegt ist; es warnt die knappste.
 			if Supplies.StockChosen() then
@@ -635,20 +678,14 @@ Supplies.KINDS = {
 				if not best then return nil end
 				return best.total, best.family.label, best.older, { text = best.family.text, icon = best.family.icon, label = best.family.label, art = best.family.art }
 			end
-			local best, seen
-			for _, slot in ipairs({ 16, 17 }) do
-				local key = weaponSupply(slot)
-				local family = WEAPON_SUPPLIES[key or ""]
-				if family and key ~= seen then
-					seen = seen or key
-					local total, _, older = countFor(family.items, family.ladder, level)
-					if total and (not best or total + (older or 0) < best.total + (best.older or 0)) then
-						best = { total = total, older = older, family = family }
-					end
-				end
-			end
-			if not best then return nil end
-			return best.total, best.family.label, best.older, { text = best.family.text, icon = best.family.icon, label = best.family.label, art = best.family.art }
+			-- Ohne Wahl zählt, was auf die Waffe gehört, und dazu das Schattenöl (bis zur Version davor nicht:
+			-- Wer Schattenöl dabeihatte, bekam trotzdem "Wetzsteine kaufen!"). Ist nichts da, bleibt der Text
+			-- beim allgemeinen "Waffenbuffs kaufen!", nur Symbol und Bild zeigen die Sorte zur Waffe.
+			local carried = carriedFamily(level)
+			if not carried then return nil end
+			local family = carried.family
+			if carried.have == 0 then return 0, nil, nil, { icon = family.icon, art = family.art } end
+			return carried.total, family.label, carried.older, { text = family.text, icon = family.icon, label = family.label, art = family.art }
 		end,
 	},
 }

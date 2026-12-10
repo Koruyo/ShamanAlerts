@@ -1249,3 +1249,14 @@ L["Warns in dungeons, raids and battlegrounds while no buff from food is on you.
 L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Предупреждает в рейдах, пока на вас нет баффа от еды. Подходит любая еда с баффом. В бою игра скрывает ваши баффы, поэтому предупреждение ждёт конца боя."
 L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Предупреждает в рейдах, пока на оружии нет усиления. Считается любой точильный камень, грузик и масло, но не чары шамана."
 L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "Предупреждает в рейдах, пока на оружии нет масла: волшебное масло для урона, масло маны для лечения."
+
+-- 2.79.2: weapon buff everywhere
+L["Weapon buff supply"] = "Запас усилений оружия"
+L["Buy weapon buffs!"] = "Купите усиления оружия!"
+L["Warns only in dungeons, raids, battlegrounds and arenas, for example about a missing weapon buff."] = "Предупреждает только в подземельях, рейдах, на полях боя и аренах, например об отсутствующем усилении оружия."
+
+-- 2.79.2: weapon buff supply counts every kind
+L["With kinds picked by the button on the right, only those count and the scarcest one warns."] = "Если выбрать виды кнопкой справа, учитываются только они, и предупреждает самый скудный."
+
+-- 2.79.2: weapon buff supply counts shadow oil
+L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "Считает усиления оружия в сумках, подходящие к вашему оружию: точильные камни, грузики, волшебное масло или масло маны — по оружию и специализации. Масло тени подходит к любому оружию и тоже учитывается."

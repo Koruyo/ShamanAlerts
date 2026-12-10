@@ -1243,3 +1243,14 @@ L["Warns in dungeons, raids and battlegrounds while no buff from food is on you.
 L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Avisa en bandas mientras no tengas ningún bonus de comida. Cuenta cualquier comida con bonus. En combate el juego oculta tus beneficios, así que el aviso espera al final del combate."
 L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Avisa en bandas mientras un arma no lleve ninguna mejora. Cuenta cualquier piedra de afilar, piedra de peso y aceite, tu encantamiento de chamán no."
 L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "Avisa en bandas mientras tu arma no lleve aceite: aceite de zahorí para daño, aceite de maná para sanar."
+
+-- 2.79.2: weapon buff everywhere
+L["Weapon buff supply"] = "Reserva de mejoras de arma"
+L["Buy weapon buffs!"] = "¡Compra mejoras de arma!"
+L["Warns only in dungeons, raids, battlegrounds and arenas, for example about a missing weapon buff."] = "Solo avisa en mazmorras, bandas, campos de batalla y arenas, por ejemplo de una mejora de arma que falta."
+
+-- 2.79.2: weapon buff supply counts every kind
+L["With kinds picked by the button on the right, only those count and the scarcest one warns."] = "Con tipos elegidos con el botón de la derecha, solo cuentan esos y avisa el más escaso."
+
+-- 2.79.2: weapon buff supply counts shadow oil
+L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "Cuenta las mejoras de arma de tus bolsas que van en tu arma: piedras de afilar, piedras de peso, aceite de zahorí o aceite de maná, según el arma y la especialización. El aceite de las Sombras sirve para cualquier arma y también cuenta."

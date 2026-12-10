@@ -42,7 +42,7 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
 - **Buffs from others**: Innervate, Power Infusion, Blessing of Protection and Blessing of
   Freedom received, each with a timer and a sound when it arrives
 - **Supplies**: a big warning with its own sound when something runs low that you should buy:
-  water, ankh, mana potions, totems, hearthstone, weapon stones and repair, plus healing
+  water, ankh, mana potions, totems, hearthstone, weapon buffs (stones and oils) and repair, plus healing
   potions, food, bandages, full bags and up to six supplies of your own (arrows, reagents ...).
   Drinks, potions and food count what suits your level. Per supply: threshold, how often the
   sound comes, in or out of combat, in or out of instances, specialization. The

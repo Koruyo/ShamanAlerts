@@ -1240,3 +1240,14 @@ L["Warns in dungeons, raids and battlegrounds while no buff from food is on you.
 L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Warnt in Schlachtzügen, solange kein Buff von Essen auf dir liegt. Jedes Buff-Essen zählt. Im Kampf hält das Spiel deine Buffs geheim, dann wartet die Warnung bis nach dem Kampf."
 L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Warnt in Schlachtzügen, solange eine Waffe keinen Waffenbuff trägt. Jeder Wetzstein, Gewichtsstein und jedes Öl zählt, dein Schamanen-Waffenzauber nicht."
 L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "Warnt in Schlachtzügen, solange deine Waffe kein Öl trägt: Zauberöl für Schaden, Manaöl fürs Heilen."
+
+-- 2.79.2: weapon buff everywhere
+L["Weapon buff supply"] = "Waffenbuff-Vorrat"
+L["Buy weapon buffs!"] = "Waffenbuffs kaufen!"
+L["Warns only in dungeons, raids, battlegrounds and arenas, for example about a missing weapon buff."] = "Warnt nur in Dungeons, Schlachtzügen, Schlachtfeldern und Arenen, etwa vor einem fehlenden Waffenbuff."
+
+-- 2.79.2: weapon buff supply counts every kind
+L["With kinds picked by the button on the right, only those count and the scarcest one warns."] = "Mit Sorten, die du über die Schaltfläche rechts auswählst, zählen nur diese, und es warnt die knappste."
+
+-- 2.79.2: weapon buff supply counts shadow oil
+L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "Zählt die Waffenbuffs in deinen Taschen, die auf deine Waffe gehören: Wetzsteine, Gewichtssteine, Zauberöl oder Manaöl, je nach Waffe und Spezialisierung. Schattenöl passt auf jede Waffe und zählt ebenfalls."

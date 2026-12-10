@@ -1254,3 +1254,14 @@ L["Warns in dungeons, raids and battlegrounds while no buff from food is on you.
 L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "在團隊副本中，身上沒有食物增益時提醒。任何增益食物都算。戰鬥中遊戲會隱藏你的增益，提醒會等到戰鬥結束。"
 L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "在團隊副本中，武器沒有武器增益時提醒。任何磨刀石、平衡石和油都算，你的薩滿武器強化不算。"
 L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "在團隊副本中，武器沒有油時提醒：傷害用巫師之油，治療用法力之油。"
+
+-- 2.79.2: weapon buff everywhere
+L["Weapon buff supply"] = "武器增益儲備"
+L["Buy weapon buffs!"] = "購買武器增益！"
+L["Warns only in dungeons, raids, battlegrounds and arenas, for example about a missing weapon buff."] = "僅在地城、團隊副本、戰場和競技場中提醒，例如缺少武器增益時。"
+
+-- 2.79.2: weapon buff supply counts every kind
+L["With kinds picked by the button on the right, only those count and the scarcest one warns."] = "用右側按鈕選定種類後，只統計這些種類，並由最少的那一種提醒。"
+
+-- 2.79.2: weapon buff supply counts shadow oil
+L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "統計背包裡適合你武器的武器增益：依武器和專精分別是磨刀石、平衡石、巫師之油或法力之油。暗影之油適用於所有武器，也計入其中。"

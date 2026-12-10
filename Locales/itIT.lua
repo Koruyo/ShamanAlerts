@@ -1240,3 +1240,14 @@ L["Warns in dungeons, raids and battlegrounds while no buff from food is on you.
 L["Warns in raids while no buff from food is on you. Every buff food counts. In combat the game hides your buffs, so the warning waits until the fight is over."] = "Avvisa nelle incursioni finché non hai alcun bonus del cibo. Conta ogni cibo con bonus. In combattimento il gioco nasconde i tuoi effetti, quindi l'avviso aspetta la fine dello scontro."
 L["Warns in raids while a weapon carries no weapon buff. Every sharpening stone, weightstone and oil counts, your shaman enchant does not."] = "Avvisa nelle incursioni finché un'arma non ha alcun potenziamento. Conta ogni cote, pietra per appesantire e olio, il tuo incanto da sciamano no."
 L["Warns in raids while your weapon carries no oil: wizard oil for damage, mana oil for healing."] = "Avvisa nelle incursioni finché la tua arma non ha olio: olio da mago per i danni, olio di mana per le cure."
+
+-- 2.79.2: weapon buff everywhere
+L["Weapon buff supply"] = "Scorta di potenziamenti arma"
+L["Buy weapon buffs!"] = "Compra potenziamenti per l'arma!"
+L["Warns only in dungeons, raids, battlegrounds and arenas, for example about a missing weapon buff."] = "Avvisa solo in spedizioni, incursioni, campi di battaglia e arene, ad esempio di un potenziamento arma mancante."
+
+-- 2.79.2: weapon buff supply counts every kind
+L["With kinds picked by the button on the right, only those count and the scarcest one warns."] = "Con i tipi scelti con il pulsante a destra, contano solo quelli e avvisa il più scarso."
+
+-- 2.79.2: weapon buff supply counts shadow oil
+L["Counts the weapon buffs in your bags that go on your weapon: sharpening stones, weightstones, wizard oil or mana oil, whichever suits weapon and specialization. Shadow oil goes on every weapon and counts as well."] = "Conta i potenziamenti nelle tue borse adatti alla tua arma: pietre per affilare, pietre di bilanciamento, olio da mago o olio di mana, secondo arma e specializzazione. L'olio d'ombra va su ogni arma e conta anch'esso."

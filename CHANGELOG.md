@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.79.2
+- The weapon buff supply now counts shadow oil without ticking it: shadow oil goes on every
+  weapon, so whoever carries more of it than of the stones or oil that suit the weapon is
+  taken to use it. Before, an axe with shadow oil in the bags still asked for sharpening stones
+- "Weapon stone supply" is now called "Weapon buff supply". With nothing suitable in the bags
+  its warning says "Buy weapon buffs!"; with some left it names the kind that runs low
+- The "Weapon buff" warning always says "Apply a weapon buff!". Its picture still shows what
+  suits the weapon or the kind you picked
+
 ## 2.79.1
 - "Water Shield missing" (the blue orbs above your character) only appears when you have taken
   the Water Shield talent, and then instead of Lightning Shield. Before, the addon also took a
