@@ -1272,3 +1272,14 @@ L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  적
 L["Against a boss only from"] = "우두머리 상대 시 최소"
 L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "대상이 우두머리일 때는 범위 안의 적이 우두머리를 포함해 이 수 이상일 때만 알림이 나타납니다. 우두머리 하나에게는 마나 값을 못 하는 주문에 씁니다. 0이면 조건이 꺼집니다. 범위는 적 수에 설정한 범위입니다. 적 이름표가 켜져 있어야 합니다."
 L["  Against a boss only from %d enemies (target is a boss right now: %s)."] = "  우두머리 상대 시 적 %d명부터 (지금 대상이 우두머리: %s)."
+
+-- 2.79.5: reversed display and time left for missing, active and spell-ready alerts
+L["Reversed display"] = "반대로 표시"
+L["Turns the alert around. A \"missing\" alert shows while the aura is there, with the time it has left. An \"is active\" alert shows while the aura is missing. A \"spell ready\" alert shows while the spell is cooling down, with the time left of the cooldown. What only tells whether the spell is worth casting right now does not apply then: enough mana, the health of the target, the number of enemies, the lead time, the early refresh and the priority among the alerts."] = "알림을 뒤집습니다. \"없음\" 알림은 효과가 있는 동안 남은 시간과 함께 표시됩니다. \"활성화됨\" 알림은 효과가 없는 동안 표시됩니다. \"주문 준비됨\" 알림은 주문이 재사용 대기 중인 동안 남은 대기시간과 함께 표시됩니다. 지금 주문을 쓸 만한지만 알려 주는 조건은 이때 적용되지 않습니다: 충분한 마나, 대상의 생명력, 적의 수, 미리 표시 시간, 조기 갱신, 알림 간 우선순위."
+L["Shows below the graphic how long the aura still lasts. With the reversed display of a \"spell ready\" alert it is the time left of the cooldown."] = "효과가 얼마나 더 지속되는지 그래픽 아래에 표시합니다. \"주문 준비됨\" 알림을 반대로 표시할 때는 남은 재사용 대기시간입니다."
+L["The reversed display exists for \"missing\", \"is active\" and \"spell ready\" alerts only."] = "반대로 표시는 \"없음\", \"활성화됨\", \"주문 준비됨\" 알림에만 있습니다."
+L["  Reversed display: it shows while the aura is there, or while the spell is cooling down. Conditions on mana, target health, enemies and priority do not apply."] = "  반대로 표시: 효과가 있는 동안 또는 주문이 재사용 대기 중인 동안 표시됩니다. 마나, 대상 생명력, 적, 우선순위 조건은 적용되지 않습니다."
+L["     Reversed: invert (shows while the aura is there, or while the spell cools down), timer (time left below the graphic)"] = "     반대로: invert (효과가 있는 동안 또는 주문이 재사용 대기 중인 동안 표시), timer (그래픽 아래에 남은 시간)"
+L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "반대로 표시: 주문이 재사용 대기 중인 동안 남은 시간과 함께 표시됩니다."
+L["Reversed display: shows while the aura is there, with the time it has left."] = "반대로 표시: 효과가 있는 동안 남은 시간과 함께 표시됩니다."
+L["Reversed display: shows while the aura is missing."] = "반대로 표시: 효과가 없는 동안 표시됩니다."

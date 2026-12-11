@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.79.5
+- The discolored healing potions of WoW Forever count as healing potions: Lesser, plain,
+  Greater, Superior and Major Discolored Healing Potion, for the supply warning and for the
+  healing potion on the cooldown bar. The major one needs level 60
+- New: reversed display, for every "missing", "is active" and "spell ready" alert, built-in or
+  your own (checkbox "Reversed display" on the Conditions tab, or /sha set <alert> invert on).
+  A "missing" alert then shows while the aura is there, with the time it has left under the
+  graphic: Flame Shock only while it is on the target. An "is active" alert shows while the aura
+  is missing. A "spell ready" alert shows while the spell is cooling down, with the time left of
+  the cooldown
+- Reversed, an alert only tells what is running: enough mana, the health of the target, the
+  number of enemies, lead time, early refresh and the priority among the alerts do not apply,
+  and no key is shown on the graphic
+- "Time left below the graphic" on the Graphics tab switches the number off again
+
 ## 2.79.4
 - New condition "Against a boss only from N enemies" on the Conditions tab: while the target is a
   boss, the alert only shows with at least that many enemies in range, the boss included

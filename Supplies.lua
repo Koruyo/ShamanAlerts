@@ -47,13 +47,15 @@ local DRINKS = {
 -- Heiltränke
 local HEALING = {
 	{ 118, 1 }, -- Schwacher Heiltrank
-	{ 858, 3 }, -- Geringer Heiltrank
-	{ 2456, 5 }, { 4596, 5 }, -- Schwacher Verjüngungstrank, Verfärbter Heiltrank
-	{ 929, 12 }, -- Heiltrank
-	{ 1710, 21 }, -- Großer Heiltrank
-	{ 3928, 35 }, { 9144, 35 }, { 18839, 35 }, -- Überragender Heiltrank, Wildrankentrank, Gefechtsheiltrank
+	{ 858, 3 }, { 247239, 3 }, -- Geringer Heiltrank, Geringer verfärbter Heiltrank
+	{ 2456, 5 }, { 4596, 5 }, -- Schwacher Verjüngungstrank, Schwacher verfärbter Heiltrank
+	{ 929, 12 }, { 247240, 12 }, -- Heiltrank, Verfärbter Heiltrank
+	{ 1710, 21 }, { 247241, 21 }, -- Großer Heiltrank, Großer verfärbter Heiltrank
+	{ 3928, 35 }, { 9144, 35 }, { 18839, 35 }, { 247242, 35 }, -- Überragender Heiltrank, Wildrankentrank, Gefechtsheiltrank, Überragender verfärbter Heiltrank
 	{ 11951, 45 }, { 11952, 45 }, { 13446, 45 }, -- Peitscherwurzelknollen, Nachtdrachenodem, Erheblicher Heiltrank
 	{ 18253, 50 }, -- Erheblicher Verjüngungstrank
+	-- Die verfärbten Heiltränke von WoW Forever (Alchemie) zählen mit; der erhebliche verlangt Stufe 60.
+	{ 241650, 60 }, -- Erheblicher verfärbter Heiltrank
 	-- Nicht gezählt: Heilgebräue der Schlachtfelder (wirken nur dort).
 }
 

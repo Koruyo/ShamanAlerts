@@ -1924,12 +1924,18 @@ local function createFrame()
 			cur().icon = value
 			changed()
 		end, "stacks"), L["Also shows the icon of the buff with the number of stacks."])
+	-- Restzeit: bei "ist aktiv", umgekehrt auch bei "fehlt" (Aura) und "Zauber bereit" (Abklingzeit)
 	tip(addCheck(look, L["Time left below the graphic"], 0, -136,
 		function() return cur().timer end,
 		function(value)
 			cur().timer = value
 			changed()
-		end, "active"), L["Shows below the graphic how long the aura still lasts."])
+		end), L["Shows below the graphic how long the aura still lasts. With the reversed display of a \"spell ready\" alert it is the time left of the cooldown."]).visibleIf = function()
+			-- "ist aktiv" zeigt sie von sich aus, "fehlt" und "Zauber bereit" nur umgekehrt
+			local kind = selected.def.kind
+			if kind == "active" then return cur().invert ~= true end
+			return (kind == "missing" or kind == "ready") and cur().invert == true
+		end
 
 	local displayButton = tip(addButton(look, "", 292, 0, -172, function()
 		cur().display = cur().display == "icon" and "texture" or "icon"
@@ -2256,6 +2262,16 @@ local function createFrame()
 	stackNote.kind = "stacks"
 	widgets[#widgets + 1] = stackNote
 	left:add(stackNote, 34, 0, 6)
+	left:add(tip(addCheck(rules, L["Reversed display"], 0, 0,
+		function() return cur().invert == true end,
+		function(value)
+			cur().invert = value
+			selected.shownAt = nil
+			ns.RefreshOptions() -- die Restzeit auf der Seite "Aussehen" gibt es nur passend dazu
+			changed()
+		end), L["Turns the alert around. A \"missing\" alert shows while the aura is there, with the time it has left. An \"is active\" alert shows while the aura is missing. A \"spell ready\" alert shows while the spell is cooling down, with the time left of the cooldown. What only tells whether the spell is worth casting right now does not apply then: enough mana, the health of the target, the number of enemies, the lead time, the early refresh and the priority among the alerts."]), CHECK).visibleIf = function()
+			return ns.INVERTIBLE[selected.def.kind] == true
+		end
 	left:add(tip(addCheck(rules, L["Show in combat only"], 0, 0,
 		function() return cur().combatOnly end,
 		function(value)
@@ -3914,6 +3930,12 @@ function ns.RefreshOptions(relocate)
 		if pattern and name then sentence = (pattern:gsub("%%s", (name:gsub("%%", "%%%%")))) end
 		-- das Feuertotem: nur für Schamanen, die Feuertotems stellen; mit "nur bei genug Mana" fragt es nach dem Mana für das Totem
 		if sentence and kind == "totem" and def.element == 1 then sentence = sentence .. " " .. L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] end
+	end
+	-- Umgekehrte Anzeige: ein Satz je Art, für eingebaute und eigene Alarme gleich
+	if ns.inverted(selected) then
+		sentence = kind == "ready" and L["Reversed display: shows while the spell is cooling down, with the time it has left."]
+			or kind == "missing" and L["Reversed display: shows while the aura is there, with the time it has left."]
+			or L["Reversed display: shows while the aura is missing."]
 	end
 	view.desc:SetText(sentence or KIND_DESCRIPTIONS[kind] or "")
 	for _, button in ipairs(view.tabs) do

@@ -1445,7 +1445,8 @@ local CUSTOM_DEFAULTS = {
 	refresh = 0, -- nur bei "fehlt": schon anzeigen, wenn die Aura nur noch so viele Sekunden läuft
 	auraDuration = 0, -- Laufzeit der Aura in Sekunden, für die eigene Uhr (0 = unbekannt)
 	minHealth = 0,
-	timer = true, -- Restzeit unter der Grafik (nur bei "ist aktiv")
+	timer = true, -- Restzeit unter der Grafik: bei "ist aktiv", umgekehrt auch bei "fehlt" und "Zauber bereit"
+	invert = false, -- umgekehrte Anzeige: "fehlt" zeigt, solange die Aura da ist, "Zauber bereit", solange er abklingt
 	auraName = "",
 	spellIDs = {},
 	blockedIDs = {}, -- von Hand entfernte IDs: werden nicht wieder gelernt
@@ -1453,6 +1454,7 @@ local CUSTOM_DEFAULTS = {
 }
 
 local CUSTOM_KINDS = { "active", "missing", "stacks", "ready" }
+local INVERTIBLE_KINDS = { missing = true, active = true, ready = true } -- Arten mit umgekehrter Anzeige
 local KIND_NAMES = { active = L["Is active"], missing = L["Missing"], stacks = L["From X stacks"], ready = L["Spell ready"], weapon = L["Weapon"], totem = L["Totem"] }
 
 -- Alarme, die das Addon mit eigenen Frames zeigt und selbst ein- und ausblendet
@@ -1483,6 +1485,11 @@ end
 -- Jeder Alarm lässt sich auf Spezialisierungen beschränken ("" = in jeder)
 -- und außer Angriffsreichweite blasser zeigen.
 for _, def in ipairs(ALERT_DEFS) do
+	-- 2.79.5: umgekehrte Anzeige, dazu die Restzeit auch bei "fehlt" und "Zauber bereit" (sie zählt nur umgekehrt)
+	if INVERTIBLE_KINDS[def.kind] then
+		if def.defaults.invert == nil then def.defaults.invert = false end
+		if def.defaults.timer == nil then def.defaults.timer = true end
+	end
 	if def.defaults.specs == nil then def.defaults.specs = "" end
 	if def.defaults.reachDim == nil then def.defaults.reachDim = false end
 end
@@ -2350,8 +2357,27 @@ end
 -- noch wenige Sekunden läuft. Die Restzeit verrät das Spiel im Kampf nicht,
 -- deshalb stoppt das Addon selbst mit: Die Uhr startet, sobald der Spieler den
 -- Zauber des Alarms wirkt, und läuft so lange, wie die Aura dauert.
+-- Umgekehrte Anzeige (2.79.5): Ein Fehlt-Alarm zeigt sich, solange die Aura da ist, ein "ist aktiv"-Alarm,
+-- solange sie fehlt, ein "Zauber bereit"-Alarm, solange der Zauber abklingt. Was sagt, ob sich der Zauber
+-- gerade lohnt oder wirken lässt (Mana, Leben des Ziels, Gegnerzahl, Rangfolge), gilt dann nicht.
+ns.INVERTIBLE = INVERTIBLE_KINDS
+function ns.inverted(alert)
+	return alert.s.invert == true and INVERTIBLE_KINDS[alert.def.kind] == true
+end
+-- Zeigt der Aura-Alarm, solange die Aura da ist? Dann kann er ihre Restzeit zeigen.
+function ns.showsPresent(alert)
+	return (alert.def.kind == "active") ~= ns.inverted(alert)
+end
+-- Zeigt der Alarm eine Restzeit: die der Aura oder, umgekehrt bei "Zauber bereit", die der Abklingzeit?
+function ns.showsTimer(alert)
+	local kind = alert.def.kind
+	if not alert.s.timer then return false end
+	if kind == "ready" then return ns.inverted(alert) end
+	return (kind == "active" or kind == "missing") and ns.showsPresent(alert)
+end
+
 local function refreshSeconds(alert)
-	if alert.def.kind ~= "missing" then return 0 end
+	if alert.def.kind ~= "missing" or ns.inverted(alert) then return 0 end
 	local seconds, duration = alert.s.refresh or 0, alert.s.auraDuration or 0
 	if seconds <= 0 or duration <= 0 then return 0 end
 	return seconds
@@ -2435,6 +2461,7 @@ function ns.hotkeySpells(alert)
 		return nil, { [id] = true }
 	end
 	if kind ~= "ready" and kind ~= "missing" then return nil end
+	if ns.inverted(alert) then return nil end -- zeigt, was läuft, und fordert zu nichts auf
 	return auraNames(alert), alert.s.spellIDs
 end
 
@@ -2482,7 +2509,7 @@ end
 local function buildPresence(alert)
 	local settings = alert.s
 	local size = settings.size
-	local active = alert.def.kind == "active"
+	local active = ns.showsPresent(alert) -- "ist aktiv", oder "fehlt" mit umgekehrter Anzeige
 	local axis = AnchorUtil and AnchorUtil.FlowLayoutAxis and AnchorUtil.FlowLayoutAxis.Horizontal
 	if axis == nil then error(L["AnchorUtil.FlowLayoutAxis is missing in this client"]) end
 
@@ -2586,7 +2613,7 @@ local function buildPresence(alert)
 
 	-- Restzeit: Ein eigener Container mit einem AuraButton je Kopie. Das Spiel
 	-- schreibt die herunterzählende Zeit selbst in den Text unter der Grafik.
-	if active and settings.timer then
+	if ns.showsTimer(alert) then
 		local timers = CreateFrame("AuraContainer", nil, UIParent, CONTAINER_TEMPLATE)
 		table.insert(alert.current.containers, timers)
 		alert.current.timers = timers
@@ -2638,7 +2665,7 @@ local function buildPlain(alert)
 		-- Feuertotem-Hinweis: eine zweite Grafik an derselben Stelle, die statt
 		-- der gewöhnlichen erscheint, solange kein Feuertotem steht.
 		local hintArt = TEXTURES.wow_sha_totemfire or TEXTURES.art_totem_fire -- seit 2.78.6 das Magmatotem
-		if settings.totemHint and alert.def.kind == "ready" and hintArt then
+		if settings.totemHint and alert.def.kind == "ready" and hintArt and not ns.inverted(alert) then
 			local hint = CreateFrame("Frame", nil, wrap)
 			hint:SetAllPoints(lead)
 			hint:EnableMouse(false)
@@ -2654,12 +2681,66 @@ local function buildPlain(alert)
 			alert.current.hints = alert.current.hints or {}
 			table.insert(alert.current.hints, hint)
 		end
+		-- Umgekehrt bei "Zauber bereit": Die Abklingzeit zählt das Spiel als Zahl unter der Grafik herunter.
+		if alert.def.kind == "ready" and ns.showsTimer(alert) then
+			-- Der Rahmen liegt über der Grafik und zeichnet selbst nichts; seine Zahl rückt unter die Grafik.
+			-- Gibt der Client die Zahl nicht her, bleibt sie in der Mitte der Grafik stehen.
+			local cooldown = CreateFrame("Cooldown", nil, visual, "CooldownFrameTemplate")
+			cooldown:SetAllPoints(visual)
+			cooldown:EnableMouse(false)
+			for _, switch in ipairs({ "SetDrawSwipe", "SetDrawEdge", "SetDrawBling", "SetHideCountdownNumbers" }) do
+				if cooldown[switch] then pcall(cooldown[switch], cooldown, false) end
+			end
+			pcall(function()
+				local text = cooldown.GetCountdownFontString and cooldown:GetCountdownFontString()
+				if not text and cooldown.GetRegions then
+					for _, region in ipairs({ cooldown:GetRegions() }) do
+						if not text and region and region.GetObjectType and region:GetObjectType() == "FontString" then text = region end
+					end
+				end
+				if not text then return end
+				text:ClearAllPoints()
+				text:SetPoint("TOP", visual, "BOTTOM", 0, -2)
+				applyFont(text, db.font.timerSize)
+			end)
+			alert.current.cooldowns = alert.current.cooldowns or {}
+			table.insert(alert.current.cooldowns, cooldown)
+		end
 		table.insert(alert.current.frames, lead)
 		table.insert(alert.current.leads, lead)
 		table.insert(alert.current.visuals, visual)
 		ns.attachHotkey(visual)
 	end
 	alert.current.visual = alert.current.visuals[1]
+end
+
+-- Gibt den Zahlen unter einem umgekehrten "Zauber bereit"-Alarm die laufende Abklingzeit. Die Restzeit
+-- ist im Kampf geheim; das Dauer-Objekt des Spiels geht deshalb ungelesen an die Anzeige.
+function ns.updateCooldownTimers(alert, show)
+	local cooldowns = alert.current and alert.current.cooldowns
+	if not cooldowns then return end
+	local id = show and ns.readySpellOf(alert) or nil
+	local duration, start, length
+	if id then
+		local getDuration = C_Spell and C_Spell.GetSpellCooldownDuration
+		if getDuration then
+			local ok, value = pcall(getDuration, id)
+			if ok and value ~= nil then duration = value end
+		end
+		if not duration and C_Spell and C_Spell.GetSpellCooldown then
+			local ok, info = pcall(C_Spell.GetSpellCooldown, id)
+			if ok and type(info) == "table" and not isSecret(info) then start, length = info.startTime, info.duration end
+		end
+	end
+	for _, cooldown in ipairs(cooldowns) do
+		if duration and cooldown.SetCooldownFromDurationObject then
+			pcall(cooldown.SetCooldownFromDurationObject, cooldown, duration)
+		elseif start ~= nil and length ~= nil then
+			pcall(cooldown.SetCooldown, cooldown, start, length)
+		else
+			pcall(cooldown.Clear, cooldown)
+		end
+	end
 end
 
 -- Die Waffenverzauberungen des Schamanen. Welche auf der Waffe liegt, verrät
@@ -2847,6 +2928,8 @@ local function partnerOf(alert)
 	local partner = alerts[key]
 	if not partner or partner == alert or not partner.s.enabled or not classOK(partner) then return nil end
 	if partner.def.kind ~= "missing" and not PLAIN_KINDS[partner.def.kind] then return nil end
+	-- Umgekehrt zeigen beide nur, was läuft: Dann gibt es keinen Vorrang.
+	if ns.inverted(alert) or ns.inverted(partner) then return nil end
 	return partner
 end
 
@@ -3068,6 +3151,7 @@ local function readySpell(alert)
 	alert.readySpell = found
 	return found or nil
 end
+ns.readySpellOf = readySpell
 
 -- Ist der Zauber bereit, also nicht in einer echten Abklingzeit? Die globale
 -- Abklingzeit zählt nicht. Das Spiel verrät dafür zwei einfache Ja/Nein-Werte,
@@ -3483,7 +3567,7 @@ end
 -- mehr, und der Ausschnitt gäbe die Grafik in jedem Fall frei. Deshalb zählt hier
 -- die eigene Uhr: Nachblenden nur, wenn die Aura nach ihr nicht auf dem Ziel lag.
 function ns.fadeHonest(alert)
-	if alert.def.kind ~= "missing" or alert.def.unit ~= "target" then return true end
+	if alert.def.kind ~= "missing" or alert.def.unit ~= "target" or ns.inverted(alert) then return true end
 	-- Das Ziel steht noch (nur der Kampf ist vorbei): Der Ausschnitt stimmt weiter.
 	if plain(UnitExists("target"), false) and not plain(UnitIsDeadOrGhost("target"), false) then return true end
 	local duration = alert.s.auraDuration or 0
@@ -3927,7 +4011,9 @@ end
 local function applyHealthGate(alert)
 	local visuals = alert.current and alert.current.visuals
 	if not visuals or #visuals == 0 then return end
-	local curve = healthCurve(alert)
+	-- Umgekehrt gelten die Schwellen für Leben und Mana nicht.
+	local inverted = ns.inverted(alert)
+	local curve = not inverted and healthCurve(alert) or nil
 	-- Bei einem Boss gilt die Schwelle auf Wunsch nicht ("bossAlways").
 	if curve and alert.s.bossAlways and targetIsBoss() then curve = nil end
 	local alpha = 1
@@ -3937,7 +4023,7 @@ local function applyHealthGate(alert)
 	end
 	-- Die Mana-Schwelle gibt es nur bei Alarmen auf den Schamanen selbst; dort
 	-- gibt es keine Lebens-Schwelle, die beiden kommen sich also nicht in die Quere.
-	local mana = ns.manaCurve(alert)
+	local mana = not inverted and ns.manaCurve(alert) or nil
 	if mana then
 		local ok, value = pcall(UnitPowerPercent, "player", 0, true, mana) -- 0 = Mana
 		if ok and value ~= nil then alpha = value end
@@ -4012,6 +4098,7 @@ local standsBehind -- gleich darunter definiert
 
 local function claimsPriority(other, depth)
 	if not other.s.enabled or not classOK(other) or not other.current then return false end
+	if ns.inverted(other) then return false end -- zeigt nur, was läuft
 	if not partnerWants(other) then return false end
 	if other.def.kind == "missing" then
 		-- Ohne bekannte Laufzeit lässt sich nicht mitstoppen: dann kein Vorrang.
@@ -4041,6 +4128,7 @@ end
 
 function standsBehind(alert, depth)
 	depth = depth or 0
+	if ns.inverted(alert) then return false end -- umgekehrt steht er hinter keinem zurück
 	if depth == 0 and not alert.s.needCasting then
 		for _, other in ipairs(alerts) do
 			if other ~= alert and other.s.castFirst and ns.castPriority(other) then
@@ -4211,7 +4299,9 @@ function conditionMet(alert)
 	end
 	-- Feuertotem-Hinweis: Ohne Feuertotem ist die Feuernova nicht wirkbar. Genau dann soll das Totem-Bild erscheinen.
 	local hintTotem = alert.current ~= nil and alert.current.hints ~= nil and ns.Totems ~= nil and ns.Totems.IsActive(1) == false
-	if alert.s.needUsable and spellUsable(alert, hintTotem) == false then return false end
+	-- Umgekehrte Anzeige: Was nur sagt, ob sich der Zauber gerade wirken lässt oder lohnt, gilt nicht.
+	local inverted = ns.inverted(alert)
+	if alert.s.needUsable and not inverted and spellUsable(alert, hintTotem) == false then return false end
 	-- Wer je ein Feuertotem gestellt hat, nutzt sie: Nur dann erinnert der Hinweis daran. Wer nie eines
 	-- stellt, sähe sonst in jedem Kampf ein Totem-Bild, das er nicht zuordnen kann.
 	local fireAlert = alert.def.kind == "totem" and alert.def.element == 1
@@ -4224,7 +4314,7 @@ function conditionMet(alert)
 	if not ns.specAllows(alert) then return false end
 	-- Die Aggro-Bedingung gilt nur im Kampf. Außerhalb darf der Alarm ans Nachbuffen erinnern.
 	if alert.s.needAggro and combat and hasAggro() == false then return false end
-	local ready = alert.def.kind == "ready"
+	local ready = alert.def.kind == "ready" and not inverted
 	if alert.def.unit == "target" or (ready and alert.s.needTarget) then
 		if not plain(UnitExists("target"), true) then return false end
 		if plain(UnitIsDeadOrGhost("target"), false) then return false end
@@ -4279,18 +4369,22 @@ local function updateAlert(alert)
 		local kind = alert.def.kind
 		-- Hängt die Anzeige an einer Abklingzeit? Immer bei "Zauber bereit",
 		-- bei Fehlt-Alarmen auf Wunsch (Flammenschock während der Schock-Abklingzeit).
-		local timed = kind == "ready" or (kind == "missing" and alert.s.needReady == true)
+		local inverted = ns.inverted(alert)
+		local timed = kind == "ready" or (kind == "missing" and alert.s.needReady == true and not inverted)
 		local ready
 		if timed then ready = spellReady(alert) end
 		-- Mit Vorlaufzeit bleibt die Grafik auch während der Abklingzeit
 		-- "eingeblendet"; sichtbar macht sie dann erst die Deckkraft.
-		local cooling = timed and ready == false and (alert.s.lead or 0) > 0
+		local cooling = timed and ready == false and (alert.s.lead or 0) > 0 and not inverted
 		local met = conditionMet(alert)
 		-- Was außer den Bedingungen gelten muss: Waffe unverzaubert, Zauber bereit oder in der Vorlaufzeit.
 		local own = kind ~= "weapon" or (alert.weaponMissing == true and not ns.weaponCovered(alert))
 		-- Totem-Alarm: kein Totem dieses Elements steht; verrät das Spiel es nicht, bleibt er still
 		if kind == "totem" then own = ns.Totems ~= nil and ns.Totems.IsActive(alert.def.element) == false end
-		if kind == "ready" then
+		if kind == "ready" and inverted then
+			-- umgekehrt: nur solange der Zauber wirklich abklingt (verrät das Spiel es nicht, bleibt er still)
+			own = own and ready == false
+		elseif kind == "ready" then
 			own = own and (ready == true or cooling)
 		elseif timed then
 			-- Verrät das Spiel die Abklingzeit nicht, warnt der Alarm wie bisher.
@@ -4324,7 +4418,7 @@ local function updateAlert(alert)
 		-- wieder, wenn ihr Anlass zwischendurch weg war (der Zauber gewirkt wurde und
 		-- erneut bereit ist). Das geht bei den Alarmen, die das Addon selbst schaltet.
 		local limit = ns.SHOW_FOR_KINDS[kind] and (tonumber(alert.s.showFor) or 0) or 0
-		if limit > 0 and show and not behindDim and (kind ~= "ready" or ready == true) then
+		if limit > 0 and show and not behindDim and (kind ~= "ready" or ready == true or inverted) then
 			local now = GetTime and GetTime() or 0
 			if not alert.shownAt then
 				alert.shownAt = now
@@ -4390,6 +4484,7 @@ local function updateAlert(alert)
 			pcall(timers.SetEnabled, timers, show)
 			pcall(show and timers.Show or timers.Hide, timers)
 		end
+		if alert.current.cooldowns then ns.updateCooldownTimers(alert, show) end
 	end
 end
 
@@ -5249,6 +5344,12 @@ local FIELDS = {
 	mainimbue = function(alert, text) return ns.setImbue(alert, "mainImbue", text) end,
 	offimbue = function(alert, text) return ns.setImbue(alert, "offImbue", text) end,
 	timer = booleanField("timer"),
+	invert = function(alert, text)
+		if not INVERTIBLE_KINDS[alert.def.kind] then return false, L["The reversed display exists for \"missing\", \"is active\" and \"spell ready\" alerts only."] end
+		alert.s.invert = toBoolean(text, alert.s.invert)
+		alert.shownAt = nil
+		return true
+	end,
 	needusable = booleanField("needUsable"),
 	needaggro = booleanField("needAggro"),
 	needplayer = function(alert, text)
@@ -5755,6 +5856,7 @@ local function printStatus(rest)
 					if (settings.manaEnemies or 0) > 0 then msg(L["  From %d enemies the mana minimum does not apply (right now: %s)."], settings.manaEnemies, yesNo(lifted)) end
 				end
 			end
+			if ns.inverted(alert) then msg(L["  Reversed display: it shows while the aura is there, or while the spell is cooling down. Conditions on mana, target health, enemies and priority do not apply."]) end
 			if alert.def.kind == "missing" then
 				local ready = spellReady(alert)
 				msg(L["  Not during the cooldown: %s (ready right now: %s), lead time %.1f s."],
@@ -5796,6 +5898,7 @@ local function printHelp()
 	print(L["  /sha set <alert> <field> <value> - e.g. /sha set maelstrom threshold 4"])
 	print(L["     Fields: enabled, threshold, size, alpha, texture, color, additive, pulse, icon, combatonly, needusable, needaggro, needplayer, noplayer, needtarget, needrange, needenemies, minenemies, enemyrange, needfiretotem, needcasting, castfirst, needready, lead, refresh, duration, yieldto, behind, placelike, minhealth, minmana, maxmana, bossalways, specs, reachdim, needreach, totemhint, offhand, mainimbue, offimbue, sound, soundfile, name"])
 	print(L["     Display: display (icon, texture), iconzoom, iconborder, bordercolor, iconspell (spell ID, name, path or auto)"])
+	print(L["     Reversed: invert (shows while the aura is there, or while the spell cools down), timer (time left below the graphic)"])
 	print(L["     Layout: layout (center, bottom, top, left, right, sides, topbottom, around), count, distance, spread, rotate, angle, flip, perstack, x, y"])
 	print(L["  /sha id <alert> <aura ID|-aura ID|reset> - add an aura ID, remove one (with a minus) or reset the IDs"])
 	print(L["  /sha new [title] - create your own alert; /sha delete <alert> - delete one of your own alerts"])
@@ -5950,7 +6053,7 @@ end
 -- Baut alles neu auf, was Text zeigt: Totem-Leiste, Restzeit, Stapelzahl.
 local function refreshTexts()
 	for _, alert in ipairs(alerts) do
-		local shows = (alert.def.kind == "active" and alert.s.timer) or (alert.def.kind == "stacks" and alert.s.icon)
+		local shows = ns.showsTimer(alert) or (alert.def.kind == "stacks" and alert.s.icon)
 		if shows and alert.current then flushBuild(alert) end
 	end
 	if ns.Totems then ns.Totems.Apply() end

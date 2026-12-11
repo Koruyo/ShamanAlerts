@@ -1276,3 +1276,14 @@ L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  敵
 L["Against a boss only from"] = "對首領時至少"
 L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "目標是首領時，只有範圍內的敵人（含首領）達到這個數量才顯示提醒：用於對單個首領不值得耗魔的法術。0 表示關閉此條件。範圍與敵人數量所設的範圍相同。需要開啟敵方名條。"
 L["  Against a boss only from %d enemies (target is a boss right now: %s)."] = "  對首領時敵人至少 %d 個（目前目標是首領：%s）。"
+
+-- 2.79.5: reversed display and time left for missing, active and spell-ready alerts
+L["Reversed display"] = "反向顯示"
+L["Turns the alert around. A \"missing\" alert shows while the aura is there, with the time it has left. An \"is active\" alert shows while the aura is missing. A \"spell ready\" alert shows while the spell is cooling down, with the time left of the cooldown. What only tells whether the spell is worth casting right now does not apply then: enough mana, the health of the target, the number of enemies, the lead time, the early refresh and the priority among the alerts."] = "把提醒反過來。「缺少」提醒在光環存在時顯示，並帶剩餘時間。「啟動中」提醒在光環缺少時顯示。「法術就緒」提醒在法術冷卻期間顯示，並帶冷卻剩餘時間。只說明現在是否值得施放該法術的條件此時不生效：足夠的法力、目標生命值、敵人數量、提早時間、提前更新以及提醒之間的優先順序。"
+L["Shows below the graphic how long the aura still lasts. With the reversed display of a \"spell ready\" alert it is the time left of the cooldown."] = "在圖形下方顯示光環還會持續多久。「法術就緒」提醒反向顯示時，顯示的是冷卻剩餘時間。"
+L["The reversed display exists for \"missing\", \"is active\" and \"spell ready\" alerts only."] = "反向顯示僅適用於「缺少」、「啟動中」和「法術就緒」提醒。"
+L["  Reversed display: it shows while the aura is there, or while the spell is cooling down. Conditions on mana, target health, enemies and priority do not apply."] = "  反向顯示：光環存在或法術冷卻期間顯示。法力、目標生命值、敵人和優先順序的條件不生效。"
+L["     Reversed: invert (shows while the aura is there, or while the spell cools down), timer (time left below the graphic)"] = "     反向：invert（光環存在或法術冷卻期間顯示），timer（圖形下方顯示剩餘時間）"
+L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "反向顯示：法術冷卻期間顯示，並帶剩餘時間。"
+L["Reversed display: shows while the aura is there, with the time it has left."] = "反向顯示：光環存在時顯示，並帶剩餘時間。"
+L["Reversed display: shows while the aura is missing."] = "反向顯示：光環缺少時顯示。"
