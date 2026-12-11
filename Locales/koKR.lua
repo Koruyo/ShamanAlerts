@@ -1267,3 +1267,8 @@ L["No mana minimum from"] = "마나 하한 해제 기준"
 L["%d enemies"] = "적 %d명"
 L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "주변의 적이 이 수 이상이면 \"자신의 마나 최소\"가 적용되지 않습니다. 무리를 상대로는 주문이 마나 값을 더 빨리 합니다. 0이면 적의 수와 관계없이 마나 하한이 유지됩니다. 범위는 이 탭의 적 수 범위와 같습니다. 적 이름표가 켜져 있어야 합니다."
 L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  적 %d명부터 마나 하한이 적용되지 않습니다 (지금: %s)."
+
+-- Gegen einen Boss erst ab einer Gegnerzahl
+L["Against a boss only from"] = "우두머리 상대 시 최소"
+L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "대상이 우두머리일 때는 범위 안의 적이 우두머리를 포함해 이 수 이상일 때만 알림이 나타납니다. 우두머리 하나에게는 마나 값을 못 하는 주문에 씁니다. 0이면 조건이 꺼집니다. 범위는 적 수에 설정한 범위입니다. 적 이름표가 켜져 있어야 합니다."
+L["  Against a boss only from %d enemies (target is a boss right now: %s)."] = "  우두머리 상대 시 적 %d명부터 (지금 대상이 우두머리: %s)."

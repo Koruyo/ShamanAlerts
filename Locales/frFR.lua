@@ -1254,3 +1254,8 @@ L["No mana minimum from"] = "Sans seuil de mana à partir de"
 L["%d enemies"] = "%d ennemis"
 L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "À partir de ce nombre d'ennemis à portée, « Mana propre au moins » ne s'applique plus : contre un groupe, le sort vaut plus vite son mana. 0 garde le seuil de mana quel que soit le nombre d'ennemis. La portée est celle du nombre d'ennemis de cet onglet. Les barres de nom ennemies doivent être activées."
 L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  À partir de %d ennemis, le seuil de mana ne s'applique pas (en ce moment : %s)."
+
+-- Gegen einen Boss erst ab einer Gegnerzahl
+L["Against a boss only from"] = "Contre un boss seulement à partir de"
+L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Quand votre cible est un boss, l'alerte n'apparaît qu'avec au moins ce nombre d'ennemis à portée, boss compris : pour un sort qui ne vaut pas son mana sur un boss seul. 0 désactive la condition. La portée est celle réglée pour le nombre d'ennemis. Les barres de nom ennemies doivent être activées."
+L["  Against a boss only from %d enemies (target is a boss right now: %s)."] = "  Contre un boss seulement à partir de %d ennemis (la cible est un boss en ce moment : %s)."

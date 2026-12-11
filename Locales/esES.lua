@@ -1260,3 +1260,8 @@ L["No mana minimum from"] = "Sin mínimo de maná desde"
 L["%d enemies"] = "%d enemigos"
 L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "A partir de esta cantidad de enemigos en el radio, «Maná propio como mínimo» deja de aplicarse: contra un grupo el hechizo compensa antes su maná. 0 mantiene el mínimo de maná contra cualquier número de enemigos. El radio es el del número de enemigos de esta pestaña. Para ello deben estar activadas las placas de nombre enemigas."
 L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  Desde %d enemigos no se aplica el mínimo de maná (ahora mismo: %s)."
+
+-- Gegen einen Boss erst ab einer Gegnerzahl
+L["Against a boss only from"] = "Contra un jefe solo desde"
+L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Mientras tu objetivo sea un jefe, la alerta solo aparece con al menos esta cantidad de enemigos en el radio, jefe incluido: para un hechizo que no compensa su maná contra un jefe solo. 0 desactiva la condición. El radio es el fijado para el número de enemigos. Para ello deben estar activadas las placas de nombre enemigas."
+L["  Against a boss only from %d enemies (target is a boss right now: %s)."] = "  Contra un jefe solo desde %d enemigos (el objetivo es un jefe ahora mismo: %s)."

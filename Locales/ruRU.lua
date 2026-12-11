@@ -1266,3 +1266,8 @@ L["No mana minimum from"] = "Без порога маны начиная с"
 L["%d enemies"] = "%d противников"
 L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "Начиная с такого числа противников в радиусе условие «Своя мана не менее» не действует: против группы заклинание окупает ману быстрее. 0 оставляет порог маны при любом числе противников. Радиус тот же, что у числа противников на этой вкладке. Для этого должны быть включены индикаторы здоровья противников."
 L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  От %d противников порог маны не действует (сейчас: %s)."
+
+-- Gegen einen Boss erst ab einer Gegnerzahl
+L["Against a boss only from"] = "Против босса только от"
+L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Пока ваша цель — босс, оповещение появляется только при таком числе противников в радиусе, включая босса: для заклинания, которое на одном боссе не окупает ману. 0 отключает условие. Радиус тот же, что задан для числа противников. Для этого должны быть включены индикаторы здоровья противников."
+L["  Against a boss only from %d enemies (target is a boss right now: %s)."] = "  Против босса только от %d противников (цель сейчас босс: %s)."

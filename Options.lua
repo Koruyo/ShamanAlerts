@@ -2528,6 +2528,16 @@ local function createFrame()
 			return selected.def.unit == "player" and selected.def.kind == "ready" and (cur().minMana or 0) > 0
 	end
 	right:add(paired.ManaEnemies, SLIDER, 4, RISE)
+	paired.BossEnemies = tip(addSlider(rules, "BossEnemies", L["Against a boss only from"], 0, 0, 0, 10, 1,
+		function(value) return value == 0 and L["(off)"] or (L["%d enemies"]):format(value) end,
+		function() return cur().bossEnemies or 0 end,
+		function(value)
+			cur().bossEnemies = value
+			changed()
+		end),
+		L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."])
+	paired.BossEnemies.visibleIf = function() return selected.def.kind == "ready" end
+	right:add(paired.BossEnemies, SLIDER, 4, RISE)
 	paired.MinOwnHealth = tip(addSlider(rules, "MinOwnHealth", L["Own health at least"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().minOwnHealth or 0 end,

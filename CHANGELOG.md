@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.79.4
+- New condition "Against a boss only from N enemies" on the Conditions tab: while the target is a
+  boss, the alert only shows with at least that many enemies in range, the boss included
+- Fire Nova uses it from the factory with three enemies: on a boss alone it stays away and the
+  mana goes to the shocks and Stormstrike. Stored settings get it only where the mana minimum
+  still stands at the factory's 50 %
+
 ## 2.79.3
 - New condition "No mana minimum from N enemies" next to "Own mana at least": from that many
   enemies in range the mana minimum no longer applies, because against a group the spell is

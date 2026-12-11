@@ -1257,3 +1257,8 @@ L["No mana minimum from"] = "Senza minimo di mana da"
 L["%d enemies"] = "%d nemici"
 L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "Da questo numero di nemici nel raggio, «Mana proprio almeno» non vale più: contro un gruppo l'incantesimo ripaga prima il suo mana. 0 mantiene il minimo di mana contro qualsiasi numero di nemici. Il raggio è quello del numero di nemici in questa scheda. Le barre dei nomi nemiche devono essere attive."
 L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  Da %d nemici il minimo di mana non vale (in questo momento: %s)."
+
+-- Gegen einen Boss erst ab einer Gegnerzahl
+L["Against a boss only from"] = "Contro un boss solo da"
+L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Quando il tuo bersaglio è un boss, l'avviso appare solo con almeno questo numero di nemici nel raggio, boss compreso: per un incantesimo che su un boss da solo non vale il suo mana. 0 disattiva la condizione. Il raggio è quello impostato per il numero di nemici. Le barre dei nomi nemiche devono essere attive."
+L["  Against a boss only from %d enemies (target is a boss right now: %s)."] = "  Contro un boss solo da %d nemici (il bersaglio è un boss in questo momento: %s)."

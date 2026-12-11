@@ -1271,3 +1271,8 @@ L["No mana minimum from"] = "法力下限不生效：自"
 L["%d enemies"] = "%d 個敵人"
 L["From this many enemies in range, \"Own mana at least\" no longer applies: against a group the spell is worth its mana sooner. 0 keeps the mana minimum against any number of enemies. The range is the one of the enemy count on this tab. Enemy nameplates must be switched on for this."] = "範圍內敵人達到這個數量時，「自身法力不低於」不再生效：對付一群敵人時法術更值得耗魔。0 表示無論敵人多少都保留法力下限。範圍與本頁敵人數量的範圍相同。需要開啟敵方名條。"
 L["  From %d enemies the mana minimum does not apply (right now: %s)."] = "  敵人達到 %d 個時法力下限不生效（目前：%s）。"
+
+-- Gegen einen Boss erst ab einer Gegnerzahl
+L["Against a boss only from"] = "對首領時至少"
+L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "目標是首領時，只有範圍內的敵人（含首領）達到這個數量才顯示提醒：用於對單個首領不值得耗魔的法術。0 表示關閉此條件。範圍與敵人數量所設的範圍相同。需要開啟敵方名條。"
+L["  Against a boss only from %d enemies (target is a boss right now: %s)."] = "  對首領時敵人至少 %d 個（目前目標是首領：%s）。"
