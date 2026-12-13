@@ -1282,3 +1282,27 @@ L["     Reversed: invert (shows while the aura is there, or while the spell cool
 L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "Обратное отображение: показывается, пока заклинание восстанавливается, с оставшимся временем."
 L["Reversed display: shows while the aura is there, with the time it has left."] = "Обратное отображение: показывается, пока аура есть, с оставшимся временем."
 L["Reversed display: shows while the aura is missing."] = "Обратное отображение: показывается, пока ауры нет."
+
+-- 2.79.6: elemental shaman: switch target for Flame Shock, totem alerts with an enemy in range
+L["Flame Shock: switch target"] = "Огненный шок: сменить цель"
+L["Only with an enemy within %d yd"] = "Только при враге в пределах %d м"
+L["  Switch target: enemies within %d yd without your debuff by the addon's clock: %s (shows right now: %s)."] = "  Сменить цель: противники в пределах %d м без вашего эффекта по часам аддона: %s (показывается сейчас: %s)."
+
+-- 2.79.6: from N enemies an alert no longer stands back
+L["No standing back from"] = "Не уступать от"
+L["From this many enemies in range the alert no longer stands back behind the alerts of its priority: for a spell that moves to the front against a group, like Fire Nova. 0 switches this off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Начиная с такого числа противников в радиусе оповещение больше не уступает оповещениям своего приоритета: для заклинания, которое против группы выходит вперед, как Кольцо огня. 0 отключает это. Радиус тот же, что задан для числа противников. Индикаторы здоровья противников должны быть включены."
+L["  From %d enemies it does not stand back behind other alerts (right now: %s)."] = "  От %d противников не уступает другим оповещениям (сейчас: %s)."
+
+-- 2.79.6: at most N targets, Elemental from N enemies, fire totem radius for Elemental
+L["As Elemental only from"] = "В «Стихиях» только от"
+L["As an Elemental shaman the alert only shows with at least this many enemies in range: in the list of the sim Elemental casts Fire Nova against several enemies only. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "У шамана со специализацией «Стихии» оповещение показывается только при таком числе противников в радиусе: в списке симулятора «Стихии» применяют Кольцо огня только против нескольких противников. 0 отключает условие. Радиус тот же, что задан для числа противников. Индикаторы здоровья противников должны быть включены."
+L["On at most"] = "Не более чем на"
+L["(no limit)"] = "(без ограничения)"
+L["%d targets"] = "%d целях"
+L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."] = "Ваш эффект поддерживается не более чем на таком числе противников одновременно: пока столько других противников его несут, оповещение молчит, как и подсказка сменить цель. Аддон ориентируется на собственные часы ваших заклинаний и на индикаторы здоровья противников. 0 означает без ограничения."
+L["  As Elemental only from %d enemies (your specialization right now: %s)."] = "  В «Стихиях» только от %d противников (ваша специализация сейчас: %s)."
+L["  On at most %d targets (enemies carrying it right now by the addon's clock: %s)."] = "  Не более чем на %d целях (противники, несущие его сейчас по часам аддона: %s)."
+L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] = "В «Стихиях» достаточно противника в пределах 20 м: против одной цели симулятор ставит Тотем опаляющего пламени, который достает так далеко."
+
+-- 2.79.6: switch target, with the limit of targets
+L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "Показывается, пока на вашей цели уже висит ваш Огненный шок, а на другом противнике в радиусе его нет: переключитесь на него и наложите Огненный шок и там. Останавливается на числе целей, заданном для «Нет Огненного шока», по умолчанию три. Аддон ориентируется на собственные часы ваших заклинаний, а индикаторы здоровья противников должны быть включены."

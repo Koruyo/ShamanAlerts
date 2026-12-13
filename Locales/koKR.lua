@@ -1283,3 +1283,27 @@ L["     Reversed: invert (shows while the aura is there, or while the spell cool
 L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "반대로 표시: 주문이 재사용 대기 중인 동안 남은 시간과 함께 표시됩니다."
 L["Reversed display: shows while the aura is there, with the time it has left."] = "반대로 표시: 효과가 있는 동안 남은 시간과 함께 표시됩니다."
 L["Reversed display: shows while the aura is missing."] = "반대로 표시: 효과가 없는 동안 표시됩니다."
+
+-- 2.79.6: elemental shaman: switch target for Flame Shock, totem alerts with an enemy in range
+L["Flame Shock: switch target"] = "화염 충격: 대상 바꾸기"
+L["Only with an enemy within %d yd"] = "적이 %d미터 이내에 있을 때만"
+L["  Switch target: enemies within %d yd without your debuff by the addon's clock: %s (shows right now: %s)."] = "  대상 바꾸기: 애드온 시계 기준으로 %d미터 이내에 내 약화 효과가 없는 적: %s (지금 표시: %s)."
+
+-- 2.79.6: from N enemies an alert no longer stands back
+L["No standing back from"] = "양보하지 않음: 최소"
+L["From this many enemies in range the alert no longer stands back behind the alerts of its priority: for a spell that moves to the front against a group, like Fire Nova. 0 switches this off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "범위 안의 적이 이 수 이상이면 이 알림은 우선순위 앞의 알림에 더 이상 양보하지 않습니다: 불꽃 회오리처럼 무리를 상대로 앞으로 나오는 주문을 위한 설정입니다. 0은 끕니다. 범위는 적 수에 설정된 범위입니다. 적 이름표가 켜져 있어야 합니다."
+L["  From %d enemies it does not stand back behind other alerts (right now: %s)."] = "  적이 %d명 이상이면 다른 알림에 양보하지 않습니다 (지금: %s)."
+
+-- 2.79.6: at most N targets, Elemental from N enemies, fire totem radius for Elemental
+L["As Elemental only from"] = "정기 전문화일 때 최소"
+L["As an Elemental shaman the alert only shows with at least this many enemies in range: in the list of the sim Elemental casts Fire Nova against several enemies only. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "정기 주술사일 때는 범위 안에 적이 이 수 이상 있어야 알림이 표시됩니다: 시뮬레이터 목록에서 정기는 여러 적을 상대로만 불꽃 회오리를 씁니다. 0은 조건을 끕니다. 범위는 적 수에 설정된 범위입니다. 적 이름표가 켜져 있어야 합니다."
+L["On at most"] = "최대"
+L["(no limit)"] = "(제한 없음)"
+L["%d targets"] = "대상 %d명"
+L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."] = "내 약화 효과를 동시에 최대 이 수의 적에게만 유지합니다: 이미 그만큼의 다른 적에게 걸려 있으면 알림과 대상 바꾸기 안내가 나오지 않습니다. 애드온은 내 주문 시전을 잰 자체 시계와 적 이름표를 따릅니다. 0은 제한 없음입니다."
+L["  As Elemental only from %d enemies (your specialization right now: %s)."] = "  정기 전문화일 때는 적 %d명 이상부터 (지금 전문화: %s)."
+L["  On at most %d targets (enemies carrying it right now by the addon's clock: %s)."] = "  최대 대상 %d명 (애드온 시계 기준으로 지금 걸려 있는 적: %s)."
+L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] = "정기 전문화일 때는 20미터 이내의 적 하나면 충분합니다: 적이 하나일 때 시뮬레이터는 그만큼 닿는 불타는 토템을 세웁니다."
+
+-- 2.79.6: switch target, with the limit of targets
+L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "대상에게 이미 내 화염 충격이 있고 범위 안의 다른 적에게는 없는 동안 표시됩니다: 그 적으로 대상을 바꾸어 화염 충격을 거세요. \"화염 충격 없음\"에 설정된 대상 수(기본 3)에서 멈춥니다. 애드온은 내 주문 시전을 잰 자체 시계를 따르며, 적 이름표가 켜져 있어야 합니다."

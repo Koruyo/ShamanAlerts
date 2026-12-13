@@ -534,6 +534,7 @@ local ALERT_DEFS = {
 			talentDuration = 0, -- die Laufzeit, die zuletzt aus den Talenten gelesen wurde (0 = noch nie)
 			minHealth = 50, -- nur warnen, wenn das Ziel noch so viel Prozent Leben hat
 			bossAlways = true, -- bei einem Boss gilt diese Schwelle nicht: Fehlt der Flammenschock, wird er immer vorgeschlagen
+			maxTargets = 3, -- seit 2.79.6: höchstens auf drei Zielen zugleich, wie in den Listen der Sim (multidot max_dots=3)
 			auraName = L["Flame Shock"],
 			-- Alle Ränge auf Forever, dazu die Retail-ID
 			spellIDs = { [8050] = true, [8052] = true, [8053] = true, [10447] = true, [10448] = true, [29228] = true, [188389] = true },
@@ -694,6 +695,8 @@ local ALERT_DEFS = {
 			needCasting = false, -- nur solange das Ziel etwas Unterbrechbares zaubert
 			castFirst = true, -- zaubert das Ziel etwas Unterbrechbares, geht der Erdschock allen Schocks vor
 			yieldTo = "flameshock", -- erst zeigen, wenn Flammenschock nicht erneuert werden muss
+			-- Seit 2.79.6 nicht als Elementar: Dessen Liste in der Sim kennt nur den Flammenschock, auf möglichst vielen Zielen.
+			specs = "enhancement,restoration", eleRevision = 1,
 			behind = "interrupt,frostshock", -- Unterbrechen und (gegen Spieler) Frostschock gehen vor
 			lead = 1, leadRevision = 1,
 			minHealth = 0,
@@ -794,6 +797,10 @@ local ALERT_DEFS = {
 			-- Seit 2.79.4: Auf einen Boss erst ab drei Gegnern (der Boss zählt mit). Allein auf den Boss kostete die
 			-- Feuernova in langen Kämpfen ohne Weisheits-Buffs auch mit der Mana-Schwelle etwa 2 % Schaden.
 			bossEnemies = 3,
+			-- Seit 2.79.6: Ab zwei Gegnern steht sie nicht mehr hinter Sturmschlag und den Schocks zurück. In den
+			-- Listen der Sim steht die Feuernova gegen mehrere Gegner vorne, gegen einen ganz hinten.
+			frontEnemies = 2,
+			eleEnemies = 2, -- als Elementar erst ab zwei Gegnern (Sim: fire_nova if multi_target)
 			needFireTotem = true, -- nur solange ein Feuertotem steht
 			-- Seit 2.78.6 ab Werk aus: An das Feuertotem erinnert der eigene Alarm "Feuertotem fehlt" (sha_totemfire), der
 			-- an derselben Stelle steht und nicht an den Bedingungen der Feuernova hängt. Gespeicherte Einstellungen bleiben.
@@ -1433,6 +1440,9 @@ local CUSTOM_DEFAULTS = {
 	where = "", -- nur hier: "group" (Gruppe oder Schlachtzug), "raid", "instance", "solo" ("" = überall)
 	needBoss = false, -- nur solange das Ziel ein Boss ist
 	bossEnemies = 0, -- nur bei "Zauber bereit": ist das Ziel ein Boss, erst ab so vielen Gegnern im Umkreis (0 = egal)
+	frontEnemies = 0, -- nur bei "Zauber bereit": ab so vielen Gegnern im Umkreis hinter keinem Alarm zurückstehen (0 = aus)
+	eleEnemies = 0, -- nur bei "Zauber bereit": als Elementar-Schamane erst ab so vielen Gegnern im Umkreis (0 = aus)
+	maxTargets = 0, -- nur bei "fehlt" auf dem Ziel: den Debuff auf höchstens so vielen Gegnern zugleich halten (0 = ohne Grenze)
 	specs = "", -- nur in diesen Spezialisierungen zeigen (Schlüssel durch Komma getrennt, "" = in jeder)
 	needPlayer = false, -- nur solange das Ziel ein Spieler ist (PvP)
 	noPlayer = false, -- nicht, solange das Ziel ein Spieler ist
@@ -1486,6 +1496,9 @@ end
 -- und außer Angriffsreichweite blasser zeigen.
 for _, def in ipairs(ALERT_DEFS) do
 	-- 2.79.5: umgekehrte Anzeige, dazu die Restzeit auch bei "fehlt" und "Zauber bereit" (sie zählt nur umgekehrt)
+	if def.kind == "ready" and def.defaults.frontEnemies == nil then def.defaults.frontEnemies = 0 end
+	if def.kind == "ready" and def.defaults.eleEnemies == nil then def.defaults.eleEnemies = 0 end
+	if def.kind == "missing" and def.unit == "target" and def.defaults.maxTargets == nil then def.defaults.maxTargets = 0 end
 	if INVERTIBLE_KINDS[def.kind] then
 		if def.defaults.invert == nil then def.defaults.invert = false end
 		if def.defaults.timer == nil then def.defaults.timer = true end
@@ -1573,10 +1586,23 @@ do
 
 	derive("swiftness", "sha_mastery", { pattern = L["%s ready"], id = 16166, fallback = "Lightning Mastery", ids = { 16166 },
 		names = { "Lightning Mastery", "Elemental Mastery", "Elementarbeherrschung" }, icon = "Interface\\Icons\\Spell_Nature_WispHeal",
-		set = { layout = "bottom", distance = 230, x = -120, size = 110, soundFile = MEDIA .. "power_surge.ogg" } })
+		on = true, -- 2.79.6: als Elementar ab Werk an, wie in der Liste der Sim (vorher aus, in jeder Spezialisierung)
+		set = { layout = "bottom", distance = 230, x = -120, size = 110, soundFile = MEDIA .. "power_surge.ogg", specs = "elemental", eleRevision = 1 } })
 	derive("stormstrike", "sha_chainlightning", { pattern = L["%s ready"], id = 421, fallback = "Chain Lightning", ids = { 421, 930, 2860, 10605 },
 		names = { "Chain Lightning", "Kettenblitzschlag" }, icon = "Interface\\Icons\\Spell_Nature_ChainLightning",
-		set = { layout = "bottom", distance = 135, x = 0, size = 110, needUsable = true, needTarget = true, needRange = true, combatOnly = false, pulse = false, soundFile = MEDIA .. "thunder.ogg" } })
+		on = true, -- 2.79.6: als Elementar ab Werk an
+		set = { layout = "bottom", distance = 135, x = 0, size = 110, needUsable = true, needTarget = true, needRange = true, combatOnly = false, pulse = false, soundFile = MEDIA .. "thunder.ogg",
+			specs = "elemental", eleRevision = 1 } })
+	-- 2.79.6: Flammenschock auf möglichst viele Ziele. Trägt das eigene Ziel ihn schon und ein anderer Gegner im
+	-- Umkreis nicht, fordert dieser Alarm zum Zielwechsel auf (ns.spreadWanted). Er steht an der Stelle der Schocks.
+	do
+		local def = derive("earthshock", "sha_flamespread", { title = L["Flame Shock: switch target"], ids = { 8050, 8052, 8053, 10447, 10448, 29228 }, on = true,
+			names = { "Flame Shock", "Flammenschock" }, icon = "Interface\\Icons\\Spell_Fire_FlameShock",
+			def = { spreadOf = "flameshock" }, -- die Uhr dieses Fehlt-Alarms sagt, welche Ziele den Debuff tragen
+			set = { specs = "elemental,enhancement", combatOnly = true, needUsable = true, needTarget = true, needRange = false, enemyRange = 20, pulse = true, castFirst = false, yieldTo = "",
+				behind = "", placeLike = "earthshock", soundFile = MEDIA .. "fire_whoosh.ogg" } })
+		def.defaults.eleRevision = nil -- die Umstellung gespeicherter Einstellungen gilt dem Erdschock, nicht diesem neuen Alarm
+	end
 	-- Totem der Erdung, sobald das Ziel einen Zauber wirkt: Das Totem fängt ihn ab.
 	derive("interrupt", "sha_grounding", { pattern = L["Interrupt: %s"], id = 8177, fallback = "Grounding Totem", ids = { 8177 },
 		names = { "Grounding Totem", "Totem der Erdung" }, icon = "Interface\\Icons\\Spell_Nature_GroundingTotem",
@@ -1602,6 +1628,8 @@ do
 		{ "sha_totemair", L["Air totem"], "art_totem_air", 30 },
 	}) do
 		local set = { layout = "bottom", distance = 300, x = (element - 2.5) * 72, size = 64, combatOnly = true, needTarget = false, lead = 0, pulse = false }
+		-- 2.79.6: "Feuertotem fehlt" nur mit einem Gegner im Umkreis der Feuernova. Wer auf Abstand kämpft, braucht es nicht.
+		set.needEnemies, set.enemyRange = element == 1, 10
 		-- Seit 2.78.6 ist "Feuertotem fehlt" ab Werk an und ersetzt den Feuertotem-Hinweis der Feuernova: Das
 		-- Magmatotem lohnt fast immer (Sim), die Feuernova nur bei genug Mana. Der Alarm steht an der Stelle der
 		-- Feuernova ("placeLike") und ganz vorne, fragt nach dem Mana für das Totem ("needUsable",
@@ -2403,7 +2431,14 @@ local function noteCast(spellID)
 			alert.castAt = GetTime and GetTime() or 0
 			-- false heißt: Das Spiel verrät nicht, auf wen der Zauber ging.
 			alert.castTarget = nil
-			if alert.def.unit == "target" then alert.castTarget = targetGUID() or false end
+			if alert.def.unit == "target" then
+				alert.castTarget = targetGUID() or false
+				-- je Ziel merken, wann der Debuff zuletzt gewirkt wurde (für "Ziel wechseln", ns.spreadWanted)
+				if alert.castTarget then
+					alert.dots = alert.dots or {}
+					alert.dots[alert.castTarget] = alert.castAt
+				end
+			end
 		end
 	end
 end
@@ -3320,6 +3355,77 @@ local function nearbyEnemies(yards)
 	return count, method
 end
 
+-- "Ziel wechseln" (2.79.6): Auf wie vielen Gegnern im Umkreis läuft der eigene Debuff eines Fehlt-Alarms nach
+-- der Uhr des Addons nicht? Die Uhr kennt nur die eigenen Zauber: je Ziel den Zeitpunkt des letzten. nil heißt:
+-- Die Namensplaketten sind aus, oder das Spiel verrät nicht, wer hinter einer steckt.
+function ns.undottedEnemies(alert, yards)
+	yards = RANGE_ITEMS[yards] and yards or 20
+	local duration = alert.s.auraDuration or 0
+	if duration <= 0 or type(UnitGUID) ~= "function" then return nil end
+	if not (UnitExists and UnitCanAttack and UnitIsDeadOrGhost) then return nil end
+	if GetCVar then
+		local ok, shown = pcall(GetCVar, "nameplateShowEnemies")
+		if ok and (shown == "0" or shown == 0) then return nil end
+	end
+	local dots, now, combat = alert.dots or {}, GetTime and GetTime() or 0, inCombat()
+	-- zweite Antwort: wie viele lebende Gegner ihn gerade tragen, in jeder Entfernung (für "höchstens auf N Zielen")
+	local ok, count, carrying = pcall(function()
+		local total, carriers = 0, 0
+		for index = 1, MAX_NAMEPLATES do
+			local unit = "nameplate" .. index
+			local near = enemyNearby(unit, combat, yards)
+			if near == nil then return nil end
+			local alive = near
+			if not near and plain(UnitExists(unit), false) and plain(UnitCanAttack("player", unit), false) and not plain(UnitIsDeadOrGhost(unit), false) then alive = true end
+			if alive then
+				local guid = UnitGUID(unit)
+				if guid == nil or isSecret(guid) then return nil end
+				local castAt = dots[guid]
+				if castAt and castAt + duration > now then
+					carriers = carriers + 1
+				elseif near then
+					total = total + 1
+				end
+			end
+		end
+		return total, carriers
+	end)
+	if not ok or count == nil then return nil end
+	return count, carrying
+end
+
+-- "Höchstens auf N Zielen" (2.79.6, wie multidot max_dots=3 in der Sim): Tragen schon so viele lebende Gegner den
+-- eigenen Debuff, schweigen der Fehlt-Alarm und der Hinweis "Ziel wechseln". "others": Das eigene Ziel zählt
+-- nicht mit (beim Fehlt-Alarm, der ja gerade nach ihm fragt). Verrät das Spiel die Plaketten nicht, gilt das nicht.
+function ns.targetsFull(alert, others)
+	local most = alert.s.maxTargets or 0
+	if most <= 0 then return false end
+	local _, carrying = ns.undottedEnemies(alert, 20)
+	if carrying == nil then return false end
+	if others then
+		local guid = targetGUID()
+		local castAt = guid and alert.dots and alert.dots[guid]
+		if castAt and castAt + (alert.s.auraDuration or 0) > (GetTime and GetTime() or 0) then carrying = math.max(0, carrying - 1) end
+	end
+	return carrying >= most, carrying
+end
+
+-- Soll der Hinweis "Ziel wechseln" erscheinen? Das eigene Ziel trägt den Debuff noch länger, als das frühe
+-- Auffrischen verlangt, und mindestens ein anderer Gegner im Umkreis trägt ihn nicht. Solange er auf dem
+-- eigenen Ziel fehlt oder gleich ausläuft, zeigt sich stattdessen der Fehlt-Alarm selbst.
+function ns.spreadWanted(alert)
+	local source = alerts[alert.def.spreadOf or ""]
+	if not source then return false end
+	local guid = targetGUID()
+	local castAt = guid and source.dots and source.dots[guid]
+	if not castAt then return false end
+	local remaining = castAt + (source.s.auraDuration or 0) - (GetTime and GetTime() or 0)
+	if remaining <= math.max(source.s.refresh or 0, 0) then return false end
+	if ns.targetsFull(source, false) then return false end -- schon auf so vielen Zielen, wie der Fehlt-Alarm erlaubt
+	local open = ns.undottedEnemies(source, alert.s.enemyRange)
+	return open ~= nil and open >= 1, open
+end
+
 -- Für die Diagnose (/sha debug): was das Spiel über die Namensplaketten und
 -- ihre Entfernung verrät. Geheime Werte erscheinen nur als "<geheim>".
 local function enemyReport()
@@ -4094,6 +4200,15 @@ end
 --                          dass die Aura nicht (mehr) auf dem Ziel liegt
 -- So lässt sich etwa festlegen: Unterbrechen vor Frostschock vor Flammenschock
 -- vor dem allgemeinen Schock.
+-- Ab so vielen Gegnern im Umkreis steht der Alarm hinter keinem zurück (2.79.6): In den Listen der Sim rückt die
+-- Feuernova gegen mehrere Gegner nach vorne. Verrät das Spiel die Zahl nicht, bleibt die Rangfolge.
+function ns.frontNow(alert)
+	local wanted = alert.s.frontEnemies or 0
+	if wanted <= 0 or alert.def.kind ~= "ready" then return false end
+	local enemies = nearbyEnemies(alert.s.enemyRange)
+	return enemies ~= nil and enemies >= wanted
+end
+
 local standsBehind -- gleich darunter definiert
 
 local function claimsPriority(other, depth)
@@ -4129,6 +4244,18 @@ end
 function standsBehind(alert, depth)
 	depth = depth or 0
 	if ns.inverted(alert) then return false end -- umgekehrt steht er hinter keinem zurück
+	-- "Ziel wechseln" (2.79.6) teilt seinen Platz mit den Schocks und geht dort vor: Solange seine Bedingungen
+	-- gelten, stehen die anderen Alarme dieser Stelle zurück, auch als Verstärker der Erdschock (in der Liste der
+	-- Sim kommt der Flammenschock auf weitere Ziele vor dem Erdschock). Unterbrechen geht weiter allem vor.
+	if depth == 0 and not alert.def.spreadOf and not alert.s.needCasting then
+		for _, other in ipairs(alerts) do
+			local place = other.def.spreadOf and other.s.placeLike or ""
+			if place ~= "" and other ~= alert and (alert.key == place or alert.s.placeLike == place)
+				and other.s.enabled and classOK(other) and other.current and not ns.inverted(other) and conditionMet(other) then
+				return true, other, 1
+			end
+		end
+	end
 	if depth == 0 and not alert.s.needCasting then
 		for _, other in ipairs(alerts) do
 			if other ~= alert and other.s.castFirst and ns.castPriority(other) then
@@ -4137,6 +4264,7 @@ function standsBehind(alert, depth)
 			end
 		end
 	end
+	if ns.frontNow(alert) then return false end -- gegen eine Gruppe vorne: hinter keinem aus der Rangfolge
 	local list = alert.s.behind
 	if depth > 3 or type(list) ~= "string" or list == "" then return false end
 	-- dritte Antwort: wie viele Alarme gerade vor diesem stehen (für die Abstufung der Deckkraft)
@@ -4160,7 +4288,7 @@ end
 -- selbst in die Deckkraft um (ns.behindLeadAlpha), und die geht ungelesen an einen eigenen Rahmen.
 function ns.leaderInLead(alert)
 	local list = alert.s.behind
-	if type(list) ~= "string" or list == "" then return nil end
+	if type(list) ~= "string" or list == "" or ns.frontNow(alert) then return nil end
 	for key in list:gmatch("[^,%s]+") do
 		local other = alerts[key]
 		if other and other ~= alert and other.s.enabled and classOK(other) and other.current and (other.s.lead or 0) > 0 then
@@ -4335,6 +4463,32 @@ function conditionMet(alert)
 		local enemies = nearbyEnemies(alert.s.enemyRange)
 		if enemies ~= nil and enemies < (alert.s.minEnemies or 3) then return false end
 	end
+	-- Totem-Alarme auf Wunsch nur mit einem Gegner im Umkreis: Wer auf Abstand kämpft, braucht etwa das Feuertotem
+	-- für die Feuernova nicht. Gezählt werden die Namensplaketten; daneben zählt das eigene Ziel, wenn es nah genug
+	-- steht. Verrät das Spiel weder das eine noch das andere, gilt die Bedingung nicht.
+	if alert.def.kind == "totem" and alert.s.needEnemies then
+		local yards = RANGE_ITEMS[alert.s.enemyRange] and alert.s.enemyRange or 10
+		-- Als Elementar genügt beim Feuertotem ein Gegner in 20 m: Gegen ein einzelnes Ziel stellt die Sim das Totem
+		-- der Verbrennung, und das reicht so weit.
+		if alert.def.element == 1 and yards < 20 and ns.currentSpec() == "elemental" then yards = 20 end
+		local enemies = nearbyEnemies(yards)
+		if not (enemies ~= nil and enemies >= 1) then
+			local near
+			if plain(UnitExists("target"), false) and plain(UnitCanAttack("player", "target"), false) and not plain(UnitIsDeadOrGhost("target"), false) then
+				near = unitWithin("target", yards)
+			end
+			if near == false or (near == nil and enemies ~= nil) then return false end
+		end
+	end
+	-- Höchstens auf so vielen Zielen zugleich: Tragen schon so viele andere Gegner den Debuff, fragt der Fehlt-Alarm nicht.
+	if alert.def.kind == "missing" and alert.def.unit == "target" and not inverted and ns.targetsFull(alert, true) then return false end
+	-- Als Elementar erst ab so vielen Gegnern: In dessen Liste der Sim steht die Feuernova nur gegen mehrere Ziele.
+	if ready and (alert.s.eleEnemies or 0) > 0 and ns.currentSpec() == "elemental" then
+		local enemies = nearbyEnemies(alert.s.enemyRange)
+		if enemies ~= nil and enemies < alert.s.eleEnemies then return false end
+	end
+	-- "Ziel wechseln": nur solange ein anderer Gegner im Umkreis den Debuff nicht trägt
+	if ready and alert.def.spreadOf and not ns.spreadWanted(alert) then return false end
 	-- Ist das Ziel ein Boss: erst ab so vielen Gegnern im Umkreis. Verrät das Spiel die Zahl nicht, gilt das nicht.
 	if ready and (alert.s.bossEnemies or 0) > 0 and targetIsBoss() then
 		local enemies = nearbyEnemies(alert.s.enemyRange)
@@ -5014,10 +5168,24 @@ local function upgradeSettings(def, stored)
 	-- 2.79.4: "Auf einen Boss erst ab drei Gegnern" bekommt nur, wer die Mana-Schwelle ab Werk hat (50). Wer die
 	-- Feuernova anders eingestellt hat, behält sie auf Bossen wie bisher.
 	if def.key == "firenova" and stored.bossEnemies == nil then stored.bossEnemies = stored.minMana == 50 and 3 or 0 end
+	-- 2.79.6: "Ab zwei Gegnern nicht zurückstehen" bekommt nur, wer die Rangfolge der Feuernova ab Werk hat.
+	if def.key == "firenova" and stored.frontEnemies == nil then stored.frontEnemies = stored.behind == def.defaults.behind and 2 or 0 end
+	-- "Als Elementar erst ab zwei Gegnern" bekommt nur, wer die Mana-Schwelle der Feuernova ab Werk hat (50).
+	if def.key == "firenova" and stored.eleEnemies == nil then stored.eleEnemies = stored.minMana == 50 and 2 or 0 end
 	if def.key == "manatide" and stored.simRevision == nil then
 		if stored.specs == "restoration" then stored.specs = def.defaults.specs end
 		if stored.maxMana == 40 then stored.maxMana = def.defaults.maxMana end
 		stored.simRevision = 1
+	end
+	-- 2.79.6, Elementar nach der Liste der Sim: kein Erdschock, dafür Elementarbeherrschung und Kettenblitzschlag.
+	-- Umgestellt wird nur, was noch auf der alten Voreinstellung steht.
+	if def.defaults.eleRevision and stored.eleRevision == nil then
+		if def.key == "earthshock" then
+			if (stored.specs or "") == "" then stored.specs = def.defaults.specs end
+		elseif stored.enabled == false and (stored.specs or "") == "" then
+			stored.enabled, stored.specs = true, def.defaults.specs
+		end
+		stored.eleRevision = 1
 	end
 	-- Seit 2.78 gilt der Wasserschild-Alarm in jeder Spezialisierung (vorher nur für Heiler).
 	if def.key == "watershield" and stored.shieldSpecRevision == nil then
@@ -5392,7 +5560,7 @@ local FIELDS = {
 		return true
 	end,
 	needenemies = function(alert, text)
-		if alert.def.kind ~= "ready" then return false, L["This exists for \"spell ready\" alerts only."] end
+		if alert.def.kind ~= "ready" and alert.def.kind ~= "totem" then return false, L["This exists for \"spell ready\" alerts only."] end
 		alert.s.needEnemies = toBoolean(text, alert.s.needEnemies)
 		return true
 	end,
@@ -5484,6 +5652,9 @@ local FIELDS = {
 	end,
 	maxownhealth = numberField("maxOwnHealth", 0, 95, true), minownhealth = numberField("minOwnHealth", 0, 95, true),
 	bossenemies = numberField("bossEnemies", 0, 10, true),
+	frontenemies = numberField("frontEnemies", 0, 10, true),
+	eleenemies = numberField("eleEnemies", 0, 10, true),
+	maxtargets = numberField("maxTargets", 0, 10, true),
 	needboss = function(alert, text)
 		alert.s.needBoss = toBoolean(text, alert.s.needBoss)
 		return true
@@ -5840,6 +6011,11 @@ local function printStatus(rest)
 			if settings.noPlayer then msg(L["  Not against players: yes (target is a player right now: %s)."], yesNo(targetIsPlayer(false))) end
 			if alert.def.kind == "ready" then
 				local enemies, method = nearbyEnemies(settings.enemyRange)
+				if alert.def.spreadOf and alerts[alert.def.spreadOf] then
+					local open = ns.undottedEnemies(alerts[alert.def.spreadOf], settings.enemyRange)
+					msg(L["  Switch target: enemies within %d yd without your debuff by the addon's clock: %s (shows right now: %s)."], settings.enemyRange or 20,
+						open == nil and L["cannot be determined, enemy nameplates must be switched on"] or tostring(open), yesNo(ns.spreadWanted(alert)))
+				end
 				msg(L["  Only with %d or more enemies within %d yd: %s (counted right now: %s%s)."], settings.minEnemies or 3, settings.enemyRange or 10, yesNo(settings.needEnemies),
 					enemies == nil and L["cannot be determined, enemy nameplates must be switched on"] or tostring(enemies),
 					method and (L[", measured by: "] .. ENEMY_METHODS[method]) or "")
@@ -5857,6 +6033,11 @@ local function printStatus(rest)
 				end
 			end
 			if ns.inverted(alert) then msg(L["  Reversed display: it shows while the aura is there, or while the spell is cooling down. Conditions on mana, target health, enemies and priority do not apply."]) end
+			if alert.def.kind == "missing" and (settings.maxTargets or 0) > 0 then
+				local _, carrying = ns.undottedEnemies(alert, 20)
+				msg(L["  On at most %d targets (enemies carrying it right now by the addon's clock: %s)."], settings.maxTargets,
+					carrying == nil and L["cannot be determined, enemy nameplates must be switched on"] or tostring(carrying))
+			end
 			if alert.def.kind == "missing" then
 				local ready = spellReady(alert)
 				msg(L["  Not during the cooldown: %s (ready right now: %s), lead time %.1f s."],
@@ -5887,6 +6068,8 @@ local function printStatus(rest)
 				local boss = targetIsBoss()
 				msg(L["  Against a boss only from %d enemies (target is a boss right now: %s)."], settings.bossEnemies, boss == nil and L["unknown"] or yesNo(boss))
 			end
+			if (settings.eleEnemies or 0) > 0 then msg(L["  As Elemental only from %d enemies (your specialization right now: %s)."], settings.eleEnemies, tostring(ns.currentSpec() or L["unknown"])) end
+			if (settings.frontEnemies or 0) > 0 then msg(L["  From %d enemies it does not stand back behind other alerts (right now: %s)."], settings.frontEnemies, yesNo(ns.frontNow(alert))) end
 		end
 	end
 end
@@ -6348,7 +6531,7 @@ ns.ALERT_DEFS = ALERT_DEFS
 -- eigenen Alarme.
 ns.ALERT_GROUPS = {
 	{ name = L["Attacks & procs"], keys = { "maelstrom", "stormstrike", "firenova", "clearcast", "flurry", "sha_chainlightning", "sha_devastation" } },
-	{ name = L["Shocks"], keys = { "earthshock", "flameshock", "frostshock", "interrupt", "purge", "sha_grounding", "race_warstomp" } },
+	{ name = L["Shocks"], keys = { "earthshock", "flameshock", "sha_flamespread", "frostshock", "interrupt", "purge", "sha_grounding", "race_warstomp" } },
 	{ name = L["Shields & weapons"], keys = { "shield", "watershield", "weapon", "flametongue", "totemrange", "sha_cleanse", "sha_totemfire", "sha_totemearth", "sha_totemwater", "sha_totemair" } },
 	{ name = L["Cooldowns"], keys = { "farseer", "swiftness", "manatide", "riptide", "sha_mastery", "bloodfury", "berserking" } },
 	{ name = L["Buffs from others"], keys = { "innervate", "powerinfusion", "protection", "freedom" } },

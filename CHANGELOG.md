@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.79.6
+Shaman, after the priority lists of the sim:
+- New alert "Flame Shock: switch target": while your target already carries your Flame Shock and
+  another enemy within 20 yards does not, it asks you to switch and put Flame Shock there too. It
+  goes by the addon's own clock of your casts and needs enemy nameplates. On from the factory for
+  Elemental and Enhancement
+- Flame Shock is kept on at most three enemies at a time, as in the lists of the sim: with three
+  others carrying it, "Flame Shock missing" and the hint stay silent. New setting "On at most N
+  targets" on "missing" alerts on the target, 0 means no limit
+- The hint stands at the place of the shocks and goes first there: while it asks to switch, Earth
+  Shock and Frost Shock stand back. Interrupting still comes before everything
+- "Earth Shock ready" no longer shows for Elemental, who only uses Flame Shock
+- "Elemental Mastery ready" and "Chain Lightning ready" are on from the factory for Elemental
+- "Fire totem missing" only shows with an enemy within 10 yards (the reach of Fire Nova): whoever
+  fights at range does not need the reminder. As Elemental an enemy within 20 yards is enough,
+  the reach of Searing Totem, which the sim places against a single enemy. The radius can be
+  changed or the condition switched off on the Conditions tab; the other totem alerts have the
+  condition too, switched off
+- As Elemental Fire Nova only shows from two enemies in range, as in the list of the sim. New
+  condition for this on the shaman's spell-ready alerts: "As Elemental only from N enemies"
+- Fire Nova no longer stands back behind Stormstrike and the shocks from two enemies in range: in
+  the lists of the sim it moves to the front against a group. Against one enemy it stays last. New
+  condition for this on spell-ready alerts: "No standing back from N enemies"
+- Stored settings follow where they still stand on the old default
+
 ## 2.79.5
 - The discolored healing potions of WoW Forever count as healing potions: Lesser, plain,
   Greater, Superior and Major Discolored Healing Potion, for the supply warning and for the

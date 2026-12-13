@@ -1287,3 +1287,27 @@ L["     Reversed: invert (shows while the aura is there, or while the spell cool
 L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "反向顯示：法術冷卻期間顯示，並帶剩餘時間。"
 L["Reversed display: shows while the aura is there, with the time it has left."] = "反向顯示：光環存在時顯示，並帶剩餘時間。"
 L["Reversed display: shows while the aura is missing."] = "反向顯示：光環缺少時顯示。"
+
+-- 2.79.6: elemental shaman: switch target for Flame Shock, totem alerts with an enemy in range
+L["Flame Shock: switch target"] = "烈焰震擊：切換目標"
+L["Only with an enemy within %d yd"] = "僅在有敵人位於 %d 碼內"
+L["  Switch target: enemies within %d yd without your debuff by the addon's clock: %s (shows right now: %s)."] = "  切換目標：依插件的計時，%d 碼內沒有你的減益的敵人：%s（目前顯示：%s）。"
+
+-- 2.79.6: from N enemies an alert no longer stands back
+L["No standing back from"] = "不再讓位：至少"
+L["From this many enemies in range the alert no longer stands back behind the alerts of its priority: for a spell that moves to the front against a group, like Fire Nova. 0 switches this off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "範圍內的敵人達到這個數量時，此提醒不再讓位給其優先順序中的其他提醒：用於像火焰新星這樣對付一群敵人時提前的法術。0 為關閉。範圍即敵人數量所設的範圍。必須開啟敵方名條。"
+L["  From %d enemies it does not stand back behind other alerts (right now: %s)."] = "  敵人達到 %d 個時不再讓位給其他提醒（目前：%s）。"
+
+-- 2.79.6: at most N targets, Elemental from N enemies, fire totem radius for Elemental
+L["As Elemental only from"] = "元素專精時至少"
+L["As an Elemental shaman the alert only shows with at least this many enemies in range: in the list of the sim Elemental casts Fire Nova against several enemies only. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "作為元素薩滿時，範圍內至少有這麼多敵人才顯示此提醒：在模擬器的列表中，元素只在對付多個敵人時施放火焰新星。0 為關閉此條件。範圍即敵人數量所設的範圍。必須開啟敵方名條。"
+L["On at most"] = "最多"
+L["(no limit)"] = "（無上限）"
+L["%d targets"] = "%d 個目標"
+L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."] = "你的減益同時最多維持在這麼多敵人身上：已有這麼多其他敵人帶有它時，此提醒和切換目標的提醒都不再出現。插件依據自己記錄的施法時間和敵方名條判斷。0 表示無上限。"
+L["  As Elemental only from %d enemies (your specialization right now: %s)."] = "  元素專精時至少 %d 個敵人（目前專精：%s）。"
+L["  On at most %d targets (enemies carrying it right now by the addon's clock: %s)."] = "  最多 %d 個目標（依插件的計時，目前帶有它的敵人：%s）。"
+L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] = "元素專精時，20 碼內有一個敵人即可：對付單一敵人時，模擬器會放置灼熱圖騰，它能打到這麼遠。"
+
+-- 2.79.6: switch target, with the limit of targets
+L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "當你的目標已有你的烈焰震擊，而範圍內另一個敵人沒有時顯示：切換到那個敵人並對其施放烈焰震擊。達到「烈焰震擊缺少」所設的目標數量（預設三個）後停止。插件依據自己記錄的施法時間判斷，且必須開啟敵方名條。"

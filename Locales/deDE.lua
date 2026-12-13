@@ -1273,3 +1273,27 @@ L["     Reversed: invert (shows while the aura is there, or while the spell cool
 L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "Umgekehrte Anzeige: zeigt sich, solange der Zauber abklingt, mit der Restzeit."
 L["Reversed display: shows while the aura is there, with the time it has left."] = "Umgekehrte Anzeige: zeigt sich, solange die Aura da ist, mit ihrer Restzeit."
 L["Reversed display: shows while the aura is missing."] = "Umgekehrte Anzeige: zeigt sich, solange die Aura fehlt."
+
+-- 2.79.6: elemental shaman: switch target for Flame Shock, totem alerts with an enemy in range
+L["Flame Shock: switch target"] = "Flammenschock: Ziel wechseln"
+L["Only with an enemy within %d yd"] = "Nur mit einem Gegner näher als %d m"
+L["  Switch target: enemies within %d yd without your debuff by the addon's clock: %s (shows right now: %s)."] = "  Ziel wechseln: Gegner näher als %d m ohne deinen Debuff nach der Uhr des Addons: %s (zeigt sich gerade: %s)."
+
+-- 2.79.6: from N enemies an alert no longer stands back
+L["No standing back from"] = "Nicht zurückstehen ab"
+L["From this many enemies in range the alert no longer stands back behind the alerts of its priority: for a spell that moves to the front against a group, like Fire Nova. 0 switches this off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Ab so vielen Gegnern im Umkreis steht der Alarm nicht mehr hinter den Alarmen seiner Rangfolge zurück: für einen Zauber, der gegen eine Gruppe nach vorne rückt, wie die Feuernova. 0 schaltet das aus. Der Umkreis ist der der Gegnerzahl. Dafür müssen die Namensplaketten der Gegner eingeschaltet sein."
+L["  From %d enemies it does not stand back behind other alerts (right now: %s)."] = "  Ab %d Gegnern steht er hinter keinem anderen Alarm zurück (gerade: %s)."
+
+-- 2.79.6: at most N targets, Elemental from N enemies, fire totem radius for Elemental
+L["As Elemental only from"] = "Als Elementar erst ab"
+L["As an Elemental shaman the alert only shows with at least this many enemies in range: in the list of the sim Elemental casts Fire Nova against several enemies only. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Als Elementar-Schamane erscheint der Alarm erst ab so vielen Gegnern im Umkreis: In der Liste der Sim wirkt der Elementar die Feuernova nur gegen mehrere Gegner. 0 schaltet die Bedingung aus. Der Umkreis ist der der Gegnerzahl. Dafür müssen die Namensplaketten der Gegner eingeschaltet sein."
+L["On at most"] = "Höchstens auf"
+L["(no limit)"] = "(ohne Grenze)"
+L["%d targets"] = "%d Zielen"
+L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."] = "Dein Debuff wird auf höchstens so vielen Gegnern zugleich gehalten: Tragen ihn schon so viele andere Gegner, schweigt der Alarm, und ebenso der Hinweis zum Zielwechsel. Das Addon richtet sich nach seiner eigenen Uhr deiner Zauber und nach den Namensplaketten der Gegner. 0 heißt ohne Grenze."
+L["  As Elemental only from %d enemies (your specialization right now: %s)."] = "  Als Elementar erst ab %d Gegnern (deine Spezialisierung gerade: %s)."
+L["  On at most %d targets (enemies carrying it right now by the addon's clock: %s)."] = "  Höchstens auf %d Zielen (Gegner, die ihn nach der Uhr des Addons gerade tragen: %s)."
+L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] = "Als Elementar genügt ein Gegner im Umkreis von 20 m: Gegen ein einzelnes Ziel stellt die Sim das Totem der Verbrennung, und das reicht so weit."
+
+-- 2.79.6: switch target, with the limit of targets
+L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "Zeigt sich, solange dein Ziel deinen Flammenschock schon trägt und ein anderer Gegner im Umkreis nicht: Wechsle auf diesen Gegner und setze den Flammenschock auch dort. Schluss ist bei der Zahl der Ziele, die bei „Flammenschock fehlt“ eingestellt ist, ab Werk drei. Das Addon richtet sich nach seiner eigenen Uhr deiner Zauber, und die Namensplaketten der Gegner müssen eingeschaltet sein."

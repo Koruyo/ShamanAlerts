@@ -1270,3 +1270,27 @@ L["     Reversed: invert (shows while the aura is there, or while the spell cool
 L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "Affichage inversé : s'affiche tant que le sort est en recharge, avec le temps restant."
 L["Reversed display: shows while the aura is there, with the time it has left."] = "Affichage inversé : s'affiche tant que l'aura est là, avec son temps restant."
 L["Reversed display: shows while the aura is missing."] = "Affichage inversé : s'affiche tant que l'aura manque."
+
+-- 2.79.6: elemental shaman: switch target for Flame Shock, totem alerts with an enemy in range
+L["Flame Shock: switch target"] = "Horion de flammes : changer de cible"
+L["Only with an enemy within %d yd"] = "Uniquement avec un ennemi dans un rayon de %d m"
+L["  Switch target: enemies within %d yd without your debuff by the addon's clock: %s (shows right now: %s)."] = "  Changer de cible : ennemis dans un rayon de %d m sans votre affaiblissement selon l'horloge de l'addon : %s (affichée en ce moment : %s)."
+
+-- 2.79.6: from N enemies an alert no longer stands back
+L["No standing back from"] = "Ne plus céder à partir de"
+L["From this many enemies in range the alert no longer stands back behind the alerts of its priority: for a spell that moves to the front against a group, like Fire Nova. 0 switches this off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "À partir de ce nombre d'ennemis à portée, l'alerte ne cède plus la place aux alertes de sa priorité : pour un sort qui passe devant contre un groupe, comme Nova de feu. 0 désactive ce réglage. La portée est celle réglée pour le nombre d'ennemis. Les barres de nom ennemies doivent être activées."
+L["  From %d enemies it does not stand back behind other alerts (right now: %s)."] = "  À partir de %d ennemis, elle ne cède plus la place aux autres alertes (en ce moment : %s)."
+
+-- 2.79.6: at most N targets, Elemental from N enemies, fire totem radius for Elemental
+L["As Elemental only from"] = "En Élémentaire seulement à partir de"
+L["As an Elemental shaman the alert only shows with at least this many enemies in range: in the list of the sim Elemental casts Fire Nova against several enemies only. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "En chaman Élémentaire, l'alerte n'apparaît qu'avec au moins ce nombre d'ennemis à portée : dans la liste du simulateur, l'Élémentaire ne lance Nova de feu que contre plusieurs ennemis. 0 désactive la condition. La portée est celle réglée pour le nombre d'ennemis. Les barres de nom ennemies doivent être activées."
+L["On at most"] = "Sur au plus"
+L["(no limit)"] = "(sans limite)"
+L["%d targets"] = "%d cibles"
+L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."] = "Votre affaiblissement est maintenu sur au plus ce nombre d'ennemis à la fois : tant qu'autant d'autres ennemis le portent, l'alerte se tait, tout comme l'indication de changer de cible. L'addon se fie à sa propre horloge de vos sorts et aux barres de nom ennemies. 0 signifie sans limite."
+L["  As Elemental only from %d enemies (your specialization right now: %s)."] = "  En Élémentaire seulement à partir de %d ennemis (votre spécialisation en ce moment : %s)."
+L["  On at most %d targets (enemies carrying it right now by the addon's clock: %s)."] = "  Sur au plus %d cibles (ennemis qui le portent en ce moment selon l'horloge de l'addon : %s)."
+L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] = "En Élémentaire, un ennemi dans un rayon de 20 m suffit : contre un seul ennemi, le simulateur pose le Totem incendiaire, qui porte aussi loin."
+
+-- 2.79.6: switch target, with the limit of targets
+L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "S'affiche tant que votre cible porte déjà votre Horion de flammes et qu'un autre ennemi à portée ne le porte pas : passez sur cet ennemi et posez-y aussi l'Horion de flammes. Elle s'arrête au nombre de cibles réglé pour « Horion de flammes manquant », trois par défaut. L'addon se fie à sa propre horloge de vos sorts, et les barres de nom ennemies doivent être activées."

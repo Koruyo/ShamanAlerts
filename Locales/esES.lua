@@ -1276,3 +1276,27 @@ L["     Reversed: invert (shows while the aura is there, or while the spell cool
 L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "Visualización invertida: se muestra mientras el hechizo se recarga, con el tiempo restante."
 L["Reversed display: shows while the aura is there, with the time it has left."] = "Visualización invertida: se muestra mientras el aura está presente, con su tiempo restante."
 L["Reversed display: shows while the aura is missing."] = "Visualización invertida: se muestra mientras falta el aura."
+
+-- 2.79.6: elemental shaman: switch target for Flame Shock, totem alerts with an enemy in range
+L["Flame Shock: switch target"] = "Choque de llamas: cambiar de objetivo"
+L["Only with an enemy within %d yd"] = "Solo con un enemigo a menos de %d m"
+L["  Switch target: enemies within %d yd without your debuff by the addon's clock: %s (shows right now: %s)."] = "  Cambiar de objetivo: enemigos a menos de %d m sin tu perjuicio según el reloj del addon: %s (se muestra ahora: %s)."
+
+-- 2.79.6: from N enemies an alert no longer stands back
+L["No standing back from"] = "No ceder desde"
+L["From this many enemies in range the alert no longer stands back behind the alerts of its priority: for a spell that moves to the front against a group, like Fire Nova. 0 switches this off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "A partir de esta cantidad de enemigos en el radio, la alerta ya no cede ante las alertas de su prioridad: para un hechizo que pasa al frente contra un grupo, como Nova de fuego. 0 lo desactiva. El radio es el configurado para el número de enemigos. Las placas de nombre enemigas deben estar activadas."
+L["  From %d enemies it does not stand back behind other alerts (right now: %s)."] = "  Desde %d enemigos no cede ante otras alertas (ahora: %s)."
+
+-- 2.79.6: at most N targets, Elemental from N enemies, fire totem radius for Elemental
+L["As Elemental only from"] = "Como Elemental solo desde"
+L["As an Elemental shaman the alert only shows with at least this many enemies in range: in the list of the sim Elemental casts Fire Nova against several enemies only. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Como chamán Elemental la alerta solo aparece con al menos esta cantidad de enemigos en el radio: en la lista del simulador el Elemental lanza Nova de fuego solo contra varios enemigos. 0 desactiva la condición. El radio es el configurado para el número de enemigos. Las placas de nombre enemigas deben estar activadas."
+L["On at most"] = "En como máximo"
+L["(no limit)"] = "(sin límite)"
+L["%d targets"] = "%d objetivos"
+L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."] = "Tu perjuicio se mantiene en como máximo esta cantidad de enemigos a la vez: mientras tantos otros enemigos lo lleven, la alerta calla, igual que el aviso de cambiar de objetivo. El addon se guía por su propio reloj de tus hechizos y por las placas de nombre enemigas. 0 significa sin límite."
+L["  As Elemental only from %d enemies (your specialization right now: %s)."] = "  Como Elemental solo desde %d enemigos (tu especialización ahora: %s)."
+L["  On at most %d targets (enemies carrying it right now by the addon's clock: %s)."] = "  En como máximo %d objetivos (enemigos que lo llevan ahora según el reloj del addon: %s)."
+L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] = "Como Elemental basta un enemigo a menos de 20 m: contra un solo enemigo el simulador coloca el Tótem abrasador, que alcanza esa distancia."
+
+-- 2.79.6: switch target, with the limit of targets
+L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "Se muestra mientras tu objetivo ya lleva tu Choque de llamas y otro enemigo en el radio no: cambia a ese enemigo y ponle también el Choque de llamas. Se detiene en el número de objetivos configurado para «Falta Choque de llamas», tres de fábrica. El addon se guía por su propio reloj de tus hechizos, y las placas de nombre enemigas deben estar activadas."

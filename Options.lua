@@ -1334,6 +1334,7 @@ local DESCRIPTIONS = {
 	bloodfury = L["Appears as soon as Blood Fury (orc) is ready."],
 	berserking = L["Appears as soon as Berserking (troll) is ready."],
 }
+DESCRIPTIONS.sha_flamespread = L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."]
 DESCRIPTIONS.sha_cleanse = L["Shows while you carry a poison or a disease that you can cure yourself. The game decides which ones count, in combat too."]
 local KIND_DESCRIPTIONS = {
 	active = L["Custom alert: appears while the aura is active."],
@@ -2350,11 +2351,18 @@ local function createFrame()
 		function(value)
 			cur().needEnemies = value
 			changed()
-		end, "ready"), L["The nameplates of attackable enemies in range are counted, in combat only those that are fighting themselves. Enemy nameplates must be switched on for this."])
+		end), L["The nameplates of attackable enemies in range are counted, in combat only those that are fighting themselves. Enemy nameplates must be switched on for this."])
 	enemiesCheck.isEnemiesCheck = true
+	-- auch bei Totem-Alarmen: dort genügt ein Gegner im Umkreis (2.79.6)
+	local function countsEnemies() return selected.def.kind == "ready" or selected.def.kind == "totem" end
+	enemiesCheck.visibleIf = countsEnemies
 	local refreshEnemiesCheck = enemiesCheck.Refresh
 	enemiesCheck.Refresh = function(self)
-		self.label:SetText((L["Only with %d+ enemies within %d yd"]):format(cur().minEnemies or 3, cur().enemyRange or 10))
+		if selected.def.kind == "totem" then
+			self.label:SetText((L["Only with an enemy within %d yd"]):format(cur().enemyRange or 10))
+		else
+			self.label:SetText((L["Only with %d+ enemies within %d yd"]):format(cur().minEnemies or 3, cur().enemyRange or 10))
+		end
 		refreshEnemiesCheck(self)
 	end
 	left:add(enemiesCheck, CHECK)
@@ -2376,7 +2384,7 @@ local function createFrame()
 		ns.RefreshOptions()
 		changed()
 	end), L["Radius in which enemies are counted: 5, 10 or 20 yards."], L["Counting radius"])
-	rangeButton.kind = "ready"
+	rangeButton.visibleIf = countsEnemies
 	rangeButton.Refresh = function(self) self:SetText((L["Radius: %d yd"]):format(cur().enemyRange or 10)) end
 	widgets[#widgets + 1] = rangeButton
 	rangeButton.enemyRange = true
@@ -2553,7 +2561,36 @@ local function createFrame()
 		end),
 		L["While your target is a boss, the alert only shows with at least this many enemies in range, the boss included: for a spell that is not worth its mana on a boss alone. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."])
 	paired.BossEnemies.visibleIf = function() return selected.def.kind == "ready" end
-	right:add(paired.BossEnemies, SLIDER, 4, RISE)
+	paired.FrontEnemies = tip(addSlider(rules, "FrontEnemies", L["No standing back from"], 0, 0, 0, 10, 1,
+		function(value) return value == 0 and L["(off)"] or (L["%d enemies"]):format(value) end,
+		function() return cur().frontEnemies or 0 end,
+		function(value)
+			cur().frontEnemies = value
+			changed()
+		end),
+		L["From this many enemies in range the alert no longer stands back behind the alerts of its priority: for a spell that moves to the front against a group, like Fire Nova. 0 switches this off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."])
+	paired.FrontEnemies.visibleIf = function() return selected.def.kind == "ready" end
+	right:row({ paired.BossEnemies, paired.FrontEnemies }, SLIDER, { 4, 190 }, RISE)
+	-- Nur beim Schamanen: als Elementar erst ab so vielen Gegnern; daneben, bei Fehlt-Alarmen auf das Ziel, die Zahl der Ziele
+	paired.EleEnemies = tip(addSlider(rules, "EleEnemies", L["As Elemental only from"], 0, 0, 0, 10, 1,
+		function(value) return value == 0 and L["(off)"] or (L["%d enemies"]):format(value) end,
+		function() return cur().eleEnemies or 0 end,
+		function(value)
+			cur().eleEnemies = value
+			changed()
+		end),
+		L["As an Elemental shaman the alert only shows with at least this many enemies in range: in the list of the sim Elemental casts Fire Nova against several enemies only. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."])
+	paired.EleEnemies.visibleIf = function() return selected.def.kind == "ready" and selected.def.class == "SHAMAN" end
+	paired.MaxTargets = tip(addSlider(rules, "MaxTargets", L["On at most"], 0, 0, 0, 10, 1,
+		function(value) return value == 0 and L["(no limit)"] or (L["%d targets"]):format(value) end,
+		function() return cur().maxTargets or 0 end,
+		function(value)
+			cur().maxTargets = value
+			changed()
+		end),
+		L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."])
+	paired.MaxTargets.visibleIf = function() return selected.def.kind == "missing" and selected.def.unit == "target" end
+	right:row({ paired.EleEnemies, paired.MaxTargets }, SLIDER, { 4, 190 }, RISE)
 	paired.MinOwnHealth = tip(addSlider(rules, "MinOwnHealth", L["Own health at least"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().minOwnHealth or 0 end,
@@ -3929,7 +3966,8 @@ function ns.RefreshOptions(relocate)
 		local name = def.elementName or def.noteName
 		if pattern and name then sentence = (pattern:gsub("%%s", (name:gsub("%%", "%%%%")))) end
 		-- das Feuertotem: nur für Schamanen, die Feuertotems stellen; mit "nur bei genug Mana" fragt es nach dem Mana für das Totem
-		if sentence and kind == "totem" and def.element == 1 then sentence = sentence .. " " .. L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."] end
+		if sentence and kind == "totem" and def.element == 1 then sentence = sentence .. " " .. L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."]
+			.. " " .. L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] end
 	end
 	-- Umgekehrte Anzeige: ein Satz je Art, für eingebaute und eigene Alarme gleich
 	if ns.inverted(selected) then

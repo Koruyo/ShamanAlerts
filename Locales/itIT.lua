@@ -1273,3 +1273,27 @@ L["     Reversed: invert (shows while the aura is there, or while the spell cool
 L["Reversed display: shows while the spell is cooling down, with the time it has left."] = "Visualizzazione invertita: si mostra finché la magia è in ricarica, con il tempo rimasto."
 L["Reversed display: shows while the aura is there, with the time it has left."] = "Visualizzazione invertita: si mostra finché l'aura è presente, con il tempo rimasto."
 L["Reversed display: shows while the aura is missing."] = "Visualizzazione invertita: si mostra finché l'aura manca."
+
+-- 2.79.6: elemental shaman: switch target for Flame Shock, totem alerts with an enemy in range
+L["Flame Shock: switch target"] = "Scossa di Fiamma: cambia bersaglio"
+L["Only with an enemy within %d yd"] = "Solo con un nemico entro %d m"
+L["  Switch target: enemies within %d yd without your debuff by the addon's clock: %s (shows right now: %s)."] = "  Cambia bersaglio: nemici entro %d m senza il tuo debuff secondo l'orologio dell'addon: %s (visibile ora: %s)."
+
+-- 2.79.6: from N enemies an alert no longer stands back
+L["No standing back from"] = "Non cedere da"
+L["From this many enemies in range the alert no longer stands back behind the alerts of its priority: for a spell that moves to the front against a group, like Fire Nova. 0 switches this off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Da questo numero di nemici nel raggio l'avviso non cede più il passo agli avvisi della sua priorità: per una magia che passa davanti contro un gruppo, come Nova di Fuoco. 0 lo disattiva. Il raggio è quello impostato per il numero di nemici. Le barre dei nomi nemiche devono essere attive."
+L["  From %d enemies it does not stand back behind other alerts (right now: %s)."] = "  Da %d nemici non cede il passo ad altri avvisi (ora: %s)."
+
+-- 2.79.6: at most N targets, Elemental from N enemies, fire totem radius for Elemental
+L["As Elemental only from"] = "Da Elementale solo da"
+L["As an Elemental shaman the alert only shows with at least this many enemies in range: in the list of the sim Elemental casts Fire Nova against several enemies only. 0 switches the condition off. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Da sciamano Elementale l'avviso appare solo con almeno questo numero di nemici nel raggio: nella lista del simulatore l'Elementale lancia Nova di Fuoco solo contro più nemici. 0 disattiva la condizione. Il raggio è quello impostato per il numero di nemici. Le barre dei nomi nemiche devono essere attive."
+L["On at most"] = "Su al massimo"
+L["(no limit)"] = "(senza limite)"
+L["%d targets"] = "%d bersagli"
+L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."] = "Il tuo debuff viene mantenuto su al massimo questo numero di nemici alla volta: finché altrettanti altri nemici lo hanno, l'avviso tace, così come l'indicazione di cambiare bersaglio. L'addon si basa sul proprio orologio delle tue magie e sulle barre dei nomi nemiche. 0 significa senza limite."
+L["  As Elemental only from %d enemies (your specialization right now: %s)."] = "  Da Elementale solo da %d nemici (la tua specializzazione ora: %s)."
+L["  On at most %d targets (enemies carrying it right now by the addon's clock: %s)."] = "  Su al massimo %d bersagli (nemici che lo hanno ora secondo l'orologio dell'addon: %s)."
+L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] = "Da Elementale basta un nemico entro 20 m: contro un solo nemico il simulatore piazza il Totem Bruciante, che arriva fin lì."
+
+-- 2.79.6: switch target, with the limit of targets
+L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "Si mostra finché il tuo bersaglio ha già la tua Scossa di Fiamma e un altro nemico nel raggio no: passa a quel nemico e metti la Scossa di Fiamma anche lì. Si ferma al numero di bersagli impostato per «Scossa di Fiamma mancante», tre di fabbrica. L'addon si basa sul proprio orologio delle tue magie, e le barre dei nomi nemiche devono essere attive."
