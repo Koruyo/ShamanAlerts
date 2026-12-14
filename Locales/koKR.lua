@@ -1347,3 +1347,15 @@ L["  Not needed, the ones above already cover what they give: %s"] = "  필요 �
 L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "또는 %s|1을;를; %s에 사세요: %d 대신 %d|1을;를; 주며 목록에 있습니다."
 L["Or buy %s for %s: it does the same and is on the list."] = "또는 %s|1을;를; %s에 사세요: 효과가 같고 목록에 있습니다."
 L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "비약, 두루마리, 주주는 주는 능력치를 가장 적은 골드로 모두 채우도록 고릅니다. 능력치마다 가장 강한 것만 적용되고 치명타 2%는 한 번만 적용됩니다. 치명타를 살쾡이의 비약으로 채우면 힘은 회색곰 비약이 아니라 순수한 힘 비약이면 됩니다."
+
+-- 2.79.10: raid shopping window
+L["Raid shopping"] = "공격대 구매"
+L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] = "공격대 구매 창을 엽니다: 가장 적은 골드로 살 것, 파밍할 것과 장소, 그리고 목록을 Auctionator로 보내는 버튼. 명령어: /sha shopping"
+L["Auction house: %s"] = "경매장: %s"
+L["farm"] = "파밍"
+L["Buy at the auction house"] = "경매장에서 구매"
+L["Farm or fetch, not sold"] = "파밍하거나 받아 오기, 판매되지 않음"
+L["Already covered, not needed: %s"] = "이미 채워져 필요 없음: %s"
+L["One of each: %s"] = "하나씩: %s"
+L["Send to Auctionator"] = "Auctionator로 보내기"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."] = "'경매장에서 구매' 아래의 항목과 귀속 아이템 대신 살 수 있는 것으로 Auctionator에 구매 목록 'ShamanAlerts Raid'를 만듭니다. 같은 이름의 이전 목록은 대체됩니다."

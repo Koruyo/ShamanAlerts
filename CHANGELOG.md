@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.79.10
+Supplies, raid consumables:
+- New window "Raid shopping" in place of the chat lines: the button under Supplies, Raid
+  consumables, or `/sha shopping`, opens it. One row per item with its icon, its name, what you
+  already carry and the price. On top what to buy at the auction house, below what to farm or
+  fetch, each with what the auction house has in its place; at the bottom what the cheaper cover
+  makes unnecessary and the sum for one of each
+- The tooltip of a row shows the item as the game does, then why it stands there: its price, what
+  it stands in for, or where to get it (Juju, R.O.I.D.S. and the like)
+- The button "Send to Auctionator" creates the shopping list there. The window follows your bags
+  and works without Auctionator too, then without prices
+- `/sha shopping chat` still creates the list at once and tells everything in the chat
+
 ## 2.79.9
 Supplies, the Auctionator shopping list for raid consumables:
 - Elixirs, scrolls and Jujus are no longer listed one by one but chosen so that every stat they

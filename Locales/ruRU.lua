@@ -1346,3 +1346,15 @@ L["  Not needed, the ones above already cover what they give: %s"] = "  Не н�
 L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "Или купите %s за %s: даёт %d вместо %d и есть в списке."
 L["Or buy %s for %s: it does the same and is on the list."] = "Или купите %s за %s: действует так же и есть в списке."
 L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "Эликсиры, свитки и джуджу подбираются так, чтобы каждая характеристика была покрыта за наименьшее золото: по каждой характеристике считается только сильнейший, а 2 % крита только один раз. С «Эликсиром мангуста» для крита силе нужен лишь простой эликсир силы, а не «Гризли»."
+
+-- 2.79.10: raid shopping window
+L["Raid shopping"] = "Покупки для рейда"
+L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] = "Открывает окно покупок для рейда: что купить за наименьшее золото, что и где нафармить, и кнопку, которая передаёт список в Auctionator. Также: /sha shopping"
+L["Auction house: %s"] = "Аукцион: %s"
+L["farm"] = "фармить"
+L["Buy at the auction house"] = "Купить на аукционе"
+L["Farm or fetch, not sold"] = "Нафармить или забрать, не продаётся"
+L["Already covered, not needed: %s"] = "Уже покрыто, не нужно: %s"
+L["One of each: %s"] = "По одному каждого: %s"
+L["Send to Auctionator"] = "Передать в Auctionator"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."] = "Создаёт в Auctionator список покупок «ShamanAlerts Raid» из того, что стоит под «Купить на аукционе», плюс то, что можно купить вместо привязанного предмета. Прежний список с этим названием заменяется."

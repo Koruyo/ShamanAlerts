@@ -1338,7 +1338,9 @@ end
 -- Legt die Liste in Auctionator an (eine gleichnamige wird ersetzt) und nennt im Chat, was sie kostet und
 -- woher kommt, was es nicht zu kaufen gibt. Liefert die Zahl der Einträge der Liste, oder nil ohne Auctionator.
 Supplies.SHOPPING_LIST = "ShamanAlerts Raid"
-function Supplies.CreateShoppingList(class)
+Supplies.Coins, Supplies.ShoppingName = coins, shoppingName
+-- "quiet": nur die eine Zeile, dass die Liste angelegt ist (das Einkaufsfenster zeigt den Rest selbst)
+function Supplies.CreateShoppingList(class, quiet)
 	local msg = ns.msg or print
 	local api = Auctionator and Auctionator.API and Auctionator.API.v1
 	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
@@ -1380,6 +1382,7 @@ function Supplies.CreateShoppingList(class)
 		return nil
 	end
 	msg(L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."], Supplies.SHOPPING_LIST, #terms)
+	if quiet then return #terms end
 	for _, line in ipairs(lines) do print(line) end
 	print((L["  One of each costs %s."]):format(coins(total)) .. (unpriced > 0 and (" " .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced)) or ""))
 	if #dropped > 0 then

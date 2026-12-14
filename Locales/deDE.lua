@@ -1337,3 +1337,15 @@ L["  Not needed, the ones above already cover what they give: %s"] = "  Nicht n�
 L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "Oder kaufe %s für %s: Das gibt %d statt %d und steht mit auf der Liste."
 L["Or buy %s for %s: it does the same and is on the list."] = "Oder kaufe %s für %s: Das wirkt gleich und steht mit auf der Liste."
 L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "Elixiere, Rollen und Jujus werden so gewählt, dass jeder Wert, den sie geben, für das wenigste Gold abgedeckt ist: Von jedem Wert zählt nur der stärkste, die 2 % Krit nur einmal. Mit dem Elixier des Mungos fürs Krit braucht Stärke dann nur ein reines Stärke-Elixier, nicht den Grizzly."
+
+-- 2.79.10: raid shopping window
+L["Raid shopping"] = "Raid-Einkauf"
+L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] = "Öffnet das Fenster Raid-Einkauf: was du für das wenigste Gold kaufst, was du farmst und wo, und ein Knopf, der die Liste an Auctionator übergibt. Auch: /sha shopping"
+L["Auction house: %s"] = "Auktionshaus: %s"
+L["farm"] = "farmen"
+L["Buy at the auction house"] = "Im Auktionshaus kaufen"
+L["Farm or fetch, not sold"] = "Farmen oder holen, gibt es nicht zu kaufen"
+L["Already covered, not needed: %s"] = "Schon abgedeckt, nicht nötig: %s"
+L["One of each: %s"] = "Je ein Stück: %s"
+L["Send to Auctionator"] = "An Auctionator übergeben"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."] = "Legt in Auctionator die Einkaufsliste „ShamanAlerts Raid“ an, aus allem unter „Im Auktionshaus kaufen“, dazu das, was sich statt eines gebundenen Gegenstands kaufen lässt. Eine ältere Liste dieses Namens wird ersetzt."

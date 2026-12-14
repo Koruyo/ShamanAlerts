@@ -3667,9 +3667,9 @@ local function createFrame()
 	raidButton.raidChoice = true
 	widgets[#widgets + 1] = raidButton
 	-- 2.79.8: die Einkaufsliste für Auctionator, daneben
-	local shoppingButton = tip(addButton(supply, L["Auctionator shopping list"], 206, RX + 214, -184, function()
-		S.CreateShoppingList()
-	end), L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] .. "\n\n" .. L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."], L["Auctionator shopping list"])
+	local shoppingButton = tip(addButton(supply, L["Raid shopping"], 206, RX + 214, -184, function()
+		ns.ShowShopping()
+	end), L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] .. "\n\n" .. L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."], L["Raid shopping"])
 	shoppingButton.visibleIf = function() return chosenKind.key == "raid" end
 	shoppingButton.raidShopping = true
 	widgets[#widgets + 1] = shoppingButton
@@ -4431,4 +4431,250 @@ do
 		local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, panel, "ShamanAlerts")
 		if ok and category then pcall(Settings.RegisterAddOnCategory, category) end
 	end
+end
+
+-------------------------------------------------------------------------------
+-- Einkaufsfenster für die Raid-Verbrauchsgüter (2.79.10): was man kauft, mit Symbol und Preis; was man farmt,
+-- mit dem Ersatz aus dem Auktionshaus; was die Auswahl überflüssig macht. Der Tooltip jeder Zeile zeigt den
+-- Gegenstand und darunter, warum er dasteht. Die Daten liefert Supplies.Shopping.
+-------------------------------------------------------------------------------
+do
+	local NAME = "ShamanAlertsShoppingFrame"
+	local WIDTH, ROW, FARM_ROW, VIEW = 470, 24, 38, 520
+	local window, view
+	local shownClass
+
+	local function itemIcon(id)
+		local lookup = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+		if lookup then
+			local ok, icon = pcall(lookup, id)
+			if ok and icon then return icon end
+		end
+		return "Interface\\Icons\\INV_Misc_QuestionMark"
+	end
+
+	-- Tooltip einer Zeile: der Gegenstand, wie das Spiel ihn zeigt, darunter die Lage auf der Liste
+	local function showTip(row)
+		local entry = row.entry
+		if not (entry and GameTooltip) then return end
+		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+		local shown = false
+		if GameTooltip.SetItemByID then shown = pcall(GameTooltip.SetItemByID, GameTooltip, entry.buy) end
+		if not shown and GameTooltip.SetHyperlink then shown = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. entry.buy) end
+		if not shown then GameTooltip:SetText(ns.Supplies.ShoppingName(entry.buy)) end
+		local S = ns.Supplies
+		GameTooltip:AddLine(" ")
+		if entry.bound then
+			GameTooltip:AddLine(entry.source or L["bound to you, no source on record."], 1, 0.82, 0, true)
+			local alt = entry.alt
+			if alt and alt.gives and alt.gives ~= alt.of then
+				GameTooltip:AddLine((L["Or buy %s for %s: it gives %d instead of %d and is on the list."]):format(S.ShoppingName(alt.id), S.Coins(alt.price), alt.gives, alt.of), 0.7, 0.9, 1, true)
+			elseif alt then
+				GameTooltip:AddLine((L["Or buy %s for %s: it does the same and is on the list."]):format(S.ShoppingName(alt.id), S.Coins(alt.price)), 0.7, 0.9, 1, true)
+			end
+		else
+			GameTooltip:AddLine((L["Auction house: %s"]):format(entry.price and S.Coins(entry.price) or L["no price known"]), 1, 1, 1)
+			if entry.instead then GameTooltip:AddLine((L["(cheaper than %s)"]):format(S.RaidName(entry.instead)), 0.6, 1, 0.6, true) end
+			if entry.extra then GameTooltip:AddLine(L["(covers the same for less)"], 0.6, 1, 0.6, true) end
+			if not entry.price and entry.source then GameTooltip:AddLine(entry.source, 1, 0.82, 0, true) end
+		end
+		if entry.have > 0 then GameTooltip:AddLine((L["(in your bags: %d)"]):format(entry.have), 0.8, 0.8, 0.8) end
+		GameTooltip:Show()
+	end
+
+	local function makeRow(index)
+		local row = CreateFrame("Button", nil, view.content)
+		row:SetSize(WIDTH - 36, ROW)
+		row.icon = row:CreateTexture(nil, "ARTWORK")
+		row.icon:SetSize(20, 20)
+		row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -2)
+		row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		row.name = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlight"))
+		row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 28, -5)
+		row.name:SetJustifyH("LEFT")
+		row.name:SetWidth(WIDTH - 36 - 28 - 130)
+		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+		row.price = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlightSmall"))
+		row.price:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -6)
+		row.price:SetJustifyH("RIGHT")
+		row.note = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
+		row.note:SetPoint("TOPLEFT", row, "TOPLEFT", 28, -21)
+		row.note:SetJustifyH("LEFT")
+		row.note:SetWidth(WIDTH - 36 - 32)
+		if row.note.SetWordWrap then row.note:SetWordWrap(false) end
+		local glow = row:CreateTexture(nil, "HIGHLIGHT")
+		glow:SetAllPoints(row)
+		glow:SetColorTexture(1, 1, 1, 0.06)
+		row:SetScript("OnEnter", showTip)
+		row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+		view.rows[index] = row
+		return row
+	end
+
+	local function makeHeader(index)
+		local text = view.content:CreateFontString(nil, "ARTWORK", skin.font("GameFontNormal"))
+		text:SetJustifyH("LEFT")
+		view.headers[index] = text
+		return text
+	end
+
+	local function refresh()
+		if not (window and window:IsShown()) then return end
+		local S = ns.Supplies
+		local entries, total, unpriced, dropped = S.Shopping(shownClass)
+		local buy, farm = {}, {}
+		for _, entry in ipairs(entries) do
+			if entry.bound or (not entry.price and entry.source) then farm[#farm + 1] = entry else buy[#buy + 1] = entry end
+		end
+		local y, used, heads = 0, 0, 0
+		local function header(text)
+			heads = heads + 1
+			local line = view.headers[heads] or makeHeader(heads)
+			line:ClearAllPoints()
+			line:SetPoint("TOPLEFT", view.content, "TOPLEFT", 2, -y - 4)
+			line:SetText(text)
+			line:Show()
+			y = y + 24
+		end
+		local function place(entry, farmed)
+			used = used + 1
+			local row = view.rows[used] or makeRow(used)
+			row.entry, row.farmed = entry, farmed
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, -y)
+			row.icon:SetTexture(itemIcon(entry.buy))
+			local name = S.ShoppingName(entry.buy)
+			if entry.have > 0 then name = name .. " |cff9d9d9d×" .. entry.have .. "|r" end
+			row.name:SetText(name)
+			local note, height = "", ROW
+			if farmed then
+				row.price:SetText(entry.bound and ("|cffffd100" .. L["farm"] .. "|r") or ("|cff9d9d9d" .. L["no price known"] .. "|r"))
+				local alt = entry.alt
+				if alt then
+					note = "→ " .. S.ShoppingName(alt.id) .. (alt.gives and alt.gives ~= alt.of and ("  " .. alt.gives .. " / " .. alt.of) or "") .. "  " .. S.Coins(alt.price)
+				end
+				height = FARM_ROW
+			else
+				row.price:SetText(entry.price and S.Coins(entry.price) or ("|cff9d9d9d" .. L["no price known"] .. "|r"))
+				if entry.instead then
+					note = (L["(cheaper than %s)"]):format(S.RaidName(entry.instead))
+				elseif entry.extra then
+					note = L["(covers the same for less)"]
+				end
+				if note ~= "" then height = FARM_ROW end
+			end
+			row.note:SetText(note)
+			row:SetHeight(height)
+			row:Show()
+			y = y + height
+		end
+		if #buy > 0 then
+			header(L["Buy at the auction house"])
+			for _, entry in ipairs(buy) do place(entry, false) end
+		end
+		if #farm > 0 then
+			y = y + 6
+			header(L["Farm or fetch, not sold"])
+			for _, entry in ipairs(farm) do place(entry, true) end
+		end
+		for index = used + 1, #view.rows do view.rows[index]:Hide() end
+		for index = heads + 1, #view.headers do view.headers[index]:Hide() end
+		local names = {}
+		for index, id in ipairs(dropped) do names[index] = S.ShoppingName(id) end
+		view.dropped:SetText(#names > 0 and (L["Already covered, not needed: %s"]):format(table.concat(names, ", ")) or "")
+		if #entries == 0 then
+			view.dropped:SetText(L["No raid consumables count for this character: tick some under Supplies, Raid consumables."])
+		end
+		local sum = (L["One of each: %s"]):format(S.Coins(total))
+		if unpriced > 0 then sum = sum .. "  |cff9d9d9d" .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced) .. "|r" end
+		view.sum:SetText(sum)
+		local hasAH = Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.CreateShoppingList
+		view.send:SetEnabled(hasAH and #entries > 0 and true or false)
+		view.missing:SetText(hasAH and "" or L["The shopping list needs the addon Auctionator: it is not installed or too old."])
+		view.content:SetHeight(math.max(y, 1))
+		local visible = math.min(y, VIEW)
+		view.scroll:SetHeight(math.max(visible, 1))
+		window:SetHeight(34 + visible + 96)
+		view.count, view.buy, view.farm = used, #buy, #farm
+	end
+
+	local function create()
+		skin.modern = ns.db ~= nil and ns.db.optionsStyle == "modern"
+		if skin.modern then skin.readTheme() end
+		skin.face = skin.face or skin.resolveFace()
+		window = CreateFrame("Frame", NAME, UIParent)
+		skin.window(window)
+		window:Hide()
+		window:SetSize(WIDTH, 300)
+		window:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+		window:SetFrameStrata("DIALOG")
+		window:SetToplevel(true)
+		window:SetClampedToScreen(true)
+		window:EnableMouse(true)
+		window:SetMovable(true)
+		window:RegisterForDrag("LeftButton")
+		window:SetScript("OnDragStart", window.StartMoving)
+		window:SetScript("OnDragStop", window.StopMovingOrSizing)
+		if UISpecialFrames then tinsert(UISpecialFrames, NAME) end -- schließt mit Escape
+		view = { rows = {}, headers = {} }
+		window.view = view
+		view.title = addText(window, L["Raid shopping"], skin.font("GameFontNormal"), 10, -6)
+		local scroll = CreateFrame("ScrollFrame", nil, window)
+		scroll:SetPoint("TOPLEFT", window, "TOPLEFT", 10, -32)
+		scroll:SetSize(WIDTH - 20, VIEW)
+		local content = CreateFrame("Frame", nil, scroll)
+		content:SetSize(WIDTH - 36, 1)
+		scroll:SetScrollChild(content)
+		scroll:EnableMouseWheel(true)
+		scroll:SetScript("OnMouseWheel", function(self, delta)
+			local range = math.max(0, (content:GetHeight() or 0) - (self:GetHeight() or 0))
+			local wanted = math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * 48))
+			self:SetVerticalScroll(wanted)
+		end)
+		view.scroll, view.content = scroll, content
+		view.dropped = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
+		view.dropped:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 62)
+		view.dropped:SetWidth(WIDTH - 24)
+		view.dropped:SetJustifyH("LEFT")
+		if view.dropped.SetWordWrap then view.dropped:SetWordWrap(true) end
+		view.sum = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlight"))
+		view.sum:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 40)
+		view.sum:SetWidth(WIDTH - 24)
+		view.sum:SetJustifyH("LEFT")
+		view.send = tip(addButton(window, L["Send to Auctionator"], 200, 12, 0, function()
+			ns.Supplies.CreateShoppingList(shownClass, true)
+		end), L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."], L["Send to Auctionator"])
+		view.send:ClearAllPoints()
+		view.send:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 10)
+		view.missing = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
+		view.missing:SetPoint("LEFT", view.send, "RIGHT", 10, 0)
+		view.missing:SetWidth(WIDTH - 240)
+		view.missing:SetJustifyH("LEFT")
+		-- Taschen und frisch geladene Gegenstände ändern die Liste
+		window:SetScript("OnEvent", function()
+			if view.pending then return end
+			if C_Timer and C_Timer.After then
+				view.pending = true
+				C_Timer.After(0.3, function() view.pending = nil refresh() end)
+			else
+				refresh()
+			end
+		end)
+		window:SetScript("OnShow", function(self)
+			pcall(self.RegisterEvent, self, "BAG_UPDATE_DELAYED")
+			pcall(self.RegisterEvent, self, "GET_ITEM_INFO_RECEIVED")
+		end)
+		window:SetScript("OnHide", function(self) pcall(self.UnregisterAllEvents, self) end)
+	end
+
+	-- Öffnet das Fenster für die Klasse (ohne Angabe: die des Charakters)
+	function ns.ShowShopping(class)
+		if not (ns.Supplies and ns.Supplies.Shopping) then return end
+		if not window then create() end
+		shownClass = class
+		window:Show()
+		refresh()
+		return window
+	end
+	ns.RefreshShopping = refresh
 end

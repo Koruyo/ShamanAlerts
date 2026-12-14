@@ -1346,3 +1346,15 @@ L["  Not needed, the ones above already cover what they give: %s"] = "  不需�
 L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "或者买 %s（%s）：它给 %d 而不是 %d，已在清单里。"
 L["Or buy %s for %s: it does the same and is on the list."] = "或者买 %s（%s）：效果相同，已在清单里。"
 L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "药剂、卷轴和魔精的选择方式是：用最少的金币覆盖它们提供的每一项属性。每项属性只计最强的一个，2% 暴击只计一次。暴击用猫鼬药剂时，力量只需要普通的力量药剂，不需要灰熊药剂。"
+
+-- 2.79.10: raid shopping window
+L["Raid shopping"] = "团队采购"
+L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] = "打开团队采购窗口：用最少的金币买什么、去哪里刷什么，以及一个把清单发送到 Auctionator 的按钮。也可用：/sha shopping"
+L["Auction house: %s"] = "拍卖行：%s"
+L["farm"] = "需要刷"
+L["Buy at the auction house"] = "在拍卖行购买"
+L["Farm or fetch, not sold"] = "需要刷或领取，买不到"
+L["Already covered, not needed: %s"] = "已覆盖，不需要：%s"
+L["One of each: %s"] = "每样一件：%s"
+L["Send to Auctionator"] = "发送到 Auctionator"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."] = "用“在拍卖行购买”下的物品，加上可代替绑定物品购买的东西，在 Auctionator 中创建购物清单“ShamanAlerts Raid”。同名的旧清单会被替换。"

@@ -1337,3 +1337,15 @@ L["  Not needed, the ones above already cover what they give: %s"] = "  Non serv
 L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "Oppure compra %s per %s: dà %d invece di %d ed è nella lista."
 L["Or buy %s for %s: it does the same and is on the list."] = "Oppure compra %s per %s: fa lo stesso ed è nella lista."
 L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "Elisir, pergamene e Juju vengono scelti in modo da coprire ogni statistica con meno oro: di ogni statistica conta solo la più forte, e il 2 % di critico una sola volta. Con l'Elisir della Mangusta per il critico, la Forza richiede solo un semplice elisir di Forza, non quello del Grizzly."
+
+-- 2.79.10: raid shopping window
+L["Raid shopping"] = "Spesa per l'incursione"
+L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] = "Apre la finestra della spesa per l'incursione: cosa comprare con meno oro, cosa farmare e dove, e un pulsante che invia la lista ad Auctionator. Anche: /sha shopping"
+L["Auction house: %s"] = "Casa d'aste: %s"
+L["farm"] = "da farmare"
+L["Buy at the auction house"] = "Da comprare alla casa d'aste"
+L["Farm or fetch, not sold"] = "Da farmare o ritirare, non si vende"
+L["Already covered, not needed: %s"] = "Già coperto, non serve: %s"
+L["One of each: %s"] = "Uno di ciascuno: %s"
+L["Send to Auctionator"] = "Invia ad Auctionator"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."] = "Crea in Auctionator la lista della spesa «ShamanAlerts Raid» con ciò che sta sotto «Da comprare alla casa d'aste», più ciò che si può comprare al posto di un oggetto vincolato. Una lista precedente con quel nome viene sostituita."

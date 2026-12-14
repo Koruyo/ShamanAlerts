@@ -1340,3 +1340,15 @@ L["  Not needed, the ones above already cover what they give: %s"] = "  No hacen
 L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "O compra %s por %s: da %d en lugar de %d y está en la lista."
 L["Or buy %s for %s: it does the same and is on the list."] = "O compra %s por %s: hace lo mismo y está en la lista."
 L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "Los elixires, pergaminos y Jujus se eligen para cubrir cada estadística con el menor oro: de cada estadística solo cuenta la más fuerte, y el 2 % de crítico solo una vez. Con el Elixir de la mangosta para el crítico, la Fuerza solo necesita un elixir de Fuerza simple, no el del Oso pardo."
+
+-- 2.79.10: raid shopping window
+L["Raid shopping"] = "Compras de banda"
+L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] = "Abre la ventana de compras de banda: qué comprar con el menor oro, qué farmear y dónde, y un botón que envía la lista a Auctionator. También: /sha shopping"
+L["Auction house: %s"] = "Casa de subastas: %s"
+L["farm"] = "farmear"
+L["Buy at the auction house"] = "Comprar en la casa de subastas"
+L["Farm or fetch, not sold"] = "Farmear o recoger, no se vende"
+L["Already covered, not needed: %s"] = "Ya cubierto, no hace falta: %s"
+L["One of each: %s"] = "Uno de cada: %s"
+L["Send to Auctionator"] = "Enviar a Auctionator"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."] = "Crea en Auctionator la lista de compras «ShamanAlerts Raid» con lo que aparece en «Comprar en la casa de subastas», más lo que se puede comprar en lugar de un objeto ligado. Una lista anterior con ese nombre se reemplaza."

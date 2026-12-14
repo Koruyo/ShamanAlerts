@@ -1334,3 +1334,15 @@ L["  Not needed, the ones above already cover what they give: %s"] = "  Inutiles
 L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "Ou achetez %s pour %s : cela donne %d au lieu de %d et figure sur la liste."
 L["Or buy %s for %s: it does the same and is on the list."] = "Ou achetez %s pour %s : même effet, et il figure sur la liste."
 L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "Les élixirs, parchemins et Jujus sont choisis pour couvrir chaque caractéristique au moindre coût : pour chaque caractéristique seule la plus forte compte, et les 2 % de critique une seule fois. Avec l'Élixir de la mangouste pour le critique, la Force ne demande alors qu'un simple élixir de Force, pas le Grizzly."
+
+-- 2.79.10: raid shopping window
+L["Raid shopping"] = "Achats de raid"
+L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] = "Ouvre la fenêtre des achats de raid : quoi acheter au moindre coût, quoi farmer et où, et un bouton qui envoie la liste à Auctionator. Aussi : /sha shopping"
+L["Auction house: %s"] = "Hôtel des ventes : %s"
+L["farm"] = "à farmer"
+L["Buy at the auction house"] = "À acheter à l'hôtel des ventes"
+L["Farm or fetch, not sold"] = "À farmer ou à récupérer, ne se vend pas"
+L["Already covered, not needed: %s"] = "Déjà couvert, inutile : %s"
+L["One of each: %s"] = "Un de chaque : %s"
+L["Send to Auctionator"] = "Envoyer à Auctionator"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."] = "Crée dans Auctionator la liste d'achats « ShamanAlerts Raid » à partir de ce qui figure sous « À acheter à l'hôtel des ventes », plus ce qui peut s'acheter à la place d'un objet lié. Une liste plus ancienne du même nom est remplacée."
