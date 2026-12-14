@@ -1339,3 +1339,10 @@ L["bound to you, no source on record."] = "привязан к вам, исто�
 L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"] = "  /sha shopping - список покупок Auctionator с вашими рейдовыми расходниками, из равноценных самый дешёвый; с подсказками, где добыть то, что не продаётся"
 L["Auctionator shopping list"] = "Список покупок Auctionator"
 L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] = "Создаёт в Auctionator список покупок «ShamanAlerts Raid» со всеми расходниками, которые здесь учитываются. Из равноценных, например двух блюд с одним эффектом, берёт самый дешёвый по последнему сканированию Auctionator. В чате показаны цены и то, где добыть то, чего нет на аукционе, например джуджу или R.O.I.D.S. Также: /sha shopping"
+
+-- 2.79.9: shopping list covers every stat
+L["(covers the same for less)"] = "(даёт то же дешевле)"
+L["  Not needed, the ones above already cover what they give: %s"] = "  Не нужны, перечисленные выше уже дают то же: %s"
+L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "Или купите %s за %s: даёт %d вместо %d и есть в списке."
+L["Or buy %s for %s: it does the same and is on the list."] = "Или купите %s за %s: действует так же и есть в списке."
+L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "Эликсиры, свитки и джуджу подбираются так, чтобы каждая характеристика была покрыта за наименьшее золото: по каждой характеристике считается только сильнейший, а 2 % крита только один раз. С «Эликсиром мангуста» для крита силе нужен лишь простой эликсир силы, а не «Гризли»."

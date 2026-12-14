@@ -1339,3 +1339,10 @@ L["bound to you, no source on record."] = "拾取绑定，没有记录来源。"
 L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"] = "  /sha shopping - 用你的团队消耗品生成 Auctionator 购物清单，同效物品取最便宜的；买不到的会提示获取途径"
 L["Auctionator shopping list"] = "Auctionator 购物清单"
 L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] = "在 Auctionator 中创建购物清单“ShamanAlerts Raid”，包含这里计入的每种消耗品。效果相同的物品（例如两种增益相同的食物）按 Auctionator 最近一次扫描取最便宜的。聊天窗口会显示价格，以及拍卖行买不到的东西（如魔精或 R.O.I.D.S.）的获取途径。也可用：/sha shopping"
+
+-- 2.79.9: shopping list covers every stat
+L["(covers the same for less)"] = "（同样的效果更便宜）"
+L["  Not needed, the ones above already cover what they give: %s"] = "  不需要，上面的已经覆盖了它们的效果：%s"
+L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "或者买 %s（%s）：它给 %d 而不是 %d，已在清单里。"
+L["Or buy %s for %s: it does the same and is on the list."] = "或者买 %s（%s）：效果相同，已在清单里。"
+L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "药剂、卷轴和魔精的选择方式是：用最少的金币覆盖它们提供的每一项属性。每项属性只计最强的一个，2% 暴击只计一次。暴击用猫鼬药剂时，力量只需要普通的力量药剂，不需要灰熊药剂。"

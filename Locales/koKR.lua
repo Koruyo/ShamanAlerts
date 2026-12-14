@@ -1340,3 +1340,10 @@ L["bound to you, no source on record."] = "획득 시 귀속, 기록된 출처 �
 L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"] = "  /sha shopping - 공격대 소모품의 Auctionator 구매 목록(같은 효과 중 가장 싼 것). 팔지 않는 것은 얻는 곳을 알려 줍니다"
 L["Auctionator shopping list"] = "Auctionator 구매 목록"
 L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] = "여기서 포함되는 모든 소모품으로 Auctionator에 구매 목록 'ShamanAlerts Raid'를 만듭니다. 같은 효과의 음식 두 가지처럼 효과가 같은 것 중에서는 Auctionator의 마지막 스캔 기준으로 가장 싼 것을 고릅니다. 대화창에 가격과, 주주나 R.O.I.D.S.처럼 경매장에서 팔지 않는 것을 얻는 곳이 표시됩니다. 명령어: /sha shopping"
+
+-- 2.79.9: shopping list covers every stat
+L["(covers the same for less)"] = "(같은 효과를 더 싸게)"
+L["  Not needed, the ones above already cover what they give: %s"] = "  필요 없음, 위의 것들이 같은 효과를 이미 줍니다: %s"
+L["Or buy %s for %s: it gives %d instead of %d and is on the list."] = "또는 %s|1을;를; %s에 사세요: %d 대신 %d|1을;를; 주며 목록에 있습니다."
+L["Or buy %s for %s: it does the same and is on the list."] = "또는 %s|1을;를; %s에 사세요: 효과가 같고 목록에 있습니다."
+L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."] = "비약, 두루마리, 주주는 주는 능력치를 가장 적은 골드로 모두 채우도록 고릅니다. 능력치마다 가장 강한 것만 적용되고 치명타 2%는 한 번만 적용됩니다. 치명타를 살쾡이의 비약으로 채우면 힘은 회색곰 비약이 아니라 순수한 힘 비약이면 됩니다."

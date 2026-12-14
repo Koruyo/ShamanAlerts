@@ -972,6 +972,113 @@ end
 -- billigste. Was das Auktionshaus nicht führt, bekommt stattdessen einen Hinweis, woher man es holt.
 -------------------------------------------------------------------------------
 
+-- BEGIN RAID_FX (erzeugt von raid_fx.py aus der Datenbank der Sim, nicht von Hand ändern)
+-- c: Art (e = Elixiere, Rollen, Juju: je Wert zählt nur der stärkste, je Gruppe g nur eines; sonst je Art eines),
+-- s: was der Gegenstand gibt, n: englischer Name, falls das Spiel ihn noch nicht kennt.
+local RAID_FX = {
+	[4419] = { c = "e", g = "scroll 29/3", s = { int = 12 }, n = "Scroll of Intellect III" },
+	[4422] = { c = "e", g = "scroll 29/2", s = { sta = 12 }, n = "Scroll of Stamina III" },
+	[4425] = { c = "e", g = "scroll 29/1", s = { agi = 13 }, n = "Scroll of Agility III" },
+	[4426] = { c = "e", g = "scroll 29/0", s = { str = 13 }, n = "Scroll of Strength III" },
+	[5206] = { c = "e", g = "own5206", s = { dmg = 1 }, n = "Bogling Root" },
+	[6373] = { c = "e", g = "13/4", s = { fire = 10 }, n = "Elixir of Fire Power" },
+	[6887] = { c = "food", g = "food", s = { sp = 22 }, n = "Spotted Yellowtail" },
+	[8410] = { c = "zanza", g = "Zanza", s = { str = 25 }, n = "R.O.I.D.S." },
+	[8411] = { c = "zanza", g = "Zanza", s = { sta = 25 }, n = "Lung Juice Cocktail" },
+	[8412] = { c = "zanza", g = "Zanza", s = { agi = 25 }, n = "Ground Scorpok Assay" },
+	[8423] = { c = "zanza", g = "Zanza", s = { int = 25 }, n = "Cerebral Cortex Compound" },
+	[8424] = { c = "zanza", g = "Zanza", s = { spi = 25 }, n = "Gizzard Gum" },
+	[9088] = { c = "e", g = "22/32", s = { rs = 10 }, n = "Gift of Arthas" },
+	[9155] = { c = "e", g = "13/126", s = { sp = 20 }, n = "Arcane Elixir" },
+	[9179] = { c = "e", g = "29/3", s = { int = 25 }, n = "Elixir of Greater Intellect" },
+	[9187] = { c = "e", g = "29/1", s = { agi = 25 }, n = "Elixir of Greater Agility" },
+	[9206] = { c = "e", g = "29/0", s = { str = 25 }, n = "Elixir of Greater Strength" },
+	[9264] = { c = "e", g = "13/32", s = { shadow = 40 }, n = "Elixir of Shadow Power" },
+	[10305] = { c = "e", g = "scroll 674/1", s = { armor = 240 }, n = "Scroll of Protection IV" },
+	[10306] = { c = "e", g = "scroll 29/4", s = { spi = 15 }, n = "Scroll of Spirit IV" },
+	[10307] = { c = "e", g = "scroll 29/2", s = { sta = 16 }, n = "Scroll of Stamina IV" },
+	[10308] = { c = "e", g = "scroll 29/3", s = { int = 16 }, n = "Scroll of Intellect IV" },
+	[10309] = { c = "e", g = "scroll 29/1", s = { agi = 17 }, n = "Scroll of Agility IV" },
+	[10310] = { c = "e", g = "scroll 29/0", s = { str = 17 }, n = "Scroll of Strength IV" },
+	[11950] = { c = "food", g = "food", s = { sta = 10 }, n = "Windblossom Berries" },
+	[12212] = { c = "food", g = "food", s = { agi = 15 }, n = "Jungle Stew" },
+	[12218] = { c = "food", g = "food", s = { sta = 15 }, n = "Monster Omelet" },
+	[12451] = { c = "e", g = "own12451", s = { str = 30 }, n = "Juju Power" },
+	[12460] = { c = "e", g = "own12460", s = { ap = 40, rap = 40 }, n = "Juju Might" },
+	[12820] = { c = "e", g = "99/0", s = { ap = 35 }, n = "Winterfall Firewater" },
+	[13445] = { c = "e", g = "674/1", s = { armor = 450 }, n = "Elixir of Greater Defense" },
+	[13447] = { c = "e", g = "29/3", s = { int = 18, spi = 18 }, n = "Elixir of the Sages" },
+	[13452] = { c = "e", g = "290/0", s = { agi = 25, crit = 2 }, n = "Elixir of the Mongoose" },
+	[13453] = { c = "e", g = "29/0", s = { sta = 18, str = 18 }, n = "Elixir of Brute Force" },
+	[13454] = { c = "e", g = "13/126", s = { sp = 35 }, n = "Greater Arcane Elixir" },
+	[13510] = { c = "flask", g = "flask", s = { hp = 1200 }, n = "Flask of the Titans" },
+	[13511] = { c = "flask", g = "flask", s = { mana = 2000 }, n = "Flask of Distilled Wisdom" },
+	[13512] = { c = "flask", g = "flask", s = { sp = 150 }, n = "Flask of Supreme Power" },
+	[13513] = { c = "flask", g = "flask", s = { ra = 25, rf = 25, rfr = 25, rn = 25, rs = 25 }, n = "Flask of Chromatic Resistance" },
+	[13810] = { c = "food", g = "food", s = { str = 10 }, n = "Blessed Sunfruit" },
+	[13813] = { c = "food", g = "food", s = { spi = 10 }, n = "Blessed Sunfruit Juice" },
+	[13927] = { c = "food", g = "food", s = { ap = 30, rap = 30 }, n = "Cooked Glossy Mightfish" },
+	[13928] = { c = "food", g = "food", s = { crit = 1 }, n = "Grilled Squid" },
+	[13929] = { c = "food", g = "food", s = { crit = 1 }, n = "Hot Smoked Bass" },
+	[13931] = { c = "food", g = "food", s = { sp = 22 }, n = "Nightfin Soup" },
+	[13932] = { c = "food", g = "food", s = { ap = 40, rap = 40 }, n = "Poached Sunscale Salmon" },
+	[13933] = { c = "food", g = "food", s = { sp = 28 }, n = "Lobster Stew" },
+	[13934] = { c = "food", g = "food", s = { ap = 40, rap = 40 }, n = "Mightfish Steak" },
+	[13935] = { c = "food", g = "food", s = { sp = 28 }, n = "Baked Salmon" },
+	[16766] = { c = "food", g = "food", s = { sta = 15 }, n = "Undermine Clam Chowder" },
+	[16971] = { c = "food", g = "food", s = { spi = 12, sta = 12 }, n = "Clamlette Surprise" },
+	[17222] = { c = "food", g = "food", s = { sta = 15 }, n = "Spider Sausage" },
+	[17708] = { c = "e", g = "13/16", s = { frost = 15 }, n = "Elixir of Frost Power" },
+	[18045] = { c = "food", g = "food", s = { agi = 15 }, n = "Tender Wolf Steak" },
+	[18254] = { c = "food", g = "food", s = { int = 15 }, n = "Runn Tum Tuber Surprise" },
+	[18269] = { c = "rum", g = "Rum", s = { sta = 10 }, n = "Gordok Green Grog" },
+	[19318] = { c = "food", g = "food", s = { spi = 10 }, n = "Bottled Alterac Spring Water" },
+	[20452] = { c = "food", g = "food", s = { str = 20 }, n = "Smoked Desert Dumplings" },
+	[21023] = { c = "food", g = "food", s = { sta = 25 }, n = "Dirge's Kickin' Chimaerok Chops" },
+	[21151] = { c = "rum", g = "Rum", s = { sta = 15 }, n = "Rumsey Rum Black Label" },
+	[21546] = { c = "e", g = "13/2", s = { holy = 40 }, n = "Elixir of Holy Power" },
+	[246948] = { c = "e", g = "99/0", s = { ap = 35 }, n = "Distilled Firewater" },
+	[249869] = { c = "food", g = "food", s = { heal = 33 }, n = "Sunny Tea" },
+	[249870] = { c = "food", g = "food", s = { heal = 44 }, n = "Sage's Tea" },
+	[249875] = { c = "food", g = "food", s = { spi = 15 }, n = "Spicy Smoothie" },
+	[249876] = { c = "food", g = "food", s = { spi = 20 }, n = "Wicked Smoothie" },
+	[250065] = { c = "food", g = "food", s = { str = 15 }, n = "Savory Stag Sliders" },
+	[250066] = { c = "food", g = "food", s = { int = 20 }, n = "Soaring Pamplona" },
+	[250067] = { c = "food", g = "food", s = { int = 20 }, n = "Bat Hachee" },
+	[250068] = { c = "food", g = "food", s = { sta = 20 }, n = "Savory Turtle Stew" },
+	[250069] = { c = "food", g = "food", s = { agi = 20 }, n = "Flank au Poivre" },
+	[250070] = { c = "food", g = "food", s = { str = 20 }, n = "Bear Bruscitti" },
+	[250071] = { c = "food", g = "food", s = { str = 20 }, n = "Steaming Stag Steak" },
+	[250072] = { c = "food", g = "food", s = { agi = 20 }, n = "Swiftstrike Steak" },
+	[250075] = { c = "food", g = "food", s = { int = 20 }, n = "Prehistoric Pulled Raptor" },
+	[250076] = { c = "food", g = "food", s = { int = 15 }, n = "Raptor Rouladen" },
+	[250081] = { c = "food", g = "food", s = { sta = 20 }, n = "Clam Linguine" },
+	[250328] = { c = "e", g = "29/1", s = { agi = 25, int = 25 }, n = "Elixir of Cunning" },
+	[250329] = { c = "e", g = "34/0", s = { armor = 500, hp = 400 }, n = "Elixir of the Phalanx" },
+	[250332] = { c = "e", g = "135/126", s = { heal = 30 }, n = "Cleric's Elixir" },
+	[250333] = { c = "e", g = "135/126", s = { heal = 40 }, n = "Greater Cleric's Elixir" },
+	[250334] = { c = "e", g = "34/0", s = { hp = 200 }, n = "Elixir of Fortitude" },
+	[250335] = { c = "e", g = "34/0", s = { hp = 400 }, n = "Elixir of Greater Fortitude" },
+	[250336] = { c = "e", g = "161/0", s = { hp5 = 9, mp5 = 10 }, n = "Elixir of Wicked Regeneration" },
+	[250337] = { c = "e", g = "290/0", s = { crit = 2, int = 25 }, n = "Elixir of the Owl" },
+	[250338] = { c = "e", g = "290/0", s = { crit = 2, spi = 25 }, n = "Elixir of Sages" },
+	[250341] = { c = "e", g = "85/0", s = { mp5 = 20 }, n = "Greater Mageblood Elixir" },
+	[250343] = { c = "e", g = "13/8", s = { nature = 40 }, n = "Elixir of Nature Power" },
+	[250346] = { c = "e", g = "29/4", s = { spi = 10 }, n = "Elixir of Spirit" },
+	[250347] = { c = "e", g = "29/4", s = { spi = 18 }, n = "Elixir of Greater Spirit" },
+	[250348] = { c = "e", g = "290/0", s = { crit = 2, spi = 25 }, n = "Elixir of the Whale" },
+	[250349] = { c = "e", g = "29/0", s = { str = 10 }, n = "Elixir of Strength" },
+	[250350] = { c = "e", g = "29/0", s = { agi = 18, str = 18 }, n = "Elixir of Ferocity" },
+	[250351] = { c = "e", g = "290/0", s = { crit = 2, str = 25 }, n = "Elixir of the Grizzly" },
+	[250354] = { c = "e", g = "29/3", s = { int = 10 }, n = "Elixir of Intellect" },
+	[274273] = { c = "flask", g = "flask", s = { sta = 30 }, n = "Flask of Natural Accuracy" },
+	[274274] = { c = "flask", g = "flask", s = { sta = 30 }, n = "Flask of Natural Aggression" },
+	[274275] = { c = "flask", g = "flask", s = { sta = 30 }, n = "Flask of Natural Precision" },
+	[274276] = { c = "flask", g = "flask", s = { sta = 30 }, n = "Flask of Natural Swiftness" },
+	[286152] = { c = "food", g = "food", s = { armor = 150 }, n = "Plated Armorfish" },
+}
+-- END RAID_FX
+
 -- Gleichwertige Gegenstände: dieselbe Wirkung laut den Spieltabellen (Build 1.60.1), nur Essen und Elixiere.
 -- Zählt einer davon, kommt der billigste der Gruppe auf die Liste.
 local RAID_EQUAL = {
@@ -1045,35 +1152,178 @@ function Supplies.AuctionPrice(id)
 	return nil
 end
 
--- Die Einkaufsliste: je Gegenstand, der zählt, ein Eintrag. Von gleichwertigen bleibt einer, der billigste mit
--- bekanntem Preis ("instead": für wen er einspringt). Gebundene tragen "bound" und kaufen sich nicht.
--- Liefert die Einträge und die Summe für je ein Stück sowie die Zahl der Einträge ohne Preis.
-function Supplies.Shopping(class)
-	local entries, done, total, unpriced = {}, {}, 0, 0
-	for _, id in ipairs(Supplies.RaidItems(class)) do
-		if Supplies.RaidWanted(id, class) and not done[id] then
-			local group = EQUAL_OF[id] or { id }
-			local entry = { id = id, buy = id, have = 0 }
-			for _, member in ipairs(group) do
-				done[member] = true
-				entry.have = entry.have + itemCount(member)
-				local price = Supplies.AuctionPrice(member)
-				if price and (not entry.price or price < entry.price) then entry.price, entry.buy = price, member end
+-- Die Elixiere, Rollen und Jujus decken Werte ab (2.79.9, nach der Regel der Sim R-0054): Je Wert zählt nur der
+-- stärkste, das Krit nur einmal, und je Gruppe wirkt nur eines. Gesucht ist die billigste Auswahl, die jeden Wert
+-- so hoch bringt wie das, was angehakt ist. Nur Gegenstände, die nichts außer diesen Werten geben, nehmen teil;
+-- der Rest (Geschenk des Arthas, Boglingwurzel ...) zählt für sich.
+local POOL_STATS = { str = true, agi = true, sta = true, int = true, spi = true, ap = true, rap = true, crit = true, sp = true, heal = true,
+	arcane = true, fire = true, frost = true, holy = true, nature = true, shadow = true, hp = true, armor = true, mp5 = true, mana = true }
+local STAT_ORDER = { "str", "agi", "ap", "rap", "crit", "sp", "heal", "arcane", "fire", "frost", "holy", "nature", "shadow", "sta", "int", "spi", "hp", "armor", "mp5", "mana" }
+local function pooled(id)
+	local fx = RAID_FX[id]
+	if not fx or fx.c ~= "e" then return nil end
+	for stat in pairs(fx.s) do
+		if not POOL_STATS[stat] then return nil end
+	end
+	return fx
+end
+Supplies.RaidFX = function(id) return RAID_FX[id] end
+
+-- Name eines Gegenstands der Einkaufsliste: vom Spiel, sonst der englische aus der Sim
+local function shoppingName(id)
+	return itemName(id) or RAID_NAMES[id] or (RAID_FX[id] and RAID_FX[id].n) or ("#" .. tostring(id))
+end
+
+-- Die billigste Auswahl aus "candidates" ({ id, fx, cost }), die jedes Ziel in "target" erreicht, höchstens ein
+-- Gegenstand je Gruppe. Liefert die IDs. Die angehakten selbst erfüllen das Ziel immer.
+local function cheapestCover(target, candidates)
+	local stats = {}
+	for _, stat in ipairs(STAT_ORDER) do
+		if target[stat] then stats[#stats + 1] = stat end
+	end
+	local best, bestCost
+	local picked, groups = {}, {}
+	local function covered(stat)
+		for _, c in ipairs(picked) do
+			if (c.fx.s[stat] or 0) >= target[stat] then return true end
+		end
+		return false
+	end
+	local function search(cost)
+		if bestCost and cost >= bestCost then return end
+		local open
+		for _, stat in ipairs(stats) do
+			if not covered(stat) then open = stat break end
+		end
+		if not open then
+			best, bestCost = {}, cost
+			for index, c in ipairs(picked) do best[index] = c.id end
+			return
+		end
+		for _, c in ipairs(candidates) do
+			if (c.fx.s[open] or 0) >= target[open] and not groups[c.fx.g] then
+				picked[#picked + 1], groups[c.fx.g] = c, true
+				search(cost + c.cost)
+				picked[#picked], groups[c.fx.g] = nil, nil
 			end
-			if entry.buy ~= id then entry.instead = id end
-			entry.bound = Supplies.RaidBound(id) == true
-			entry.source = Supplies.RaidSource(entry.buy)
-			if entry.bound then
-				entry.price = nil
-			elseif entry.price then
-				total = total + entry.price
-			else
-				unpriced = unpriced + 1
-			end
-			entries[#entries + 1] = entry
 		end
 	end
-	return entries, total, unpriced
+	search(0)
+	return best or {}
+end
+
+-- Für einen gebundenen Gegenstand: was das Auktionshaus stattdessen hergibt. Liefert { id, price, gives, of }
+-- (so viel statt so viel vom ersten Wert des Gegenstands), oder nil.
+local RAID_SUBSTITUTES = { [12662] = 20520 } -- Dämonenrune: die Dunkle Rune wirkt gleich
+local function boughtInstead(id)
+	local fx = RAID_FX[id]
+	local same = RAID_SUBSTITUTES[id]
+	if same then
+		local price = Supplies.AuctionPrice(same)
+		if price then return { id = same, price = price } end
+		return nil
+	end
+	if not fx then return nil end
+	local main
+	for _, stat in ipairs(STAT_ORDER) do
+		if fx.s[stat] then main = stat break end
+	end
+	if not main then return nil end
+	local found
+	for other, otherFX in pairs(RAID_FX) do
+		local fits = other ~= id and (otherFX.s[main] or 0) > 0 and (fx.c == "e" and pooled(other) ~= nil or (fx.c ~= "e" and otherFX.c == fx.c))
+		if fits and Supplies.RaidBound(other) ~= true then
+			local price = Supplies.AuctionPrice(other)
+			if price and (not found or otherFX.s[main] > found.gives or (otherFX.s[main] == found.gives and price < found.price)) then
+				found = { id = other, price = price, gives = otherFX.s[main], of = fx.s[main] }
+			end
+		end
+	end
+	return found
+end
+
+-- Die Einkaufsliste. Elixiere, Rollen und Jujus: die billigste Auswahl, die jeden Wert der angehakten abdeckt
+-- (siehe oben). Alles andere je Gegenstand ein Eintrag, von gleichwertigen der billigste ("instead": für wen er
+-- einspringt). Gebundene tragen "bound" und kaufen sich nicht; "alt" nennt, was das Auktionshaus stattdessen hat.
+-- Liefert die Einträge, die Summe für je ein Stück, die Zahl der Einträge ohne Preis und die angehakten
+-- Gegenstände, die die Auswahl überflüssig macht.
+function Supplies.Shopping(class)
+	local entries, done, total, unpriced, dropped = {}, {}, 0, 0, {}
+	local function add(entry)
+		entry.bound = Supplies.RaidBound(entry.buy) == true
+		entry.source = Supplies.RaidSource(entry.buy)
+		if entry.bound then
+			entry.price = nil
+			entry.alt = boughtInstead(entry.buy)
+		elseif entry.price then
+			total = total + entry.price
+		else
+			unpriced = unpriced + 1
+		end
+		entries[#entries + 1] = entry
+	end
+	-- 1. Elixiere, Rollen, Jujus: Werte abdecken
+	local wanted, target, any = {}, {}, false
+	for _, id in ipairs(Supplies.RaidItems(class)) do
+		local fx = Supplies.RaidWanted(id, class) and pooled(id)
+		if fx then
+			wanted[id], any = true, true
+			for stat, amount in pairs(fx.s) do
+				if amount > (target[stat] or 0) then target[stat] = amount end
+			end
+		end
+	end
+	local pool = {}
+	if any then
+		local candidates = {}
+		for id in pairs(RAID_FX) do
+			local fx = pooled(id)
+			if fx then
+				local price = Supplies.AuctionPrice(id)
+				local bound = Supplies.RaidBound(id) == true
+				if wanted[id] then
+					-- gebunden nur, wenn es anders nicht geht; ohne Preis lieber als etwas Fremdes ohne Preis
+					candidates[#candidates + 1] = { id = id, fx = fx, cost = bound and 1e9 or price or 5e8 }
+				elseif price and not bound then
+					candidates[#candidates + 1] = { id = id, fx = fx, cost = price + 0.5 }
+				end
+			end
+		end
+		table.sort(candidates, function(x, y) if x.cost ~= y.cost then return x.cost < y.cost end return x.id < y.id end)
+		for _, id in ipairs(cheapestCover(target, candidates)) do pool[id] = true end
+	end
+	-- 2. in der Reihenfolge der Liste: erst was angehakt ist, dann was die Auswahl dazugeholt hat
+	for _, id in ipairs(Supplies.RaidItems(class)) do
+		if Supplies.RaidWanted(id, class) and not done[id] then
+			if wanted[id] then
+				done[id] = true
+				if pool[id] then
+					pool[id] = nil
+					add({ id = id, buy = id, have = itemCount(id), price = Supplies.AuctionPrice(id) })
+				else
+					dropped[#dropped + 1] = id
+				end
+			else
+				local group = EQUAL_OF[id] or { id }
+				local entry = { id = id, buy = id, have = 0 }
+				for _, member in ipairs(group) do
+					done[member] = true
+					entry.have = entry.have + itemCount(member)
+					local price = Supplies.AuctionPrice(member)
+					if price and (not entry.price or price < entry.price) then entry.price, entry.buy = price, member end
+				end
+				if entry.buy ~= id then entry.instead = id end
+				add(entry)
+			end
+		end
+	end
+	local extra = {}
+	for id in pairs(pool) do extra[#extra + 1] = id end
+	table.sort(extra)
+	for _, id in ipairs(extra) do
+		add({ id = id, buy = id, have = itemCount(id), price = Supplies.AuctionPrice(id), extra = true })
+	end
+	return entries, total, unpriced, dropped
 end
 
 local function coins(copper)
@@ -1095,25 +1345,34 @@ function Supplies.CreateShoppingList(class)
 		msg(L["The shopping list needs the addon Auctionator: it is not installed or too old."])
 		return nil
 	end
-	local entries, total, unpriced = Supplies.Shopping(class)
+	local entries, total, unpriced, dropped = Supplies.Shopping(class)
 	if #entries == 0 then
 		msg(L["No raid consumables count for this character: tick some under Supplies, Raid consumables."])
 		return 0
 	end
-	local terms, lines, farm = {}, {}, {}
+	local terms, listed, lines, farm = {}, {}, {}, {}
+	local function list(id)
+		local name = itemName(id)
+		if not name or listed[id] then return name ~= nil end
+		local ok, term = pcall(api.ConvertToSearchString, "ShamanAlerts", { searchString = name, isExact = true })
+		if ok and type(term) == "string" then terms[#terms + 1], listed[id] = term, true end
+		return true
+	end
 	for _, entry in ipairs(entries) do
-		local name = itemName(entry.buy)
 		if entry.bound then
 			farm[#farm + 1] = entry
-		elseif name then
-			local ok, term = pcall(api.ConvertToSearchString, "ShamanAlerts", { searchString = name, isExact = true })
-			if ok and type(term) == "string" then terms[#terms + 1] = term end
-			local line = "  " .. name .. ": " .. (entry.price and coins(entry.price) or L["no price known"])
+		elseif list(entry.buy) then
+			local line = "  " .. shoppingName(entry.buy) .. ": " .. (entry.price and coins(entry.price) or L["no price known"])
 			if entry.instead then line = line .. " " .. (L["(cheaper than %s)"]):format(Supplies.RaidName(entry.instead)) end
+			if entry.extra then line = line .. " " .. L["(covers the same for less)"] end
 			if entry.have > 0 then line = line .. " " .. (L["(in your bags: %d)"]):format(entry.have) end
 			lines[#lines + 1] = line
 			if not entry.price and entry.source then farm[#farm + 1] = entry end
 		end
+	end
+	-- was man statt des Gebundenen kaufen kann, steht mit auf der Liste
+	for _, entry in ipairs(farm) do
+		if entry.alt and not listed[entry.alt.id] then list(entry.alt.id) end
 	end
 	local ok = pcall(api.CreateShoppingList, "ShamanAlerts", Supplies.SHOPPING_LIST, terms)
 	if not ok then
@@ -1123,10 +1382,22 @@ function Supplies.CreateShoppingList(class)
 	msg(L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."], Supplies.SHOPPING_LIST, #terms)
 	for _, line in ipairs(lines) do print(line) end
 	print((L["  One of each costs %s."]):format(coins(total)) .. (unpriced > 0 and (" " .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced)) or ""))
+	if #dropped > 0 then
+		local names = {}
+		for index, id in ipairs(dropped) do names[index] = shoppingName(id) end
+		print((L["  Not needed, the ones above already cover what they give: %s"]):format(table.concat(names, ", ")))
+	end
 	if #farm > 0 then
 		print(L["  Not in the auction house, where to get it:"])
 		for _, entry in ipairs(farm) do
-			print("  " .. Supplies.RaidName(entry.buy) .. ": " .. (entry.source or L["bound to you, no source on record."]))
+			local line = "  " .. shoppingName(entry.buy) .. ": " .. (entry.source or L["bound to you, no source on record."])
+			local alt = entry.alt
+			if alt and alt.gives and alt.gives ~= alt.of then
+				line = line .. " " .. (L["Or buy %s for %s: it gives %d instead of %d and is on the list."]):format(shoppingName(alt.id), coins(alt.price), alt.gives, alt.of)
+			elseif alt then
+				line = line .. " " .. (L["Or buy %s for %s: it does the same and is on the list."]):format(shoppingName(alt.id), coins(alt.price))
+			end
+			print(line)
 		end
 	end
 	return #terms

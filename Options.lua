@@ -3669,7 +3669,7 @@ local function createFrame()
 	-- 2.79.8: die Einkaufsliste für Auctionator, daneben
 	local shoppingButton = tip(addButton(supply, L["Auctionator shopping list"], 206, RX + 214, -184, function()
 		S.CreateShoppingList()
-	end), L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"], L["Auctionator shopping list"])
+	end), L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] .. "\n\n" .. L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."], L["Auctionator shopping list"])
 	shoppingButton.visibleIf = function() return chosenKind.key == "raid" end
 	shoppingButton.raidShopping = true
 	widgets[#widgets + 1] = shoppingButton

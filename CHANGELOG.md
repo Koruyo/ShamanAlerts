@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.79.9
+Supplies, the Auctionator shopping list for raid consumables:
+- Elixirs, scrolls and Jujus are no longer listed one by one but chosen so that every stat they
+  give is covered for the least gold. The rule is the one of the sim: of each stat only the
+  strongest elixir counts, the 2 % crit only once, and of each group only one works. With Elixir
+  of the Mongoose for the crit, Strength then only needs a plain Strength elixir and no Grizzly;
+  if another crit elixir plus a plain Agility elixir costs less than the Mongoose, those two go on
+  the list. The chat says what covers the same for less and which ticked items are no longer needed
+- Bound items the sim takes stay: Juju Power and Juju Might give more than anything sold. Beside
+  the hint where to get them the chat now names the best the auction house has in their place
+  (25 instead of 30 Strength and so on), and puts it on the list. For Demonic Rune that is the
+  Dark Rune, for Rumsey Rum and Gordok Green Grog the Black Label
+- Flasks, food, the buffs from the Blasted Lands and items that do more than their numbers say
+  (Gift of Arthas, Bogling Root) stay as ticked; of meals with the same buff still the cheapest
+- The values and stacking groups of about a hundred consumables come from the database of the sim
+
 ## 2.79.8
 Shaman, after the priority list of the sim for Elemental:
 - "Chain Lightning ready" stays silent for 15 seconds after you used Lightning Mastery while you
