@@ -1307,3 +1307,36 @@ L["As Elemental an enemy within 20 yards is enough: against a single enemy the s
 
 -- 2.79.6: switch target, with the limit of targets
 L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "대상에게 이미 내 화염 충격이 있고 범위 안의 다른 적에게는 없는 동안 표시됩니다: 그 적으로 대상을 바꾸어 화염 충격을 거세요. \"화염 충격 없음\"에 설정된 대상 수(기본 3)에서 멈춥니다. 애드온은 내 주문 시전을 잰 자체 시계를 따르며, 적 이름표가 켜져 있어야 합니다."
+
+-- 2.79.8: Chain Lightning pauses during Lightning Mastery
+L["Pause for"] = "일시 정지 시간"
+L["No pause from"] = "일시 정지 없음: 최소"
+L["(always pause)"] = "(항상 일시 정지)"
+L["From this many enemies in range the pause does not apply: in the list of the sim the Elemental shaman casts Chain Lightning against several enemies even during Lightning Mastery. 0 means the pause always applies. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "범위 안의 적이 이 수 이상이면 일시 정지가 적용되지 않습니다. 시뮬레이터 목록에서 정기 주술사는 번개 숙련 중에도 여러 적에게 연쇄 번개를 시전합니다. 0이면 항상 일시 정지합니다. 범위는 적 수에 설정한 범위입니다. 적 이름표가 켜져 있어야 합니다."
+L["  Pause for %d s after %s, not from %d enemies (paused right now: %s)."] = "  %d초 동안 일시 정지: %s 이후, 적 %d명 이상이면 아님 (지금 일시 정지: %s)."
+L["For this many seconds after you used Lightning Mastery the alert stays silent: in the list of the sim the Elemental shaman does not cast Chain Lightning against a single enemy while it runs. Lightning Mastery lasts 15 seconds. 0 switches the pause off. The addon goes by its own clock of your casts."] = "번개 숙련을 사용한 뒤 이 시간(초) 동안 경보가 표시되지 않습니다. 시뮬레이터 목록에서 정기 주술사는 번개 숙련이 지속되는 동안 단일 대상에게 연쇄 번개를 시전하지 않습니다. 번개 숙련은 15초 동안 지속됩니다. 0이면 일시 정지를 끕니다. 애드온은 자체적으로 잰 시전 시각을 따릅니다."
+
+-- 2.79.8: Auctionator shopping list
+L["Blasted Lands: hand in %s to Bloodmage Drazial or Bloodmage Lynnore. The parts drop from the hyenas, boars, scorpoks, basilisks and vultures there."] = "저주받은 땅: %s|1을;를; 혈마법사 드라지알 또는 혈마법사 린노어에게 가져가세요. 재료는 그곳의 하이에나, 멧돼지, 전갈, 바실리스크, 독수리가 떨어뜨립니다."
+L["E'ko only drops while you carry the Cache of Mau'ari from his quest."] = "에코는 마우아리의 퀘스트로 받은 마우아리의 보관함(Cache of Mau'ari)을 지니고 있을 때만 나옵니다."
+L["Winterfall E'ko from the Winterfall furbolgs in Winterspring, east of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "여명의 설원 눈망루 마을 동쪽의 눈사태일족 펄볼그에게서 눈사태일족 에코를 얻습니다. 눈망루 마을의 의술사 마우아리에게 가져가면 에코 3개로 주주 3개를 받습니다."
+L["Frostmaul E'ko from the Frostmaul giants in the south of Winterspring. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "여명의 설원 남쪽의 서리망치(Frostmaul) 거인에게서 에코를 얻습니다. 눈망루 마을의 의술사 마우아리에게 가져가면 에코 3개로 주주 3개를 받습니다."
+L["Drops from demons and satyrs: fastest from the Legashi satyrs in the north of Azshara, also in Felwood and in Dire Maul East."] = "악마와 사티로스에게서 나옵니다. 아즈샤라 북쪽의 레가시 사티로스가 가장 빠르고, 악령의 숲과 혈투의 전장 동쪽에서도 나옵니다."
+L["Reward of the repeatable quest \"Whiskey Slim's Lost Grog\" in Stranglethorn."] = "가시덤불 골짜기의 반복 퀘스트 'Whiskey Slim's Lost Grog'의 보상입니다."
+L["Sold by Stomper Kreeg in Dire Maul North once you are king of the Gordok (tribute run)."] = "혈투의 전장 북쪽에서 고르독의 왕이 되면(공물 공략) 천둥발 크리그가 판매합니다."
+L["Drops from Boglings, Nightsabers and Webwood Lurkers in Teldrassil."] = "텔드랏실의 보글링, 밤호랑이, 숲거미가 떨어뜨립니다."
+L["Drops from the Winterfall furbolgs in Winterspring, the same ones that carry the E'ko for Juju Power."] = "여명의 설원의 눈사태일족 펄볼그가 떨어뜨립니다. 힘의 주주용 에코를 지닌 그 펄볼그입니다."
+L["Drops in Scholomance."] = "스칼로맨스에서 나옵니다."
+L["The shopping list needs the addon Auctionator: it is not installed or too old."] = "구매 목록에는 Auctionator 애드온이 필요합니다. 설치되어 있지 않거나 너무 오래되었습니다."
+L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] = "이 캐릭터에는 포함되는 공격대 소모품이 없습니다. 보급품의 공격대 소모품에서 선택하세요."
+L["no price known"] = "가격 정보 없음"
+L["(cheaper than %s)"] = "(%s보다 쌈)"
+L["(in your bags: %d)"] = "(가방에 %d개)"
+L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."] = "Auctionator에 구매 목록 '%s'|1을;를; 만들었습니다: 아이템 %d개, 같은 효과 중 가장 싼 것."
+L["  One of each costs %s."] = "  하나씩 사면 %s입니다."
+L["%d without a known price: scan the auction house with Auctionator."] = "가격 정보가 없는 것 %d개: Auctionator로 경매장을 스캔하세요."
+L["  Not in the auction house, where to get it:"] = "  경매장에 없는 것, 얻는 곳:"
+L["bound to you, no source on record."] = "획득 시 귀속, 기록된 출처 없음."
+L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"] = "  /sha shopping - 공격대 소모품의 Auctionator 구매 목록(같은 효과 중 가장 싼 것). 팔지 않는 것은 얻는 곳을 알려 줍니다"
+L["Auctionator shopping list"] = "Auctionator 구매 목록"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] = "여기서 포함되는 모든 소모품으로 Auctionator에 구매 목록 'ShamanAlerts Raid'를 만듭니다. 같은 효과의 음식 두 가지처럼 효과가 같은 것 중에서는 Auctionator의 마지막 스캔 기준으로 가장 싼 것을 고릅니다. 대화창에 가격과, 주주나 R.O.I.D.S.처럼 경매장에서 팔지 않는 것을 얻는 곳이 표시됩니다. 명령어: /sha shopping"

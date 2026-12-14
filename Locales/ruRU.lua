@@ -1306,3 +1306,36 @@ L["As Elemental an enemy within 20 yards is enough: against a single enemy the s
 
 -- 2.79.6: switch target, with the limit of targets
 L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "Показывается, пока на вашей цели уже висит ваш Огненный шок, а на другом противнике в радиусе его нет: переключитесь на него и наложите Огненный шок и там. Останавливается на числе целей, заданном для «Нет Огненного шока», по умолчанию три. Аддон ориентируется на собственные часы ваших заклинаний, а индикаторы здоровья противников должны быть включены."
+
+-- 2.79.8: Chain Lightning pauses during Lightning Mastery
+L["Pause for"] = "Пауза на"
+L["No pause from"] = "Без паузы от"
+L["(always pause)"] = "(пауза всегда)"
+L["From this many enemies in range the pause does not apply: in the list of the sim the Elemental shaman casts Chain Lightning against several enemies even during Lightning Mastery. 0 means the pause always applies. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "От такого числа врагов в радиусе пауза не действует: в списке симулятора шаман «Стихий» применяет «Цепную молнию» против нескольких врагов даже во время «Мастерства молний». 0 значит, что пауза действует всегда. Радиус тот же, что задан для числа врагов. Для этого должны быть включены индикаторы здоровья врагов."
+L["  Pause for %d s after %s, not from %d enemies (paused right now: %s)."] = "  Пауза на %d с после %s, не от %d врагов (сейчас пауза: %s)."
+L["For this many seconds after you used Lightning Mastery the alert stays silent: in the list of the sim the Elemental shaman does not cast Chain Lightning against a single enemy while it runs. Lightning Mastery lasts 15 seconds. 0 switches the pause off. The addon goes by its own clock of your casts."] = "Столько секунд после применения «Мастерства молний» оповещение молчит: в списке симулятора шаман «Стихий» не применяет «Цепную молнию» против одного врага, пока оно действует. «Мастерство молний» длится 15 секунд. 0 отключает паузу. Аддон ориентируется на собственные часы ваших заклинаний."
+
+-- 2.79.8: Auctionator shopping list
+L["Blasted Lands: hand in %s to Bloodmage Drazial or Bloodmage Lynnore. The parts drop from the hyenas, boars, scorpoks, basilisks and vultures there."] = "Выжженные земли: сдайте %s магу крови Дразиалу или магу крови Линноре. Части падают с местных гиен, вепрей, скорпидов, василисков и стервятников."
+L["E'ko only drops while you carry the Cache of Mau'ari from his quest."] = "Э'ко падает, только пока при вас Тайник Мау'ари (Cache of Mau'ari) из его задания."
+L["Winterfall E'ko from the Winterfall furbolgs in Winterspring, east of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "Э'ко Зимней Спячки с фурболгов Зимней Спячки в Зимних Ключах, к востоку от Круговзора. Сдайте знахарю Мау'ари в Круговзоре: 3 э'ко дают 3 джуджу."
+L["Frostmaul E'ko from the Frostmaul giants in the south of Winterspring. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "Э'ко великанов Frostmaul на юге Зимних Ключей. Сдайте знахарю Мау'ари в Круговзоре: 3 э'ко дают 3 джуджу."
+L["Drops from demons and satyrs: fastest from the Legashi satyrs in the north of Azshara, also in Felwood and in Dire Maul East."] = "Падает с демонов и сатиров: быстрее всего с сатиров Легаши на севере Азшары, также в Оскверненном лесу и в восточной части Забытого Города."
+L["Reward of the repeatable quest \"Whiskey Slim's Lost Grog\" in Stranglethorn."] = "Награда за повторяемое задание «Whiskey Slim's Lost Grog» в Тернистой долине."
+L["Sold by Stomper Kreeg in Dire Maul North once you are king of the Gordok (tribute run)."] = "Продаёт Топотун Криг в северной части Забытого Города, когда вы станете королём Гордока (забег за данью)."
+L["Drops from Boglings, Nightsabers and Webwood Lurkers in Teldrassil."] = "Падает с Boglings, ночных саблезубов и лесных пауков в Тельдрассиле."
+L["Drops from the Winterfall furbolgs in Winterspring, the same ones that carry the E'ko for Juju Power."] = "Падает с фурболгов Зимней Спячки в Зимних Ключах, тех же, что носят э'ко для джуджу силы."
+L["Drops in Scholomance."] = "Падает в Некроситете."
+L["The shopping list needs the addon Auctionator: it is not installed or too old."] = "Списку покупок нужен аддон Auctionator: он не установлен или слишком старый."
+L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] = "Для этого персонажа не учитывается ни один рейдовый расходник: отметьте их в разделе «Припасы», «Рейдовые расходники»."
+L["no price known"] = "цена неизвестна"
+L["(cheaper than %s)"] = "(дешевле, чем %s)"
+L["(in your bags: %d)"] = "(в сумках: %d)"
+L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."] = "Список покупок «%s» создан в Auctionator: предметов: %d, из равноценных самый дешёвый."
+L["  One of each costs %s."] = "  По одному каждого стоит %s."
+L["%d without a known price: scan the auction house with Auctionator."] = "Без известной цены: %d. Просканируйте аукцион с помощью Auctionator."
+L["  Not in the auction house, where to get it:"] = "  Нет на аукционе, где добыть:"
+L["bound to you, no source on record."] = "привязан к вам, источник не указан."
+L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"] = "  /sha shopping - список покупок Auctionator с вашими рейдовыми расходниками, из равноценных самый дешёвый; с подсказками, где добыть то, что не продаётся"
+L["Auctionator shopping list"] = "Список покупок Auctionator"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] = "Создаёт в Auctionator список покупок «ShamanAlerts Raid» со всеми расходниками, которые здесь учитываются. Из равноценных, например двух блюд с одним эффектом, берёт самый дешёвый по последнему сканированию Auctionator. В чате показаны цены и то, где добыть то, чего нет на аукционе, например джуджу или R.O.I.D.S. Также: /sha shopping"

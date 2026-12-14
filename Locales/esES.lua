@@ -1300,3 +1300,36 @@ L["As Elemental an enemy within 20 yards is enough: against a single enemy the s
 
 -- 2.79.6: switch target, with the limit of targets
 L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "Se muestra mientras tu objetivo ya lleva tu Choque de llamas y otro enemigo en el radio no: cambia a ese enemigo y ponle también el Choque de llamas. Se detiene en el número de objetivos configurado para «Falta Choque de llamas», tres de fábrica. El addon se guía por su propio reloj de tus hechizos, y las placas de nombre enemigas deben estar activadas."
+
+-- 2.79.8: Chain Lightning pauses during Lightning Mastery
+L["Pause for"] = "Pausa durante"
+L["No pause from"] = "Sin pausa desde"
+L["(always pause)"] = "(pausa siempre)"
+L["From this many enemies in range the pause does not apply: in the list of the sim the Elemental shaman casts Chain Lightning against several enemies even during Lightning Mastery. 0 means the pause always applies. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Desde esta cantidad de enemigos en el radio la pausa no se aplica: en la lista del simulador el chamán Elemental lanza Cadena de relámpagos contra varios enemigos incluso durante la Maestría del rayo. 0 significa que la pausa se aplica siempre. El radio es el ajustado para el número de enemigos. Las placas de nombre enemigas deben estar activadas."
+L["  Pause for %d s after %s, not from %d enemies (paused right now: %s)."] = "  Pausa de %d s tras %s, no desde %d enemigos (en pausa ahora: %s)."
+L["For this many seconds after you used Lightning Mastery the alert stays silent: in the list of the sim the Elemental shaman does not cast Chain Lightning against a single enemy while it runs. Lightning Mastery lasts 15 seconds. 0 switches the pause off. The addon goes by its own clock of your casts."] = "La alerta permanece en silencio estos segundos tras usar la Maestría del rayo: en la lista del simulador el chamán Elemental no lanza Cadena de relámpagos contra un solo enemigo mientras dura. La Maestría del rayo dura 15 segundos. 0 desactiva la pausa. El addon se guía por su propio reloj de tus hechizos."
+
+-- 2.79.8: Auctionator shopping list
+L["Blasted Lands: hand in %s to Bloodmage Drazial or Bloodmage Lynnore. The parts drop from the hyenas, boars, scorpoks, basilisks and vultures there."] = "Las Tierras Devastadas: entrega %s al Mago de sangre Drazial o a la Maga de sangre Lynnore. Las piezas las sueltan allí las hienas, jabalíes, escórpidos, basiliscos y buitres."
+L["E'ko only drops while you carry the Cache of Mau'ari from his quest."] = "El E'ko solo cae mientras lleves el Alijo de Mau'ari (Cache of Mau'ari) de su misión."
+L["Winterfall E'ko from the Winterfall furbolgs in Winterspring, east of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "E'ko Nevada de los fúrbolgs Nevada en Cuna del Invierno, al este de Vista Eterna. Entrégalos al Médico brujo Mau'ari en Vista Eterna: 3 E'ko dan 3 Juju."
+L["Frostmaul E'ko from the Frostmaul giants in the south of Winterspring. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "E'ko de los gigantes Frostmaul en el sur de Cuna del Invierno. Entrégalos al Médico brujo Mau'ari en Vista Eterna: 3 E'ko dan 3 Juju."
+L["Drops from demons and satyrs: fastest from the Legashi satyrs in the north of Azshara, also in Felwood and in Dire Maul East."] = "Cae de demonios y sátiros: lo más rápido con los sátiros Legashi en el norte de Azshara, también en Frondavil y en La Masacre Este."
+L["Reward of the repeatable quest \"Whiskey Slim's Lost Grog\" in Stranglethorn."] = "Recompensa de la misión repetible «Whiskey Slim's Lost Grog» en la Vega de Tuercespina."
+L["Sold by Stomper Kreeg in Dire Maul North once you are king of the Gordok (tribute run)."] = "Lo vende Kreeg el Pisoteador en La Masacre Norte cuando seas rey de los Gordok (carrera del tributo)."
+L["Drops from Boglings, Nightsabers and Webwood Lurkers in Teldrassil."] = "Cae de Boglings, sables de la noche y acechadoras de Bosquetela en Teldrassil."
+L["Drops from the Winterfall furbolgs in Winterspring, the same ones that carry the E'ko for Juju Power."] = "Cae de los fúrbolgs Nevada en Cuna del Invierno, los mismos que llevan el E'ko del Juju de poder."
+L["Drops in Scholomance."] = "Cae en Scholomance."
+L["The shopping list needs the addon Auctionator: it is not installed or too old."] = "La lista de compras necesita el addon Auctionator: no está instalado o es demasiado antiguo."
+L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] = "Ningún consumible de banda cuenta para este personaje: marca algunos en Suministros, Consumibles de banda."
+L["no price known"] = "precio desconocido"
+L["(cheaper than %s)"] = "(más barato que %s)"
+L["(in your bags: %d)"] = "(en tus bolsas: %d)"
+L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."] = "Lista de compras «%s» creada en Auctionator: %d objetos, el más barato de los equivalentes."
+L["  One of each costs %s."] = "  Uno de cada cuesta %s."
+L["%d without a known price: scan the auction house with Auctionator."] = "%d sin precio conocido: escanea la casa de subastas con Auctionator."
+L["  Not in the auction house, where to get it:"] = "  No está en la casa de subastas, dónde conseguirlo:"
+L["bound to you, no source on record."] = "ligado a ti, sin fuente registrada."
+L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"] = "  /sha shopping - una lista de compras de Auctionator con tus consumibles de banda, el más barato de los equivalentes; con pistas de dónde conseguir lo que no se vende"
+L["Auctionator shopping list"] = "Lista de compras de Auctionator"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] = "Crea en Auctionator la lista de compras «ShamanAlerts Raid» con cada consumible que cuenta aquí. De los equivalentes, como dos comidas con el mismo beneficio, toma el más barato según el último escaneo de Auctionator. El chat muestra los precios y dónde conseguir lo que la casa de subastas no vende, como Juju o R.O.I.D.S. También: /sha shopping"

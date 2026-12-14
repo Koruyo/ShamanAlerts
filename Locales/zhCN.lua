@@ -1306,3 +1306,36 @@ L["As Elemental an enemy within 20 yards is enough: against a single enemy the s
 
 -- 2.79.6: switch target, with the limit of targets
 L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "当你的目标已有你的烈焰震击，而范围内另一个敌人没有时显示：切换到那个敌人并对其施放烈焰震击。达到“缺少烈焰震击”所设的目标数量（默认三个）后停止。插件依据自己记录的施法时间判断，且必须开启敌方姓名板。"
+
+-- 2.79.8: Chain Lightning pauses during Lightning Mastery
+L["Pause for"] = "暂停时长"
+L["No pause from"] = "不暂停：至少"
+L["(always pause)"] = "（总是暂停）"
+L["From this many enemies in range the pause does not apply: in the list of the sim the Elemental shaman casts Chain Lightning against several enemies even during Lightning Mastery. 0 means the pause always applies. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "范围内的敌人达到这个数量时不暂停：在模拟器的列表中，元素萨满即使在闪电掌握期间也会对多个敌人施放闪电链。0 表示总是暂停。范围为敌人数量所设的范围。需要开启敌方姓名板。"
+L["  Pause for %d s after %s, not from %d enemies (paused right now: %s)."] = "  暂停 %d 秒：在 %s 之后，敌人达到 %d 个时不暂停（当前是否暂停：%s）。"
+L["For this many seconds after you used Lightning Mastery the alert stays silent: in the list of the sim the Elemental shaman does not cast Chain Lightning against a single enemy while it runs. Lightning Mastery lasts 15 seconds. 0 switches the pause off. The addon goes by its own clock of your casts."] = "施放闪电掌握后的这么多秒内，提醒保持沉默：在模拟器的列表中，元素萨满在其持续期间不会对单个敌人施放闪电链。闪电掌握持续 15 秒。0 表示关闭暂停。插件依据自己记录的施法时间。"
+
+-- 2.79.8: Auctionator shopping list
+L["Blasted Lands: hand in %s to Bloodmage Drazial or Bloodmage Lynnore. The parts drop from the hyenas, boars, scorpoks, basilisks and vultures there."] = "诅咒之地：把 %s 交给血法师德拉希尔或血法师莱诺尔。这些材料由当地的土狼、野猪、蝎子、蜥蜴和秃鹫掉落。"
+L["E'ko only drops while you carry the Cache of Mau'ari from his quest."] = "只有随身带着毛阿里任务给的毛阿里的储物箱（Cache of Mau'ari）时才会掉落 E'ko。"
+L["Winterfall E'ko from the Winterfall furbolgs in Winterspring, east of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "冬泉谷永望镇以东的寒水熊怪掉落寒水 E'ko。交给永望镇的巫医毛阿里：3 个 E'ko 换 3 个魔精。"
+L["Frostmaul E'ko from the Frostmaul giants in the south of Winterspring. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "冬泉谷南部的霜槌（Frostmaul）巨人掉落 E'ko。交给永望镇的巫医毛阿里：3 个 E'ko 换 3 个魔精。"
+L["Drops from demons and satyrs: fastest from the Legashi satyrs in the north of Azshara, also in Felwood and in Dire Maul East."] = "由恶魔和萨特掉落：艾萨拉北部的雷加什萨特最快，费伍德森林和厄运之槌东区也有。"
+L["Reward of the repeatable quest \"Whiskey Slim's Lost Grog\" in Stranglethorn."] = "荆棘谷可重复任务“Whiskey Slim's Lost Grog”的奖励。"
+L["Sold by Stomper Kreeg in Dire Maul North once you are king of the Gordok (tribute run)."] = "成为戈多克之王（贡品跑法）后，由厄运之槌北区的践踏者克雷格出售。"
+L["Drops from Boglings, Nightsabers and Webwood Lurkers in Teldrassil."] = "由泰达希尔的 Bogling、夜刃豹和林网蜘蛛掉落。"
+L["Drops from the Winterfall furbolgs in Winterspring, the same ones that carry the E'ko for Juju Power."] = "由冬泉谷的寒水熊怪掉落，就是掉落力量魔精所需 E'ko 的那些。"
+L["Drops in Scholomance."] = "在通灵学院掉落。"
+L["The shopping list needs the addon Auctionator: it is not installed or too old."] = "购物清单需要插件 Auctionator：它未安装或版本过旧。"
+L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] = "这个角色没有计入的团队消耗品：请在“补给”的“团队消耗品”里勾选。"
+L["no price known"] = "价格未知"
+L["(cheaper than %s)"] = "（比 %s 便宜）"
+L["(in your bags: %d)"] = "（背包里有 %d 个）"
+L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."] = "已在 Auctionator 中创建购物清单“%s”：%d 件物品，同效物品取最便宜的。"
+L["  One of each costs %s."] = "  每样一件共需 %s。"
+L["%d without a known price: scan the auction house with Auctionator."] = "%d 件价格未知：请用 Auctionator 扫描拍卖行。"
+L["  Not in the auction house, where to get it:"] = "  拍卖行没有，获取途径："
+L["bound to you, no source on record."] = "拾取绑定，没有记录来源。"
+L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"] = "  /sha shopping - 用你的团队消耗品生成 Auctionator 购物清单，同效物品取最便宜的；买不到的会提示获取途径"
+L["Auctionator shopping list"] = "Auctionator 购物清单"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] = "在 Auctionator 中创建购物清单“ShamanAlerts Raid”，包含这里计入的每种消耗品。效果相同的物品（例如两种增益相同的食物）按 Auctionator 最近一次扫描取最便宜的。聊天窗口会显示价格，以及拍卖行买不到的东西（如魔精或 R.O.I.D.S.）的获取途径。也可用：/sha shopping"

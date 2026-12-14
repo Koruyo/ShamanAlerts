@@ -967,6 +967,171 @@ function Supplies.SetRaidWanted(id, flag, class)
 	stored.skip, stored.pick = idList(skipped), idList(picked)
 end
 
+-------------------------------------------------------------------------------
+-- Einkaufsliste für Auctionator (2.79.8): die Raid-Verbrauchsgüter, die zählen, und von gleichwertigen das
+-- billigste. Was das Auktionshaus nicht führt, bekommt stattdessen einen Hinweis, woher man es holt.
+-------------------------------------------------------------------------------
+
+-- Gleichwertige Gegenstände: dieselbe Wirkung laut den Spieltabellen (Build 1.60.1), nur Essen und Elixiere.
+-- Zählt einer davon, kommt der billigste der Gruppe auf die Liste.
+local RAID_EQUAL = {
+	{ 246948, 12820 }, -- Destilliertes Feuerwasser, Feuerwasser der Winterfelle: 35 Angriffskraft
+	{ 250338, 250348 }, -- Elixier der Weisen, Elixier des Wals: 2 % kritisch, 25 Willenskraft
+	{ 250072, 250069 }, { 12212, 18045 }, -- Essen mit 20 und mit 15 Beweglichkeit
+	{ 13932, 13934 }, -- Essen mit 40 Angriffskraft
+	{ 250067, 250075 }, { 250076, 18254 }, -- Essen mit 20 und mit 15 Intelligenz
+	{ 13935, 13933 }, { 13931, 6887 }, -- Essen mit 28 und mit 22 Zaubermacht
+	{ 250081, 250068 }, { 12218, 17222, 16766 }, -- Essen mit 20 und mit 15 Ausdauer
+	{ 250070, 250071, 20452 }, -- Essen mit 20 Stärke
+}
+local EQUAL_OF = {}
+for _, group in ipairs(RAID_EQUAL) do
+	for _, id in ipairs(group) do EQUAL_OF[id] = group end
+end
+
+-- Woher man bekommt, was das Auktionshaus nicht oder selten führt (Quests und Beute wie bei Wowhead für WoW
+-- Forever verzeichnet, Stand 12/2026). "bound": beim Aufheben gebunden, also nie im Auktionshaus; "parts": die
+-- Teile der Quest in den Verwüsteten Landen (Gegenstands-IDs und Stückzahl), ihre Namen liefert das Spiel.
+local JOWL, LUNG, PINCER, BRAIN, GIZZARD = 8391, 8392, 8393, 8394, 8396
+local BLASTED = L["Blasted Lands: hand in %s to Bloodmage Drazial or Bloodmage Lynnore. The parts drop from the hyenas, boars, scorpoks, basilisks and vultures there."]
+local EKO = L["E'ko only drops while you carry the Cache of Mau'ari from his quest."]
+local RAID_SOURCES = {
+	[12451] = { bound = true, text = L["Winterfall E'ko from the Winterfall furbolgs in Winterspring, east of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] .. " " .. EKO },
+	[12460] = { bound = true, text = L["Frostmaul E'ko from the Frostmaul giants in the south of Winterspring. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] .. " " .. EKO },
+	[8410] = { bound = true, text = BLASTED, parts = { { JOWL, 3 }, { LUNG, 2 }, { PINCER, 1 } } },
+	[8411] = { bound = true, text = BLASTED, parts = { { LUNG, 3 }, { PINCER, 2 }, { BRAIN, 1 } } },
+	[8412] = { bound = true, text = BLASTED, parts = { { PINCER, 3 }, { GIZZARD, 2 }, { LUNG, 1 } } },
+	[8423] = { bound = true, text = BLASTED, parts = { { BRAIN, 10 }, { GIZZARD, 2 } } },
+	[8424] = { bound = true, text = BLASTED, parts = { { GIZZARD, 10 }, { JOWL, 2 } } },
+	[12662] = { bound = true, text = L["Drops from demons and satyrs: fastest from the Legashi satyrs in the north of Azshara, also in Felwood and in Dire Maul East."] },
+	[17048] = { bound = true, text = L["Reward of the repeatable quest \"Whiskey Slim's Lost Grog\" in Stranglethorn."] },
+	[18269] = { bound = true, text = L["Sold by Stomper Kreeg in Dire Maul North once you are king of the Gordok (tribute run)."] },
+	[5206] = { text = L["Drops from Boglings, Nightsabers and Webwood Lurkers in Teldrassil."] },
+	[12820] = { text = L["Drops from the Winterfall furbolgs in Winterspring, the same ones that carry the E'ko for Juju Power."] },
+	[20520] = { text = L["Drops in Scholomance."] },
+}
+local PART_NAMES = { [JOWL] = "Snickerfang Jowl", [LUNG] = "Blasted Boar Lung", [PINCER] = "Scorpok Pincer", [BRAIN] = "Basilisk Brain", [GIZZARD] = "Vulture Gizzard" }
+
+-- Der Hinweis zu einem Gegenstand, oder nil
+function Supplies.RaidSource(id)
+	local source = RAID_SOURCES[id]
+	if not source then return nil end
+	if not source.parts then return source.text end
+	local parts = {}
+	for _, part in ipairs(source.parts) do
+		parts[#parts + 1] = ("%d× %s"):format(part[2], itemName(part[1]) or PART_NAMES[part[1]])
+	end
+	return source.text:format(table.concat(parts, ", "))
+end
+
+-- Ist der Gegenstand beim Aufheben gebunden (dann führt ihn kein Auktionshaus)? Erst fragt es das Spiel,
+-- sonst gilt, was oben verzeichnet ist. nil heißt: unbekannt.
+function Supplies.RaidBound(id)
+	local lookup = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	if lookup then
+		local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bind = pcall(lookup, id)
+		if ok and type(bind) == "number" and not (issecretvalue and issecretvalue(bind)) then return bind == 1 or bind == 4 end
+	end
+	if RAID_SOURCES[id] and RAID_SOURCES[id].bound then return true end
+	return nil
+end
+
+-- Der Preis im Auktionshaus in Kupfer, wie Auctionator ihn zuletzt gesehen hat, oder nil
+function Supplies.AuctionPrice(id)
+	local api = Auctionator and Auctionator.API and Auctionator.API.v1
+	if not (api and api.GetAuctionPriceByItemID) then return nil end
+	local ok, price = pcall(api.GetAuctionPriceByItemID, "ShamanAlerts", id)
+	if ok and type(price) == "number" and price > 0 then return price end
+	return nil
+end
+
+-- Die Einkaufsliste: je Gegenstand, der zählt, ein Eintrag. Von gleichwertigen bleibt einer, der billigste mit
+-- bekanntem Preis ("instead": für wen er einspringt). Gebundene tragen "bound" und kaufen sich nicht.
+-- Liefert die Einträge und die Summe für je ein Stück sowie die Zahl der Einträge ohne Preis.
+function Supplies.Shopping(class)
+	local entries, done, total, unpriced = {}, {}, 0, 0
+	for _, id in ipairs(Supplies.RaidItems(class)) do
+		if Supplies.RaidWanted(id, class) and not done[id] then
+			local group = EQUAL_OF[id] or { id }
+			local entry = { id = id, buy = id, have = 0 }
+			for _, member in ipairs(group) do
+				done[member] = true
+				entry.have = entry.have + itemCount(member)
+				local price = Supplies.AuctionPrice(member)
+				if price and (not entry.price or price < entry.price) then entry.price, entry.buy = price, member end
+			end
+			if entry.buy ~= id then entry.instead = id end
+			entry.bound = Supplies.RaidBound(id) == true
+			entry.source = Supplies.RaidSource(entry.buy)
+			if entry.bound then
+				entry.price = nil
+			elseif entry.price then
+				total = total + entry.price
+			else
+				unpriced = unpriced + 1
+			end
+			entries[#entries + 1] = entry
+		end
+	end
+	return entries, total, unpriced
+end
+
+local function coins(copper)
+	local text = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
+	if text then
+		local ok, result = pcall(text, copper)
+		if ok and type(result) == "string" then return result end
+	end
+	return ("%d g %d s"):format(math.floor(copper / 10000), math.floor(copper % 10000 / 100))
+end
+
+-- Legt die Liste in Auctionator an (eine gleichnamige wird ersetzt) und nennt im Chat, was sie kostet und
+-- woher kommt, was es nicht zu kaufen gibt. Liefert die Zahl der Einträge der Liste, oder nil ohne Auctionator.
+Supplies.SHOPPING_LIST = "ShamanAlerts Raid"
+function Supplies.CreateShoppingList(class)
+	local msg = ns.msg or print
+	local api = Auctionator and Auctionator.API and Auctionator.API.v1
+	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
+		msg(L["The shopping list needs the addon Auctionator: it is not installed or too old."])
+		return nil
+	end
+	local entries, total, unpriced = Supplies.Shopping(class)
+	if #entries == 0 then
+		msg(L["No raid consumables count for this character: tick some under Supplies, Raid consumables."])
+		return 0
+	end
+	local terms, lines, farm = {}, {}, {}
+	for _, entry in ipairs(entries) do
+		local name = itemName(entry.buy)
+		if entry.bound then
+			farm[#farm + 1] = entry
+		elseif name then
+			local ok, term = pcall(api.ConvertToSearchString, "ShamanAlerts", { searchString = name, isExact = true })
+			if ok and type(term) == "string" then terms[#terms + 1] = term end
+			local line = "  " .. name .. ": " .. (entry.price and coins(entry.price) or L["no price known"])
+			if entry.instead then line = line .. " " .. (L["(cheaper than %s)"]):format(Supplies.RaidName(entry.instead)) end
+			if entry.have > 0 then line = line .. " " .. (L["(in your bags: %d)"]):format(entry.have) end
+			lines[#lines + 1] = line
+			if not entry.price and entry.source then farm[#farm + 1] = entry end
+		end
+	end
+	local ok = pcall(api.CreateShoppingList, "ShamanAlerts", Supplies.SHOPPING_LIST, terms)
+	if not ok then
+		msg(L["The shopping list needs the addon Auctionator: it is not installed or too old."])
+		return nil
+	end
+	msg(L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."], Supplies.SHOPPING_LIST, #terms)
+	for _, line in ipairs(lines) do print(line) end
+	print((L["  One of each costs %s."]):format(coins(total)) .. (unpriced > 0 and (" " .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced)) or ""))
+	if #farm > 0 then
+		print(L["  Not in the auction house, where to get it:"])
+		for _, entry in ipairs(farm) do
+			print("  " .. Supplies.RaidName(entry.buy) .. ": " .. (entry.source or L["bound to you, no source on record."]))
+		end
+	end
+	return #terms
+end
+
 -- Schaltet eine Warnung ein oder aus.
 function Supplies.SetEnabled(kind, flag)
 	local stored = kindSettings(kind)

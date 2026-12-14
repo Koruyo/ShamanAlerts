@@ -2591,6 +2591,26 @@ local function createFrame()
 		L["Your debuff is kept on at most this many enemies at a time: while that many other enemies carry it, the alert stays silent, and so does the hint to switch the target. The addon goes by its own clock of your casts and by the enemy nameplates. 0 means no limit."])
 	paired.MaxTargets.visibleIf = function() return selected.def.kind == "missing" and selected.def.unit == "target" end
 	right:row({ paired.EleEnemies, paired.MaxTargets }, SLIDER, { 4, 190 }, RISE)
+	-- 2.79.8: Pause nach einem anderen Zauber (Kettenblitz während der Blitzbeherrschung): wie lange, und ab wie vielen Gegnern nicht
+	paired.PauseSeconds = tip(addSlider(rules, "PauseSeconds", L["Pause for"], 0, 0, 0, 30, 1,
+		function(value) return value == 0 and L["(off)"] or ("%d s"):format(value) end,
+		function() return cur().pauseSeconds or 0 end,
+		function(value)
+			cur().pauseSeconds = value
+			changed()
+		end),
+		L["For this many seconds after you used Lightning Mastery the alert stays silent: in the list of the sim the Elemental shaman does not cast Chain Lightning against a single enemy while it runs. Lightning Mastery lasts 15 seconds. 0 switches the pause off. The addon goes by its own clock of your casts."])
+	paired.PauseEnemies = tip(addSlider(rules, "PauseEnemies", L["No pause from"], 0, 0, 0, 10, 1,
+		function(value) return value == 0 and L["(always pause)"] or (L["%d enemies"]):format(value) end,
+		function() return cur().pauseEnemies or 0 end,
+		function(value)
+			cur().pauseEnemies = value
+			changed()
+		end),
+		L["From this many enemies in range the pause does not apply: in the list of the sim the Elemental shaman casts Chain Lightning against several enemies even during Lightning Mastery. 0 means the pause always applies. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."])
+	paired.PauseSeconds.visibleIf = function() return selected.def.kind == "ready" and (cur().pauseAfter or "") ~= "" end
+	paired.PauseEnemies.visibleIf = paired.PauseSeconds.visibleIf
+	right:row({ paired.PauseSeconds, paired.PauseEnemies }, SLIDER - 6, { 4, 190 }, RISE) -- etwas enger, damit der Reiter beim Kettenblitz nicht überläuft
 	paired.MinOwnHealth = tip(addSlider(rules, "MinOwnHealth", L["Own health at least"], 0, 0, 0, 95, 5,
 		function(value) return value == 0 and L["(off)"] or ("%d %%"):format(value) end,
 		function() return cur().minOwnHealth or 0 end,
@@ -3622,7 +3642,7 @@ local function createFrame()
 	atSlider.visibleIf = function() return not chosenKind.missing end
 	-- Raid-Verbrauchsgüter: welche Gegenstände der Sim-Liste zählen. Ein Klick auf einen Eintrag schaltet ihn um.
 	local function raidItems() return S.RaidItems(nil) end
-	local raidButton = tip(addButton(supply, "", 330, RX, -184, function(self)
+	local raidButton = tip(addButton(supply, "", 206, RX, -184, function(self)
 		pcall(skin.contextMenu, self, function(_, root)
 			for _, id in ipairs(raidItems()) do
 				local name = S.RaidName(id)
@@ -3646,6 +3666,13 @@ local function createFrame()
 	raidButton.visibleIf = function() return chosenKind.key == "raid" end
 	raidButton.raidChoice = true
 	widgets[#widgets + 1] = raidButton
+	-- 2.79.8: die Einkaufsliste für Auctionator, daneben
+	local shoppingButton = tip(addButton(supply, L["Auctionator shopping list"], 206, RX + 214, -184, function()
+		S.CreateShoppingList()
+	end), L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"], L["Auctionator shopping list"])
+	shoppingButton.visibleIf = function() return chosenKind.key == "raid" end
+	shoppingButton.raidShopping = true
+	widgets[#widgets + 1] = shoppingButton
 
 	-- Waffenvorrat: welche Sorten er zählt (ohne Wahl die zur angelegten Waffe passende)
 	local stockButton = tip(addButton(supply, "", 220, RX + 200, -184, function(self)

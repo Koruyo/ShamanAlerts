@@ -1297,3 +1297,36 @@ L["As Elemental an enemy within 20 yards is enough: against a single enemy the s
 
 -- 2.79.6: switch target, with the limit of targets
 L["Shows while your target already carries your Flame Shock and another enemy in range does not: switch to that enemy and put Flame Shock there too. It stops at the number of targets set for \"Flame Shock missing\", three from the factory. The addon goes by its own clock of your casts, and enemy nameplates must be switched on."] = "Si mostra finché il tuo bersaglio ha già la tua Scossa di Fiamma e un altro nemico nel raggio no: passa a quel nemico e metti la Scossa di Fiamma anche lì. Si ferma al numero di bersagli impostato per «Scossa di Fiamma mancante», tre di fabbrica. L'addon si basa sul proprio orologio delle tue magie, e le barre dei nomi nemiche devono essere attive."
+
+-- 2.79.8: Chain Lightning pauses during Lightning Mastery
+L["Pause for"] = "Pausa per"
+L["No pause from"] = "Nessuna pausa da"
+L["(always pause)"] = "(pausa sempre)"
+L["From this many enemies in range the pause does not apply: in the list of the sim the Elemental shaman casts Chain Lightning against several enemies even during Lightning Mastery. 0 means the pause always applies. The range is the one set for the enemy count. Enemy nameplates must be switched on for this."] = "Da questo numero di nemici nel raggio la pausa non vale: nella lista del simulatore lo sciamano Elementale lancia Catena di Fulmini contro più nemici anche durante la Maestria del Fulmine. 0 significa che la pausa vale sempre. Il raggio è quello impostato per il numero di nemici. Le barre del nome dei nemici devono essere attive."
+L["  Pause for %d s after %s, not from %d enemies (paused right now: %s)."] = "  Pausa di %d s dopo %s, non da %d nemici (in pausa ora: %s)."
+L["For this many seconds after you used Lightning Mastery the alert stays silent: in the list of the sim the Elemental shaman does not cast Chain Lightning against a single enemy while it runs. Lightning Mastery lasts 15 seconds. 0 switches the pause off. The addon goes by its own clock of your casts."] = "L'avviso resta in silenzio per questi secondi dopo aver usato la Maestria del Fulmine: nella lista del simulatore lo sciamano Elementale non lancia Catena di Fulmini contro un solo nemico mentre è attiva. La Maestria del Fulmine dura 15 secondi. 0 disattiva la pausa. L'addon si basa sul proprio orologio dei tuoi incantesimi."
+
+-- 2.79.8: Auctionator shopping list
+L["Blasted Lands: hand in %s to Bloodmage Drazial or Bloodmage Lynnore. The parts drop from the hyenas, boars, scorpoks, basilisks and vultures there."] = "Terre Devastate: consegna %s al Mago del Sangue Drazial o alla Maga del Sangue Lynnore. I pezzi cadono da iene, cinghiali, scorpidi, basilischi e avvoltoi della zona."
+L["E'ko only drops while you carry the Cache of Mau'ari from his quest."] = "L'E'ko cade solo finché porti con te lo Scrigno di Mau'ari (Cache of Mau'ari) della sua missione."
+L["Winterfall E'ko from the Winterfall furbolgs in Winterspring, east of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "E'ko dei Cadinverno dai furbolg Cadinverno a Fontefredda, a est di Lungavista. Consegnali allo Stregone Mau'ari a Lungavista: 3 E'ko danno 3 Juju."
+L["Frostmaul E'ko from the Frostmaul giants in the south of Winterspring. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "E'ko dei giganti Frostmaul nel sud di Fontefredda. Consegnali allo Stregone Mau'ari a Lungavista: 3 E'ko danno 3 Juju."
+L["Drops from demons and satyrs: fastest from the Legashi satyrs in the north of Azshara, also in Felwood and in Dire Maul East."] = "Cade da demoni e satiri: più in fretta dai satiri Legashi nel nord di Azshara, anche a Vilbosco e a Maglio Infausto Est."
+L["Reward of the repeatable quest \"Whiskey Slim's Lost Grog\" in Stranglethorn."] = "Ricompensa della missione ripetibile «Whiskey Slim's Lost Grog» a Rovotorto."
+L["Sold by Stomper Kreeg in Dire Maul North once you are king of the Gordok (tribute run)."] = "Venduto da Kreeg il Pestatore a Maglio Infausto Nord quando sei re dei Gordok (run del tributo)."
+L["Drops from Boglings, Nightsabers and Webwood Lurkers in Teldrassil."] = "Cade da Bogling, pantere notturne e ragni di Tessibosco a Teldrassil."
+L["Drops from the Winterfall furbolgs in Winterspring, the same ones that carry the E'ko for Juju Power."] = "Cade dai furbolg Cadinverno a Fontefredda, gli stessi che portano l'E'ko per il Juju del potere."
+L["Drops in Scholomance."] = "Cade a Scholomance."
+L["The shopping list needs the addon Auctionator: it is not installed or too old."] = "La lista della spesa richiede l'addon Auctionator: non è installato o è troppo vecchio."
+L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] = "Nessun consumabile da incursione conta per questo personaggio: spuntane alcuni in Scorte, Consumabili da incursione."
+L["no price known"] = "prezzo sconosciuto"
+L["(cheaper than %s)"] = "(più economico di %s)"
+L["(in your bags: %d)"] = "(nelle borse: %d)"
+L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."] = "Lista della spesa «%s» creata in Auctionator: %d oggetti, il più economico tra gli equivalenti."
+L["  One of each costs %s."] = "  Uno di ciascuno costa %s."
+L["%d without a known price: scan the auction house with Auctionator."] = "%d senza prezzo noto: scansiona la casa d'aste con Auctionator."
+L["  Not in the auction house, where to get it:"] = "  Non alla casa d'aste, dove ottenerlo:"
+L["bound to you, no source on record."] = "vincolato a te, nessuna fonte registrata."
+L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"] = "  /sha shopping - una lista della spesa di Auctionator con i tuoi consumabili da incursione, il più economico tra gli equivalenti; con indicazioni su dove trovare ciò che non si vende"
+L["Auctionator shopping list"] = "Lista della spesa di Auctionator"
+L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator with every consumable that counts here. Of equal ones, like two meals with the same buff, it takes the cheapest by Auctionator's last scan. The chat shows the prices, and where to get what the auction house does not sell, like Juju or R.O.I.D.S. Also: /sha shopping"] = "Crea in Auctionator la lista della spesa «ShamanAlerts Raid» con ogni consumabile che conta qui. Tra gli equivalenti, come due cibi con lo stesso beneficio, prende il più economico secondo l'ultima scansione di Auctionator. La chat mostra i prezzi e dove trovare ciò che la casa d'aste non vende, come Juju o R.O.I.D.S. Anche: /sha shopping"
