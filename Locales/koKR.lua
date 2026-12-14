@@ -1411,3 +1411,26 @@ L["  /sha spec ask - with a mixed build: the window that asks what you play"] = 
 L["Buff bar on. Drag it by the blue handle; a right-click on the handle opens its settings."] = "강화 효과 바를 켰습니다. 파란 손잡이를 끌어 옮기고, 손잡이를 우클릭하면 설정이 열립니다."
 L["Buff bar off."] = "강화 효과 바를 껐습니다."
 L["Specialization: %s, read from your talents. /sha spec ask asks again."] = "전문화: %s, 특성에서 읽었습니다. /sha spec ask 로 다시 물어봅니다."
+
+-- 2.79.12: Dunkle Rune statt Dämonenrune auch ohne bekannten Preis
+L["Or buy %s: it does the same and is on the list. Its price is not known yet."] = "또는 %s|1을;를; 구매하세요. 효과가 같고 목록에 들어 있습니다. 가격은 아직 알 수 없습니다."
+
+-- 2.79.12: Spezialisierung im Raid-Einkauf wählen, Haken zurücksetzen
+L["Back to the sim's list"] = "시뮬레이터 목록으로 되돌리기"
+L["Undoes every tick you set or removed in the list on the left: what the sim takes for your specialization counts again, everything else does not."] = "왼쪽 목록에서 직접 넣거나 뺀 선택을 모두 되돌립니다. 시뮬레이터가 내 전문화에 쓰는 것만 다시 셉니다."
+L["Shows what this specialization needs, without changing anything else: for when you respec for a boss. Alerts, the bag warning and the buff bar keep following what you play."] = "다른 것은 바꾸지 않고 이 전문화에 필요한 것을 보여줍니다. 우두머리에 맞춰 특성을 바꿀 때를 위한 것입니다. 경보, 가방 경고, 강화 효과 바는 계속 현재 플레이하는 전문화를 따릅니다."
+
+-- 2.79.12: Mengen für den Raidabend
+L["Hours"] = "시간"
+L["Bosses"] = "우두머리"
+L["Wipes"] = "전멸"
+L["%d min"] = "%d분"
+L["%d per try, for %d bosses and %d wipes."] = "시도당 %d개, 우두머리 %d마리와 전멸 %d회 기준."
+L["Lasts %s and survives death."] = "%s 동안 지속되며 죽어도 유지됩니다."
+L["Lasts %s; one more for each wipe."] = "%s 동안 지속됩니다. 전멸마다 하나씩 더 필요합니다."
+L["The duration is assumed until the addon has seen the buff on you."] = "애드온이 이 효과를 직접 확인하기 전까지는 지속 시간이 추정값입니다."
+L["enough in your bags (%d of %d)"] = "가방에 충분합니다 (%d / %d)"
+L["  For the raid night that costs %s."] = "  공격대 하루치 비용은 %s입니다."
+L["For the raid night: %d, in your bags: %d."] = "공격대 하루치: %d개, 가방에: %d개."
+L["For the raid night: %s"] = "공격대 하루치: %s"
+L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."] = "공격대가 얼마나 걸리는지, 우두머리를 몇 마리 잡는지, 몇 번 전멸하는지입니다. 이 값으로 아이템마다 필요한 개수를 계산합니다. 강화 효과는 지속 시간에 따라, 전멸마다 하나씩 더(영약은 죽어도 유지), 물약과 룬은 시도당 2개, 폭탄과 다이너마이트는 3개, 나머지는 1개입니다."

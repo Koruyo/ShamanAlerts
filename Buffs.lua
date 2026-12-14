@@ -184,11 +184,12 @@ function Buffs.Scan()
 		for index = 1, 80 do
 			local aura = get("player", index, "HELPFUL")
 			if not aura then break end
-			local id, name, expires = aura.spellId, aura.name, aura.expirationTime
+			local id, name, expires, lasts = aura.spellId, aura.name, aura.expirationTime, aura.duration
 			if secret(id) or secret(name) then
 				unknown = true
 			else
-				local entry = { expires = (type(expires) == "number" and not secret(expires) and expires > 0) and expires or nil }
+				local entry = { expires = (type(expires) == "number" and not secret(expires) and expires > 0) and expires or nil,
+					lasts = (type(lasts) == "number" and not secret(lasts) and lasts > 0) and lasts or nil }
 				if id then byID[id] = entry end
 				if type(name) == "string" then byName[name] = byName[name] or entry end
 			end
@@ -200,10 +201,15 @@ function Buffs.Scan()
 		if fx.b then
 			local name = spellName(fx.b)
 			local aura = byID[fx.b] or (name and byName[name])
-			if aura then active[id] = aura end
+			if aura then
+				active[id] = aura
+				-- wie lange der Buff wirklich hält, merkt sich der Raid-Einkauf für seine Mengen
+				if aura.lasts and byID[fx.b] then Supplies.NoteDuration(id, aura.lasts) end
+			end
 		end
 	end
-	local fed, fedExpires = Supplies.WellFed()
+	local fed, fedExpires, fedLasts = Supplies.WellFed()
+	if fed and fedLasts then Supplies.NoteDuration("food", fedLasts) end
 	return active, fed, fedExpires
 end
 
@@ -635,6 +641,7 @@ function Buffs.Update()
 	local s = settings()
 	if not s then return end
 	if not s.enabled then
+		if not inCombat() then pcall(Buffs.Scan) end -- auch ohne Leiste: die Dauer der Buffs lernen
 		if bar and not inCombat() then
 			if bar.stateDriver and UnregisterStateDriver then
 				pcall(UnregisterStateDriver, bar, "visibility")

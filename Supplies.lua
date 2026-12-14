@@ -400,12 +400,12 @@ end
 -- Die Gegenstände der Sim-Liste für die gespielte Klasse und Spezialisierung. Für eine andere Klasse
 -- (das Optionsfenster zeigt sie auf Wunsch) oder ohne erkannte Spezialisierung: alles, was die Klasse in
 -- irgendeiner Spezialisierung einnimmt.
-function Supplies.RaidPresets(class)
+function Supplies.RaidPresets(class, wantedSpec)
 	local own = "SHAMAN"
 	local lists = RAID_LISTS[class or own or ""]
 	if not lists then return {} end
 	if lists.all then return lists.all end
-	local spec = (class == nil or class == own) and ns.currentSpec and ns.currentSpec() or nil
+	local spec = wantedSpec or ((class == nil or class == own) and ns.currentSpec and ns.currentSpec() or nil)
 	if spec and lists[spec] then return lists[spec] end
 	local keys, seen, union = {}, {}, {}
 	for key in pairs(lists) do keys[#keys + 1] = key end
@@ -420,12 +420,12 @@ end
 
 -- Die Rollen der gespielten (oder einer anderen) Klasse: die der Spezialisierung,
 -- ohne erkannte Spezialisierung alle, die die Klasse haben kann.
-local function raidRoles(class)
+local function raidRoles(class, wantedSpec)
 	local own = "SHAMAN"
 	local roles = RAID_ROLES[class or own or ""]
 	if not roles then return "" end
 	if roles.all then return roles.all end
-	local spec = (class == nil or class == own) and ns.currentSpec and ns.currentSpec() or nil
+	local spec = wantedSpec or ((class == nil or class == own) and ns.currentSpec and ns.currentSpec() or nil)
 	if spec and roles[spec] then return roles[spec] end
 	local union = ""
 	for _, letters in pairs(roles) do union = union .. letters end
@@ -433,11 +433,11 @@ local function raidRoles(class)
 end
 
 -- Die weiteren Verbrauchsgüter, die zur Rolle passen, ohne die Vorschläge der Sim
-function Supplies.RaidExtras(class)
+function Supplies.RaidExtras(class, spec)
 	local own = "SHAMAN"
 	local who = class or own or ""
-	local roles, preset, list = raidRoles(class), {}, {}
-	local presets = Supplies.RaidPresets(class)
+	local roles, preset, list = raidRoles(class, spec), {}, {}
+	local presets = Supplies.RaidPresets(class, spec)
 	if #presets == 0 then return list end -- eine Klasse ohne Liste hat auch keine weiteren
 	for _, id in ipairs(presets) do preset[id] = true end
 	for _, entry in ipairs(RAID_EXTRA) do
@@ -452,15 +452,15 @@ function Supplies.RaidExtras(class)
 end
 
 -- Alles zur Wahl: zuerst die Vorschläge der Sim, dann die weiteren
-function Supplies.RaidItems(class)
+function Supplies.RaidItems(class, spec)
 	local list = {}
-	for _, id in ipairs(Supplies.RaidPresets(class)) do list[#list + 1] = id end
-	for _, id in ipairs(Supplies.RaidExtras(class)) do list[#list + 1] = id end
+	for _, id in ipairs(Supplies.RaidPresets(class, spec)) do list[#list + 1] = id end
+	for _, id in ipairs(Supplies.RaidExtras(class, spec)) do list[#list + 1] = id end
 	return list
 end
 
-function Supplies.RaidIsPreset(id, class)
-	for _, presetID in ipairs(Supplies.RaidPresets(class)) do
+function Supplies.RaidIsPreset(id, class, spec)
+	for _, presetID in ipairs(Supplies.RaidPresets(class, spec)) do
 		if presetID == id then return true end
 	end
 	return false
@@ -591,7 +591,7 @@ Supplies.KINDS = {
 			for _, id in ipairs(Supplies.RaidItems()) do
 				if Supplies.RaidWanted(id) then
 					any = true
-					if itemCount(id) == 0 then
+					if Supplies.RaidCarried(id) == 0 then -- Gleichwertiges zählt mit: die Dunkle Rune für die Dämonenrune
 						absent[#absent + 1] = Supplies.RaidName(id)
 						first = first or id
 					end
@@ -952,9 +952,9 @@ local function raidChoices()
 	if type(stored.pick) ~= "string" then stored.pick = "" end
 	return idSet(stored.skip), idSet(stored.pick), stored
 end
-function Supplies.RaidWanted(id, class)
+function Supplies.RaidWanted(id, class, spec)
 	local skipped, picked = raidChoices()
-	if Supplies.RaidIsPreset(id, class) then return skipped[id] ~= true end
+	if Supplies.RaidIsPreset(id, class, spec) then return skipped[id] ~= true end
 	return picked[id] == true
 end
 function Supplies.SetRaidWanted(id, flag, class)
@@ -966,6 +966,35 @@ function Supplies.SetRaidWanted(id, flag, class)
 	end
 	stored.skip, stored.pick = idList(skipped), idList(picked)
 	if ns.Buffs then ns.Buffs.Refresh() end
+end
+-- Zurück zum Stand ab Werk: Was die Sim nimmt, zählt; alles andere nicht.
+function Supplies.ResetRaidChoices()
+	local _, _, stored = raidChoices()
+	stored.skip, stored.pick = "", ""
+	if ns.Buffs then ns.Buffs.Refresh() end
+end
+-- Weicht die Auswahl vom Stand ab Werk ab?
+function Supplies.RaidChoicesChanged()
+	local _, _, stored = raidChoices()
+	return stored.skip ~= "" or stored.pick ~= ""
+end
+-- Die Spezialisierungen mit eigener Liste der Sim, für die Wahl im Raid-Einkauf.
+-- Leer bei Klassen, deren Liste für alle Spezialisierungen gilt.
+function Supplies.RaidSpecs(class)
+	local own = "SHAMAN"
+	local lists = RAID_LISTS[class or own or ""]
+	if not lists or lists.all then return {} end
+	local keys = {}
+	if (class == nil or class == own) and ns.SPECS then
+		for _, key in ipairs(ns.SPECS) do
+			if lists[key] then keys[#keys + 1] = key end
+		end
+	end
+	if #keys == 0 then
+		for key in pairs(lists) do keys[#keys + 1] = key end
+		table.sort(keys)
+	end
+	return keys
 end
 
 -------------------------------------------------------------------------------
@@ -1091,6 +1120,7 @@ local RAID_EQUAL = {
 	{ 13935, 13933 }, { 13931, 6887 }, -- Essen mit 28 und mit 22 Zaubermacht
 	{ 250081, 250068 }, { 12218, 17222, 16766 }, -- Essen mit 20 und mit 15 Ausdauer
 	{ 250070, 250071, 20452 }, -- Essen mit 20 Stärke
+	{ 12662, 20520 }, -- Dämonenrune, Dunkle Rune: dieselbe Wirkung, dieselbe Abklingzeit
 }
 local EQUAL_OF = {}
 for _, group in ipairs(RAID_EQUAL) do
@@ -1169,6 +1199,90 @@ local function pooled(id)
 	return fx
 end
 Supplies.RaidFX = function(id) return RAID_FX[id] end
+-- Wie viel von einem Gegenstand in den Taschen liegt, Gleichwertiges mitgezählt
+function Supplies.RaidCarried(id)
+	local total = 0
+	for _, member in ipairs(EQUAL_OF[id] or { id }) do total = total + itemCount(member) end
+	return total
+end
+
+-------------------------------------------------------------------------------
+-- Mengen für einen Raidabend: wie lange er dauert, wie viele Bosse und wie viele Wipes. Buffs zählen nach
+-- ihrer Dauer, dazu einer je Wipe (der Tod nimmt sie; ein Fläschchen übersteht ihn). Was man im Kampf
+-- einnimmt, zählt je Versuch: Tränke und Runen zweimal (zwei Minuten Abklingzeit, getrennt voneinander),
+-- Bomben und Dynamit dreimal (eine Minute), alles andere einmal.
+-------------------------------------------------------------------------------
+local PLAN = { planHours = { 4, 1, 8 }, planBosses = { 10, 1, 13 }, planWipes = { 4, 0, 10 } } -- ab Werk, kleinster, größter
+Supplies.PLAN = PLAN
+function Supplies.RaidPlan(key)
+	local stored = settings and Supplies.KINDS.raid and kindSettings(Supplies.KINDS.raid)
+	local value = stored and stored[key]
+	if type(value) ~= "number" or value < PLAN[key][2] or value > PLAN[key][3] then value = PLAN[key][1] end
+	return value
+end
+function Supplies.SetRaidPlan(key, value)
+	if not PLAN[key] or type(value) ~= "number" then return end
+	value = math.max(PLAN[key][2], math.min(PLAN[key][3], math.floor(value + 0.5)))
+	kindSettings(Supplies.KINDS.raid)[key] = value ~= PLAN[key][1] and value or nil
+end
+local RAID_USES = {
+	[12662] = 2, [20520] = 2, [13442] = 2, [13444] = 2, [13446] = 2, [18253] = 2, [13455] = 2,
+	[13456] = 2, [13457] = 2, [13458] = 2, [13459] = 2, [13460] = 2, [13461] = 2,
+	[15993] = 3, [16005] = 3, [18588] = 3, [18641] = 3, [260805] = 3, [260809] = 3, [260814] = 3, [260816] = 3, [260817] = 3, [284868] = 3,
+}
+-- Dauer der Buffs in Sekunden, wie in Classic. Was das Addon auf dem Charakter gesehen hat, geht vor
+-- (Supplies.NoteDuration), denn WoW Forever kann davon abweichen.
+local RAID_DURATIONS = {
+	flask = 7200, food = 900, hitfood = 900, zanza = 3600, rum = 900, e = 3600,
+	[12451] = 1800, [12460] = 600, [12820] = 1200, [246948] = 1200, [5206] = 600, [9088] = 1800, [9155] = 1800,
+	[9264] = 1800, [6373] = 1800, [17708] = 1800, [21546] = 1800, [250343] = 1800,
+	[20004] = 3600, [20007] = 3600, [20079] = 7200, -- Trollblut, Magierblut, Geist von Zanza: nicht in der Sim
+}
+local function durationKey(id)
+	local fx = RAID_FX[id]
+	return (fx and (fx.c == "food" or fx.c == "hitfood")) and "food" or id
+end
+-- Merkt sich, wie lange ein Buff wirklich hält (key: Gegenstand, oder "food" für Essen)
+function Supplies.NoteDuration(key, seconds)
+	if not settings or type(seconds) ~= "number" or seconds < 60 then return end
+	if type(settings.durations) ~= "table" then settings.durations = {} end
+	settings.durations[key] = math.floor(seconds + 0.5)
+end
+-- Dauer des Buffs eines Gegenstands und ob sie gesehen (true) oder angenommen ist; nil: kein Buff auf Zeit
+function Supplies.RaidDuration(id)
+	local fx = RAID_FX[id]
+	if not fx and not RAID_DURATIONS[id] then return nil end
+	local seen = settings and type(settings.durations) == "table" and settings.durations[durationKey(id)]
+	if type(seen) == "number" and seen >= 60 then return seen, true end
+	if RAID_DURATIONS[id] then return RAID_DURATIONS[id], false end
+	if fx.g:sub(1, 6) == "scroll" then return 1800, false end
+	return RAID_DURATIONS[fx.c] or 3600, false
+end
+-- Wie viele man für den Raidabend braucht. Dazu die Art ("flask", "timed", "try"), die Dauer in
+-- Sekunden oder die Zahl je Versuch, und ob die Dauer gesehen ist.
+function Supplies.RaidNeed(id)
+	local hours, bosses, wipes = Supplies.RaidPlan("planHours"), Supplies.RaidPlan("planBosses"), Supplies.RaidPlan("planWipes")
+	local duration, seen = Supplies.RaidDuration(id)
+	if duration then
+		local count = math.ceil(hours * 3600 / duration)
+		local fx = RAID_FX[id]
+		if fx and fx.c == "flask" then return count, "flask", duration, seen end
+		return count + wipes, "timed", duration, seen
+	end
+	local uses = RAID_USES[id] or 1
+	return uses * (bosses + wipes), "try", uses, true
+end
+-- Dasselbe als Satz für den Tooltip
+function Supplies.RaidNeedText(id)
+	local _, kind, detail, seen = Supplies.RaidNeed(id)
+	if kind == "try" then
+		return (L["%d per try, for %d bosses and %d wipes."]):format(detail, Supplies.RaidPlan("planBosses"), Supplies.RaidPlan("planWipes"))
+	end
+	local minutes = (L["%d min"]):format(math.floor(detail / 60 + 0.5))
+	local text = (kind == "flask" and L["Lasts %s and survives death."] or L["Lasts %s; one more for each wipe."]):format(minutes)
+	if not seen then text = text .. " " .. L["The duration is assumed until the addon has seen the buff on you."] end
+	return text
+end
 Supplies.RAID_FX = RAID_FX
 
 -- Name eines Gegenstands der Einkaufsliste: vom Spiel, sonst der englische aus der Sim
@@ -1221,9 +1335,8 @@ local function boughtInstead(id)
 	local fx = RAID_FX[id]
 	local same = RAID_SUBSTITUTES[id]
 	if same then
-		local price = Supplies.AuctionPrice(same)
-		if price then return { id = same, price = price } end
-		return nil
+		-- auch ohne bekannten Preis: Die Dunkle Rune ist der Weg, eine Rune zu kaufen
+		return { id = same, price = Supplies.AuctionPrice(same) }
 	end
 	if not fx then return nil end
 	local main
@@ -1260,26 +1373,31 @@ end
 -- einspringt). Gebundene tragen "bound" und kaufen sich nicht; "alt" nennt, was das Auktionshaus stattdessen hat.
 -- Liefert die Einträge, die Summe für je ein Stück, die Zahl der Einträge ohne Preis und die angehakten
 -- Gegenstände, die die Auswahl überflüssig macht.
-function Supplies.Shopping(class)
-	local entries, done, total, unpriced, dropped = {}, {}, 0, 0, {}
+function Supplies.Shopping(class, spec)
+	local entries, done, total, unpriced, dropped, evening = {}, {}, 0, 0, {}, 0
 	-- 2.79.11: Ab Werk zählt, was die Sim für die Spezialisierung nimmt, ganz ohne Anhaken. Die Haken der
 	-- Taschenwarnung (Vorräte, Raid-Verbrauchsgüter) gelten nur, wenn man das im Fenster so einstellt.
 	local manual = Supplies.ShoppingManual()
-	local items = manual and Supplies.RaidItems(class) or Supplies.RaidPresets(class)
+	local items = manual and Supplies.RaidItems(class, spec) or Supplies.RaidPresets(class, spec)
 	local function counts(id)
-		if manual then return Supplies.RaidWanted(id, class) end
+		if manual then return Supplies.RaidWanted(id, class, spec) end
 		return true
 	end
 	local function add(entry)
 		entry.bound = Supplies.RaidBound(entry.buy) == true
 		entry.source = Supplies.RaidSource(entry.buy)
+		-- 2.79.12: wie viele der Raidabend braucht und wie viele davon noch fehlen
+		entry.need = Supplies.RaidNeed(entry.buy)
+		entry.missing = math.max(0, entry.need - entry.have)
 		if entry.bound then
 			entry.price = nil
 			entry.alt = boughtInstead(entry.buy)
 		elseif entry.price then
 			total = total + entry.price
+			evening = evening + entry.price * entry.missing
 		else
 			unpriced = unpriced + 1
+			if RAID_SUBSTITUTES[entry.buy] then entry.alt = boughtInstead(entry.buy) end
 		end
 		entries[#entries + 1] = entry
 	end
@@ -1304,9 +1422,9 @@ function Supplies.Shopping(class)
 				local bound = Supplies.RaidBound(id) == true
 				if wanted[id] then
 					-- gebunden nur, wenn es anders nicht geht; ohne Preis lieber als etwas Fremdes ohne Preis
-					candidates[#candidates + 1] = { id = id, fx = fx, cost = bound and 1e9 or price or 5e8 }
+					candidates[#candidates + 1] = { id = id, fx = fx, cost = bound and 1e9 or (price and price * Supplies.RaidNeed(id)) or 5e8 }
 				elseif price and not bound then
-					candidates[#candidates + 1] = { id = id, fx = fx, cost = price + 0.5 }
+					candidates[#candidates + 1] = { id = id, fx = fx, cost = price * Supplies.RaidNeed(id) + 0.5 } -- was der ganze Abend kostet
 				end
 			end
 		end
@@ -1344,7 +1462,7 @@ function Supplies.Shopping(class)
 	for _, id in ipairs(extra) do
 		add({ id = id, buy = id, have = itemCount(id), price = Supplies.AuctionPrice(id), extra = true })
 	end
-	return entries, total, unpriced, dropped
+	return entries, total, unpriced, dropped, evening
 end
 
 local function coins(copper)
@@ -1361,31 +1479,34 @@ end
 Supplies.SHOPPING_LIST = "ShamanAlerts Raid"
 Supplies.Coins, Supplies.ShoppingName = coins, shoppingName
 -- "quiet": nur die eine Zeile, dass die Liste angelegt ist (das Einkaufsfenster zeigt den Rest selbst)
-function Supplies.CreateShoppingList(class, quiet)
+function Supplies.CreateShoppingList(class, quiet, spec)
 	local msg = ns.msg or print
 	local api = Auctionator and Auctionator.API and Auctionator.API.v1
 	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
 		msg(L["The shopping list needs the addon Auctionator: it is not installed or too old."])
 		return nil
 	end
-	local entries, total, unpriced, dropped = Supplies.Shopping(class)
+	local entries, total, unpriced, dropped, evening = Supplies.Shopping(class, spec)
 	if #entries == 0 then
 		msg(Supplies.ShoppingManual() and L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] or L["The sim has no list of raid consumables for this class."])
 		return 0
 	end
 	local terms, listed, lines, farm = {}, {}, {}, {}
-	local function list(id)
+	local function list(id, quantity)
 		local name = itemName(id)
 		if not name or listed[id] then return name ~= nil end
-		local ok, term = pcall(api.ConvertToSearchString, "ShamanAlerts", { searchString = name, isExact = true })
+		local ok, term = pcall(api.ConvertToSearchString, "ShamanAlerts", { searchString = name, isExact = true, quantity = quantity })
 		if ok and type(term) == "string" then terms[#terms + 1], listed[id] = term, true end
 		return true
 	end
 	for _, entry in ipairs(entries) do
-		if entry.bound then
+		if entry.missing == 0 then
+			-- genug in den Taschen: nichts zu kaufen, nichts zu farmen
+			lines[#lines + 1] = "  " .. shoppingName(entry.buy) .. ": " .. (L["enough in your bags (%d of %d)"]):format(entry.have, entry.need)
+		elseif entry.bound then
 			farm[#farm + 1] = entry
-		elseif list(entry.buy) then
-			local line = "  " .. shoppingName(entry.buy) .. ": " .. (entry.price and coins(entry.price) or L["no price known"])
+		elseif list(entry.buy, entry.missing) then
+			local line = "  " .. entry.missing .. " × " .. shoppingName(entry.buy) .. ": " .. (entry.price and coins(entry.price) or L["no price known"])
 			if entry.instead then line = line .. " " .. (L["(cheaper than %s)"]):format(Supplies.RaidName(entry.instead)) end
 			if entry.extra then line = line .. " " .. L["(covers the same for less)"] end
 			if entry.have > 0 then line = line .. " " .. (L["(in your bags: %d)"]):format(entry.have) end
@@ -1395,7 +1516,7 @@ function Supplies.CreateShoppingList(class, quiet)
 	end
 	-- was man statt des Gebundenen kaufen kann, steht mit auf der Liste
 	for _, entry in ipairs(farm) do
-		if entry.alt and not listed[entry.alt.id] then list(entry.alt.id) end
+		if entry.alt and entry.missing > 0 and not listed[entry.alt.id] then list(entry.alt.id, entry.missing) end
 	end
 	local ok = pcall(api.CreateShoppingList, "ShamanAlerts", Supplies.SHOPPING_LIST, terms)
 	if not ok then
@@ -1405,7 +1526,7 @@ function Supplies.CreateShoppingList(class, quiet)
 	msg(L["Shopping list \"%s\" created in Auctionator: %d items, of equal ones the cheapest."], Supplies.SHOPPING_LIST, #terms)
 	if quiet then return #terms end
 	for _, line in ipairs(lines) do print(line) end
-	print((L["  One of each costs %s."]):format(coins(total)) .. (unpriced > 0 and (" " .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced)) or ""))
+	print((L["  For the raid night that costs %s."]):format(coins(evening)) .. (unpriced > 0 and (" " .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced)) or ""))
 	if #dropped > 0 then
 		local names = {}
 		for index, id in ipairs(dropped) do names[index] = shoppingName(id) end
@@ -1414,10 +1535,12 @@ function Supplies.CreateShoppingList(class, quiet)
 	if #farm > 0 then
 		print(L["  Not in the auction house, where to get it:"])
 		for _, entry in ipairs(farm) do
-			local line = "  " .. shoppingName(entry.buy) .. ": " .. (entry.source or L["bound to you, no source on record."])
+			local line = "  " .. entry.missing .. " × " .. shoppingName(entry.buy) .. ": " .. (entry.source or L["bound to you, no source on record."])
 			local alt = entry.alt
 			if alt and alt.gives and alt.gives ~= alt.of then
 				line = line .. " " .. (L["Or buy %s for %s: it gives %d instead of %d and is on the list."]):format(shoppingName(alt.id), coins(alt.price), alt.gives, alt.of)
+			elseif alt and not alt.price then
+				line = line .. " " .. (L["Or buy %s: it does the same and is on the list. Its price is not known yet."]):format(shoppingName(alt.id))
 			elseif alt then
 				line = line .. " " .. (L["Or buy %s for %s: it does the same and is on the list."]):format(shoppingName(alt.id), coins(alt.price))
 			end
@@ -1474,7 +1597,7 @@ function Supplies.WellFed()
 	if not get then return nil end
 	local fedName = C_Spell and C_Spell.GetSpellName and select(2, pcall(C_Spell.GetSpellName, WELL_FED_SPELL)) or nil
 	if type(fedName) ~= "string" or (issecretvalue and issecretvalue(fedName)) then fedName = L["Well Fed"] end
-	local found, unknown, expires = false, false, nil
+	local found, unknown, expires, lasts = false, false, nil, nil
 	local ok = pcall(function()
 		for index = 1, 80 do
 			local aura = get("player", index, "HELPFUL")
@@ -1486,12 +1609,14 @@ function Supplies.WellFed()
 				found = true
 				local ends = aura.expirationTime -- für die Buff-Leiste: bis wann er hält
 				if type(ends) == "number" and not (issecretvalue and issecretvalue(ends)) and ends > 0 then expires = ends end
+				local length = aura.duration
+				if type(length) == "number" and not (issecretvalue and issecretvalue(length)) and length > 0 then lasts = length end
 				break
 			end
 		end
 	end)
 	if not ok then return nil end
-	if found then return true, expires end
+	if found then return true, expires, lasts end
 	if unknown then return nil end
 	return false
 end

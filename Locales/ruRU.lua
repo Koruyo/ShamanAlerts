@@ -1410,3 +1410,26 @@ L["  /sha spec ask - with a mixed build: the window that asks what you play"] = 
 L["Buff bar on. Drag it by the blue handle; a right-click on the handle opens its settings."] = "Панель эффектов включена. Перетаскивайте её за синюю ручку; правый щелчок по ручке открывает настройки."
 L["Buff bar off."] = "Панель эффектов выключена."
 L["Specialization: %s, read from your talents. /sha spec ask asks again."] = "Специализация: %s, определена по талантам. /sha spec ask спросит снова."
+
+-- 2.79.12: Dunkle Rune statt Dämonenrune auch ohne bekannten Preis
+L["Or buy %s: it does the same and is on the list. Its price is not known yet."] = "Или купите %s: действует так же и внесено в список. Цена пока неизвестна."
+
+-- 2.79.12: Spezialisierung im Raid-Einkauf wählen, Haken zurücksetzen
+L["Back to the sim's list"] = "Вернуть список симулятора"
+L["Undoes every tick you set or removed in the list on the left: what the sim takes for your specialization counts again, everything else does not."] = "Отменяет все отметки, которые вы поставили или сняли в списке слева: снова считается то, что симулятор берёт для вашей специализации, остальное нет."
+L["Shows what this specialization needs, without changing anything else: for when you respec for a boss. Alerts, the bag warning and the buff bar keep following what you play."] = "Показывает, что нужно этой специализации, ничего больше не меняя: на случай, если вы меняете таланты под босса. Оповещения, предупреждение о сумках и панель эффектов по-прежнему следуют тому, чем вы играете."
+
+-- 2.79.12: Mengen für den Raidabend
+L["Hours"] = "Часы"
+L["Bosses"] = "Боссы"
+L["Wipes"] = "Вайпы"
+L["%d min"] = "%d мин"
+L["%d per try, for %d bosses and %d wipes."] = "%d за попытку, на %d боссов и %d вайпов."
+L["Lasts %s and survives death."] = "Действует %s и сохраняется после смерти."
+L["Lasts %s; one more for each wipe."] = "Действует %s; ещё по одному на каждый вайп."
+L["The duration is assumed until the addon has seen the buff on you."] = "Длительность предполагается, пока аддон не увидит эффект на вас."
+L["enough in your bags (%d of %d)"] = "в сумках достаточно (%d из %d)"
+L["  For the raid night that costs %s."] = "  На рейдовый вечер это стоит %s."
+L["For the raid night: %d, in your bags: %d."] = "На рейдовый вечер: %d, в сумках: %d."
+L["For the raid night: %s"] = "На рейдовый вечер: %s"
+L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."] = "Сколько длится рейдовый вечер, сколько боссов вы проходите и сколько раз рейд вайпается. По этим числам окно считает, сколько нужно каждого предмета: эффекты по длительности плюс по одному на каждый вайп (настой сохраняется после смерти), зелья и руны по два за попытку, бомбы и динамит по три, всё остальное по одному."

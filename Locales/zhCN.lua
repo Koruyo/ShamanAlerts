@@ -1410,3 +1410,26 @@ L["  /sha spec ask - with a mixed build: the window that asks what you play"] = 
 L["Buff bar on. Drag it by the blue handle; a right-click on the handle opens its settings."] = "增益条已开启。拖动蓝色把手来移动它；右键点击把手打开设置。"
 L["Buff bar off."] = "增益条已关闭。"
 L["Specialization: %s, read from your talents. /sha spec ask asks again."] = "专精：%s，按天赋判断。/sha spec ask 会再问一次。"
+
+-- 2.79.12: Dunkle Rune statt Dämonenrune auch ohne bekannten Preis
+L["Or buy %s: it does the same and is on the list. Its price is not known yet."] = "或者购买 %s：效果相同，已列入清单。价格尚不清楚。"
+
+-- 2.79.12: Spezialisierung im Raid-Einkauf wählen, Haken zurücksetzen
+L["Back to the sim's list"] = "恢复为模拟器的清单"
+L["Undoes every tick you set or removed in the list on the left: what the sim takes for your specialization counts again, everything else does not."] = "撤销你在左侧清单中勾选或取消的所有项目：模拟器为你的专精选用的重新计入，其余的不计入。"
+L["Shows what this specialization needs, without changing anything else: for when you respec for a boss. Alerts, the bag warning and the buff bar keep following what you play."] = "显示这个专精需要什么，不改变其他任何设置：用于为某个首领重置天赋的情况。警报、背包警告和增益条仍按你实际玩的专精来。"
+
+-- 2.79.12: Mengen für den Raidabend
+L["Hours"] = "小时"
+L["Bosses"] = "首领"
+L["Wipes"] = "团灭"
+L["%d min"] = "%d 分钟"
+L["%d per try, for %d bosses and %d wipes."] = "每次尝试 %d 个，按 %d 个首领和 %d 次团灭计算。"
+L["Lasts %s and survives death."] = "持续 %s，死亡后不会消失。"
+L["Lasts %s; one more for each wipe."] = "持续 %s；每次团灭再加一个。"
+L["The duration is assumed until the addon has seen the buff on you."] = "在插件在你身上见到该增益之前，持续时间为估计值。"
+L["enough in your bags (%d of %d)"] = "背包里足够（%d / %d）"
+L["  For the raid night that costs %s."] = "  一个团队活动之夜需要 %s。"
+L["For the raid night: %d, in your bags: %d."] = "团队活动之夜需要：%d，背包里：%d。"
+L["For the raid night: %s"] = "团队活动之夜：%s"
+L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."] = "团队活动持续多久、打多少个首领、团灭多少次。窗口据此算出每种物品需要多少：增益按持续时间计算，每次团灭再加一个（合剂死亡后不消失），药水和符文每次尝试两个，炸弹和炸药三个，其余一个。"

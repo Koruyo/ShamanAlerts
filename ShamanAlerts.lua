@@ -6389,7 +6389,12 @@ end
 commands.shopping = function(rest)
 	local word = (rest or ""):lower()
 	if word ~= "chat" and word ~= "list" and word ~= "liste" and ns.ShowShopping then
-		ns.ShowShopping()
+		-- mit einer Spezialisierung dahinter: deren Liste, etwa "shopping ele"
+		local spec
+		for _, key in ipairs(ns.SPECS or {}) do
+			if #word >= 3 and key:sub(1, #word) == word then spec = key end
+		end
+		ns.ShowShopping(nil, spec)
 	elseif ns.Supplies and ns.Supplies.CreateShoppingList then
 		ns.Supplies.CreateShoppingList()
 	end

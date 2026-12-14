@@ -1403,3 +1403,26 @@ L["  /sha spec ask - with a mixed build: the window that asks what you play"] = 
 L["Buff bar on. Drag it by the blue handle; a right-click on the handle opens its settings."] = "Barra de bônus ligada. Arraste-a pela alça azul; um clique direito na alça abre as configurações."
 L["Buff bar off."] = "Barra de bônus desligada."
 L["Specialization: %s, read from your talents. /sha spec ask asks again."] = "Especialização: %s, lida dos seus talentos. /sha spec ask pergunta de novo."
+
+-- 2.79.12: Dunkle Rune statt Dämonenrune auch ohne bekannten Preis
+L["Or buy %s: it does the same and is on the list. Its price is not known yet."] = "Ou compre %s: faz o mesmo e está na lista. O preço ainda não é conhecido."
+
+-- 2.79.12: Spezialisierung im Raid-Einkauf wählen, Haken zurücksetzen
+L["Back to the sim's list"] = "Voltar à lista do simulador"
+L["Undoes every tick you set or removed in the list on the left: what the sim takes for your specialization counts again, everything else does not."] = "Desfaz cada marca que você pôs ou tirou na lista à esquerda: o que o simulador usa para a sua especialização volta a contar, o resto não."
+L["Shows what this specialization needs, without changing anything else: for when you respec for a boss. Alerts, the bag warning and the buff bar keep following what you play."] = "Mostra o que esta especialização precisa, sem mudar mais nada: para quando você troca de talentos para um chefe. Alertas, o aviso das bolsas e a barra de bônus continuam seguindo o que você joga."
+
+-- 2.79.12: Mengen für den Raidabend
+L["Hours"] = "Horas"
+L["Bosses"] = "Chefes"
+L["Wipes"] = "Wipes"
+L["%d min"] = "%d min"
+L["%d per try, for %d bosses and %d wipes."] = "%d por tentativa, para %d chefes e %d wipes."
+L["Lasts %s and survives death."] = "Dura %s e persiste após a morte."
+L["Lasts %s; one more for each wipe."] = "Dura %s; mais um para cada wipe."
+L["The duration is assumed until the addon has seen the buff on you."] = "A duração é presumida até o addon ver o bônus em você."
+L["enough in your bags (%d of %d)"] = "o bastante nas bolsas (%d de %d)"
+L["  For the raid night that costs %s."] = "  Para a noite de raide isso custa %s."
+L["For the raid night: %d, in your bags: %d."] = "Para a noite de raide: %d, nas bolsas: %d."
+L["For the raid night: %s"] = "Para a noite de raide: %s"
+L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."] = "Quanto dura a noite de raide, quantos chefes vocês enfrentam e quantas vezes a raide dá wipe. Com isso a janela calcula quantos de cada item você precisa: bônus pela duração mais um para cada wipe (um frasco persiste após a morte), poções e runas dois por tentativa, bombas e dinamite três, todo o resto um."

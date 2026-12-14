@@ -3642,7 +3642,7 @@ local function createFrame()
 	atSlider.visibleIf = function() return not chosenKind.missing end
 	-- Raid-Verbrauchsgüter: welche Gegenstände der Sim-Liste zählen. Ein Klick auf einen Eintrag schaltet ihn um.
 	local function raidItems() return S.RaidItems(nil) end
-	local raidButton = tip(addButton(supply, "", 330, RX, -184, function(self)
+	local raidButton = tip(addButton(supply, "", 206, RX, -184, function(self)
 		pcall(skin.contextMenu, self, function(_, root)
 			for _, id in ipairs(raidItems()) do
 				local name = S.RaidName(id)
@@ -3666,6 +3666,17 @@ local function createFrame()
 	raidButton.visibleIf = function() return chosenKind.key == "raid" end
 	raidButton.raidChoice = true
 	widgets[#widgets + 1] = raidButton
+	do -- zurück zum Stand ab Werk: was die Sim nimmt, zählt, sonst nichts
+		local reset = tip(addButton(supply, L["Back to the sim's list"], 202, RX + 214, -184, function()
+			S.ResetRaidChoices()
+			S.Update()
+			ns.RefreshOptions()
+		end), L["Undoes every tick you set or removed in the list on the left: what the sim takes for your specialization counts again, everything else does not."], L["Back to the sim's list"])
+		reset.visibleIf = function() return chosenKind.key == "raid" end
+		reset.Refresh = function(self) self:SetEnabled(S.RaidChoicesChanged()) end
+		reset.raidReset = true
+		widgets[#widgets + 1] = reset
+	end
 	-- Der Raid-Einkauf: ein Knopf für das ganze Vorratsfenster, oben rechts, nicht erst bei den Raid-Verbrauchsgütern
 	local shoppingButton = tip(addButton(supply, L["Raid shopping"], 200, CONTENT_W - 200, -6, function()
 		ns.ShowShopping()
@@ -4444,7 +4455,7 @@ do
 	local NAME = "ShamanAlertsShoppingFrame"
 	local WIDTH, ROW, FARM_ROW, VIEW = 470, 24, 38, 520
 	local window, view
-	local shownClass
+	local shownClass, shownSpec
 
 	local function itemIcon(id)
 		local lookup = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
@@ -4453,6 +4464,10 @@ do
 			if ok and icon then return icon end
 		end
 		return "Interface\\Icons\\INV_Misc_QuestionMark"
+	end
+
+	local function specTitle(key)
+		return (ns.SPEC_NAMES and ns.SPEC_NAMES[key]) or (ns.ALL_SPEC_NAMES and ns.ALL_SPEC_NAMES[key]) or key
 	end
 
 	-- Tooltip einer Zeile: der Gegenstand, wie das Spiel ihn zeigt, darunter die Lage auf der Liste
@@ -4471,6 +4486,8 @@ do
 			local alt = entry.alt
 			if alt and alt.gives and alt.gives ~= alt.of then
 				GameTooltip:AddLine((L["Or buy %s for %s: it gives %d instead of %d and is on the list."]):format(S.ShoppingName(alt.id), S.Coins(alt.price), alt.gives, alt.of), 0.7, 0.9, 1, true)
+			elseif alt and not alt.price then
+				GameTooltip:AddLine((L["Or buy %s: it does the same and is on the list. Its price is not known yet."]):format(S.ShoppingName(alt.id)), 0.7, 0.9, 1, true)
 			elseif alt then
 				GameTooltip:AddLine((L["Or buy %s for %s: it does the same and is on the list."]):format(S.ShoppingName(alt.id), S.Coins(alt.price)), 0.7, 0.9, 1, true)
 			end
@@ -4480,7 +4497,8 @@ do
 			if entry.extra then GameTooltip:AddLine(L["(covers the same for less)"], 0.6, 1, 0.6, true) end
 			if not entry.price and entry.source then GameTooltip:AddLine(entry.source, 1, 0.82, 0, true) end
 		end
-		if entry.have > 0 then GameTooltip:AddLine((L["(in your bags: %d)"]):format(entry.have), 0.8, 0.8, 0.8) end
+		GameTooltip:AddLine((L["For the raid night: %d, in your bags: %d."]):format(entry.need, entry.have), 0.8, 0.8, 0.8, true)
+		GameTooltip:AddLine(S.RaidNeedText(entry.buy), 0.8, 0.8, 0.8, true)
 		GameTooltip:Show()
 	end
 
@@ -4523,7 +4541,41 @@ do
 	local function refresh()
 		if not (window and window:IsShown()) then return end
 		local S = ns.Supplies
-		local entries, total, unpriced, dropped = S.Shopping(shownClass)
+		-- die Spezialisierungen zur Wahl: ansehen, was eine andere braucht, ohne umzuskillen
+		local played = (shownClass == nil or shownClass == (ns.state and ns.state.class)) and ns.currentSpec and ns.currentSpec() or nil
+		local specs = S.RaidSpecs(shownClass)
+		local chosen = shownSpec
+		if chosen then
+			local known = false
+			for _, key in ipairs(specs) do known = known or key == chosen end
+			if not known then chosen, shownSpec = nil, nil end
+		end
+		local shownAs = chosen or played
+		local top = #specs > 1 and 28 or 0
+		for index, key in ipairs(#specs > 1 and specs or {}) do
+			local button = view.specs[index]
+			if not button then
+				button = tip(addButton(window, "", 100, 0, 0, function(self)
+					shownSpec = self.spec
+					ns.RefreshShopping()
+				end), L["Shows what this specialization needs, without changing anything else: for when you respec for a boss. Alerts, the bag warning and the buff bar keep following what you play."], "")
+				view.specs[index] = button
+			end
+			local width = math.floor((WIDTH - 20 - (#specs - 1) * 4) / #specs)
+			button.spec = key
+			button.tipTitle = specTitle(key)
+			button:SetWidth(width)
+			button:ClearAllPoints()
+			button:SetPoint("TOPLEFT", window, "TOPLEFT", 10 + (index - 1) * (width + 4), -30)
+			button:SetText(specTitle(key) .. (key == played and " •" or ""))
+			markChosen(button, key == shownAs)
+			button:Show()
+		end
+		for index = (#specs > 1 and #specs or 0) + 1, #view.specs do view.specs[index]:Hide() end
+		view.scroll:ClearAllPoints()
+		view.scroll:SetPoint("TOPLEFT", window, "TOPLEFT", 10, -32 - top)
+		for _, slider in ipairs(view.sliders) do slider:Refresh() end
+		local entries, total, unpriced, dropped, evening = S.Shopping(shownClass, chosen)
 		local buy, farm = {}, {}
 		for _, entry in ipairs(entries) do
 			if entry.bound or (not entry.price and entry.source) then farm[#farm + 1] = entry else buy[#buy + 1] = entry end
@@ -4546,18 +4598,18 @@ do
 			row:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, -y)
 			row.icon:SetTexture(itemIcon(entry.buy))
 			local name = S.ShoppingName(entry.buy)
-			if entry.have > 0 then name = name .. " |cff9d9d9d×" .. entry.have .. "|r" end
+			name = name .. " |cff9d9d9d" .. entry.have .. "/" .. entry.need .. "|r" -- in den Taschen / für den Raidabend
 			row.name:SetText(name)
 			local note, height = "", ROW
 			if farmed then
-				row.price:SetText(entry.bound and ("|cffffd100" .. L["farm"] .. "|r") or ("|cff9d9d9d" .. L["no price known"] .. "|r"))
+				row.price:SetText(entry.missing == 0 and ("|cff40ff40" .. L["enough"] .. "|r") or (entry.bound and ("|cffffd100" .. entry.missing .. " × " .. L["farm"] .. "|r") or ("|cff9d9d9d" .. entry.missing .. " × " .. L["no price known"] .. "|r")))
 				local alt = entry.alt
 				if alt then
-					note = "→ " .. S.ShoppingName(alt.id) .. (alt.gives and alt.gives ~= alt.of and ("  " .. alt.gives .. " / " .. alt.of) or "") .. "  " .. S.Coins(alt.price)
+					note = "→ " .. S.ShoppingName(alt.id) .. (alt.gives and alt.gives ~= alt.of and ("  " .. alt.gives .. " / " .. alt.of) or "") .. "  " .. (alt.price and S.Coins(alt.price) or L["no price known"])
 				end
 				height = FARM_ROW
 			else
-				row.price:SetText(entry.price and S.Coins(entry.price) or ("|cff9d9d9d" .. L["no price known"] .. "|r"))
+				row.price:SetText(entry.missing == 0 and ("|cff40ff40" .. L["enough"] .. "|r") or (entry.missing .. " × " .. (entry.price and S.Coins(entry.price) or ("|cff9d9d9d" .. L["no price known"] .. "|r"))))
 				if entry.instead then
 					note = (L["(cheaper than %s)"]):format(S.RaidName(entry.instead))
 				elseif entry.extra then
@@ -4588,11 +4640,10 @@ do
 			view.dropped:SetText(S.ShoppingManual() and L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] or L["The sim has no list of raid consumables for this class."])
 		end
 		-- im Titel, wonach die Liste geht: die Spezialisierung, deren Liste der Sim gilt
-		local spec = (shownClass == nil or shownClass == (ns.state and ns.state.class)) and ns.currentSpec and ns.currentSpec() or nil
-		local specName = spec and ns.SPEC_NAMES and ns.SPEC_NAMES[spec]
+		local specName = shownAs and specTitle(shownAs)
 		view.title:SetText(L["Raid shopping"] .. (specName and (": " .. specName) or ""))
 		view.manual:SetChecked(S.ShoppingManual())
-		local sum = (L["One of each: %s"]):format(S.Coins(total))
+		local sum = (L["For the raid night: %s"]):format(S.Coins(evening))
 		if unpriced > 0 then sum = sum .. "  |cff9d9d9d" .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced) .. "|r" end
 		local hasAH = Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.CreateShoppingList
 		view.sum:SetText(hasAH and sum or "")
@@ -4601,7 +4652,8 @@ do
 		view.content:SetHeight(math.max(y, 1))
 		local visible = math.min(y, VIEW)
 		view.scroll:SetHeight(math.max(visible, 1))
-		window:SetHeight(34 + visible + 96)
+		window:SetHeight(34 + top + visible + 140)
+		view.shownSpec, view.top = shownAs, top
 		view.count, view.buy, view.farm = used, #buy, #farm
 	end
 
@@ -4623,7 +4675,7 @@ do
 		window:SetScript("OnDragStart", window.StartMoving)
 		window:SetScript("OnDragStop", window.StopMovingOrSizing)
 		if UISpecialFrames then tinsert(UISpecialFrames, NAME) end -- schließt mit Escape
-		view = { rows = {}, headers = {} }
+		view = { rows = {}, headers = {}, specs = {}, sliders = {} }
 		window.view = view
 		view.title = addText(window, L["Raid shopping"], skin.font("GameFontNormal"), 10, -6)
 		local scroll = CreateFrame("ScrollFrame", nil, window)
@@ -4640,21 +4692,21 @@ do
 		end)
 		view.scroll, view.content = scroll, content
 		view.dropped = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
-		view.dropped:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 62)
+		view.dropped:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 106)
 		view.dropped:SetWidth(WIDTH - 24)
 		view.dropped:SetJustifyH("LEFT")
 		if view.dropped.SetWordWrap then view.dropped:SetWordWrap(true) end
 		view.sum = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlight"))
-		view.sum:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 40)
+		view.sum:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 84)
 		view.sum:SetWidth(WIDTH - 24)
 		view.sum:SetJustifyH("LEFT")
 		view.send = tip(addButton(window, L["Send to Auctionator"], 200, 12, 0, function()
-			ns.Supplies.CreateShoppingList(shownClass, true)
+			ns.Supplies.CreateShoppingList(shownClass, true, shownSpec)
 		end), L["Creates the shopping list \"ShamanAlerts Raid\" in Auctionator from what stands under \"Buy at the auction house\", plus what can be bought in place of a bound item. An older list of that name is replaced."], L["Send to Auctionator"])
 		view.send:ClearAllPoints()
 		view.send:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 10)
 		view.missing = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
-		view.missing:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 40) -- an der Stelle der Summe: ohne Auctionator gibt es keine
+		view.missing:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 84) -- an der Stelle der Summe: ohne Auctionator gibt es keine
 		view.missing:SetWidth(WIDTH - 24)
 		view.missing:SetJustifyH("LEFT")
 		-- Ab Werk geht die Liste nach der Sim; wer will, nimmt stattdessen die eigenen Haken der Taschenwarnung
@@ -4666,6 +4718,24 @@ do
 			end), L["Without the tick the list takes by itself what the sim uses for your specialization. With it, it takes what you ticked under Supplies, Raid consumables, the same items the bag warning counts."], L["Only what I ticked"])
 		view.manual:ClearAllPoints()
 		view.manual:SetPoint("LEFT", view.send, "RIGHT", 14, 0)
+		-- 2.79.12: der Raidabend, nach dem sich die Mengen richten
+		do
+			local keep = sink
+			sink = { list = view.sliders, changed = function() ns.RefreshShopping() end }
+			local body = L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."]
+			for index, plan in ipairs({ { "planHours", L["Hours"] }, { "planBosses", L["Bosses"] }, { "planWipes", L["Wipes"] } }) do
+				local key = plan[1]
+				local slider = tip(addSlider(window, "Shopping" .. key, plan[2], 0, 0, ns.Supplies.PLAN[key][2], ns.Supplies.PLAN[key][3], 1,
+					function(value) return tostring(value) end,
+					function() return ns.Supplies.RaidPlan(key) end,
+					function(value) ns.Supplies.SetRaidPlan(key, value) end), body, plan[2])
+				slider:SetWidth(138)
+				slider:ClearAllPoints()
+				slider:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 14 + (index - 1) * 152, 46)
+				view[key] = slider
+			end
+			sink = keep
+		end
 		-- Taschen und frisch geladene Gegenstände ändern die Liste
 		window:SetScript("OnEvent", function()
 			if view.pending then return end
@@ -4684,10 +4754,10 @@ do
 	end
 
 	-- Öffnet das Fenster für die Klasse (ohne Angabe: die des Charakters)
-	function ns.ShowShopping(class)
+	function ns.ShowShopping(class, spec)
 		if not (ns.Supplies and ns.Supplies.Shopping) then return end
 		if not window then create() end
-		shownClass = class
+		shownClass, shownSpec = class, spec
 		window:Show()
 		refresh()
 		return window

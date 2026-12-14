@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.79.12
+Supplies, the window "Raid shopping", now with quantities for a raid night:
+- Three sliders at the bottom set the night: hours (4 from the start), bosses (10) and wipes (4).
+  From these every row tells how many you need and how many you carry, such as 2/28, and the
+  price column how many are still to buy times the price. The sum is what the whole night costs
+- Buffs count by how long they last, plus one for each wipe, because death takes them; a flask
+  survives death. What is used in the fight counts per try, bosses plus wipes: potions and runes
+  two (their cooldowns are separate, so both work in one fight), bombs and dynamite three,
+  everything else one
+- The durations are those of Classic until the addon has seen a buff on you: from then on its real
+  duration counts. The tooltip of a row says how its number comes about and whether the duration
+  is still assumed
+- "Send to Auctionator" passes the quantities along and leaves out what you carry enough of. The
+  cheapest cover of elixirs now compares what the whole night costs, not one piece
+
+Supplies, raid consumables:
+- The window "Raid shopping" shows the specializations of your class as buttons under the title.
+  A click shows what another specialization needs, for when you respec for a boss, and "Send to
+  Auctionator" sends that list. Nothing else changes: alerts, the bag warning and the buff bar
+  keep following what you play. `/sha shopping ele` opens the window on a specialization
+- The Dark Rune now stands in for the Demonic Rune throughout: with a known price it is the row
+  to buy, without one the Demonic Rune still names it and it goes to Auctionator all the same.
+  Until now it only showed when Auctionator already knew its price
+- The bag warning "Raid consumables missing" counts an equal item for the one on the list: Dark
+  Runes for the Demonic Rune, a meal with the same buff for the one the sim takes
+- New button "Back to the sim's list" next to the item list under Supplies, Raid consumables: it
+  undoes every tick set or removed there
+
 ## 2.79.11
 New: the buff bar (off from the start; `/sha buffs`, or the button "Buff bar" at the top of the
 Supplies page):
