@@ -1433,3 +1433,20 @@ L["  For the raid night that costs %s."] = "  一个团队活动之夜需要 %s�
 L["For the raid night: %d, in your bags: %d."] = "团队活动之夜需要：%d，背包里：%d。"
 L["For the raid night: %s"] = "团队活动之夜：%s"
 L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."] = "团队活动持续多久、打多少个首领、团灭多少次。窗口据此算出每种物品需要多少：增益按持续时间计算，每次团灭再加一个（合剂死亡后不消失），药水和符文每次尝试两个，炸弹和炸药三个，其余一个。"
+
+-- 2.79.13: Was ist neu
+L["What's new?"] = "有什么新内容？"
+L["New in %s"] = "%s 的新内容"
+L["This window opens again with /sha news."] = "用 /sha news 可以再次打开此窗口。"
+L["Open raid shopping"] = "打开团队采购"
+L["Switch on the buff bar"] = "开启增益条"
+L["Mixed build"] = "混合天赋"
+L["What the sim takes for your specialization, for the least gold: how many of each you need for a raid night, the prices from Auctionator, and where to get what is not sold. Under Supplies, or /sha shopping."] = "模拟器为你的专精选用的消耗品，花最少的金币：一个团队活动之夜每种需要多少、Auctionator 的价格，以及买不到的东西去哪里获取。在“补给”页面，或用 /sha shopping。"
+L["A row of icons shows which raid consumables are missing on you and how long the others still last. A click takes what is missing. It is off from the start: /sha buffs."] = "一排图标显示你缺少哪些团队消耗品增益，以及其余的还能持续多久。点击即可使用缺少的。默认关闭：/sha buffs。"
+L["With a mixed talent build a window asks once what you play, so that alerts and lists fit. /sha spec ask opens it again."] = "混合天赋时，会弹出一次窗口询问你玩的专精，让警报和清单对得上。/sha spec ask 可再次打开。"
+L["  /sha news - what is new in the addon"] = "  /sha news - 插件的新内容"
+
+-- 2.79.13: Waffenöle im Einkauf, Leiste nennt die Spezialisierung, eigene Menüpunkte
+L["Lasts %s on the weapon and survives death."] = "在武器上持续 %s，死亡后不会消失。"
+L["It shows what the sim takes for: %s"] = "显示模拟器为该专精选用的物品：%s"
+L["It has its own entry in the menu on the left."] = "左侧菜单里有它自己的条目。"

@@ -6215,6 +6215,7 @@ local function printHelp()
 	print(L["  /sha supplies new [text], <supply> items <names, IDs or links>, <supply> text <text>, delete <supply> - your own supplies"])
 	print(L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"])
 	print(L["  /sha buffs [on|off|options] - the buff bar: which raid consumables are missing on you, a click takes them"])
+	print(L["  /sha news - what is new in the addon"])
 	print(L["  /sha spec [auto|elemental|enhancement|restoration] - show your specialization or set it by hand"])
 	print(L["  /sha spec ask - with a mixed build: the window that asks what you play"])
 	print(L["  /sha profile - page for profiles and sharing; /sha profile save|load|delete <name>, /sha profile list"])
@@ -6421,6 +6422,10 @@ commands.buffs = function(rest)
 	if ns.RefreshBuffOptions then ns.RefreshBuffOptions() end
 end
 commands.buffbar = commands.buffs
+-- 2.79.13: was es Neues gibt
+commands.news = function() if ns.ShowNews then ns.ShowNews(true) end end
+commands.neu = commands.news
+commands.whatsnew = commands.news
 commands.leiste = commands.buffs
 commands.help = printHelp
 commands.hilfe = printHelp

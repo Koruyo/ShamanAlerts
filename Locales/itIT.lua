@@ -1424,3 +1424,20 @@ L["  For the raid night that costs %s."] = "  Per la serata di incursione costa 
 L["For the raid night: %d, in your bags: %d."] = "Per la serata di incursione: %d, nelle borse: %d."
 L["For the raid night: %s"] = "Per la serata di incursione: %s"
 L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."] = "Quanto dura la serata di incursione, quanti boss affrontate e quante volte l'incursione fa wipe. Da questo la finestra calcola quanti ne servono di ogni oggetto: i benefici in base alla durata più uno per ogni wipe (una fiala resta dopo la morte), pozioni e rune due per tentativo, bombe e dinamite tre, tutto il resto uno."
+
+-- 2.79.13: Was ist neu
+L["What's new?"] = "Cosa c'è di nuovo?"
+L["New in %s"] = "Novità di %s"
+L["This window opens again with /sha news."] = "Questa finestra si riapre con /sha news."
+L["Open raid shopping"] = "Apri la spesa per l'incursione"
+L["Switch on the buff bar"] = "Attiva la barra dei benefici"
+L["Mixed build"] = "Build mista"
+L["What the sim takes for your specialization, for the least gold: how many of each you need for a raid night, the prices from Auctionator, and where to get what is not sold. Under Supplies, or /sha shopping."] = "Ciò che il simulatore prende per la tua specializzazione, per il minor oro: quanti ne servono di ciascuno per una serata di incursione, i prezzi di Auctionator e dove trovare ciò che non si vende. In Provviste, o con /sha shopping."
+L["A row of icons shows which raid consumables are missing on you and how long the others still last. A click takes what is missing. It is off from the start: /sha buffs."] = "Una fila di icone mostra quali consumabili da incursione ti mancano e quanto durano ancora gli altri. Un clic prende ciò che manca. È disattivata in partenza: /sha buffs."
+L["With a mixed talent build a window asks once what you play, so that alerts and lists fit. /sha spec ask opens it again."] = "Con una build mista una finestra chiede una volta cosa giochi, così avvisi e liste sono giusti. /sha spec ask la riapre."
+L["  /sha news - what is new in the addon"] = "  /sha news - le novità dell'addon"
+
+-- 2.79.13: Waffenöle im Einkauf, Leiste nennt die Spezialisierung, eigene Menüpunkte
+L["Lasts %s on the weapon and survives death."] = "Dura %s sull'arma e resta dopo la morte."
+L["It shows what the sim takes for: %s"] = "Mostra ciò che il simulatore prende per: %s"
+L["It has its own entry in the menu on the left."] = "Ha una propria voce nel menu a sinistra."

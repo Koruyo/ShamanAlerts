@@ -1433,3 +1433,20 @@ L["  For the raid night that costs %s."] = "  На рейдовый вечер �
 L["For the raid night: %d, in your bags: %d."] = "На рейдовый вечер: %d, в сумках: %d."
 L["For the raid night: %s"] = "На рейдовый вечер: %s"
 L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."] = "Сколько длится рейдовый вечер, сколько боссов вы проходите и сколько раз рейд вайпается. По этим числам окно считает, сколько нужно каждого предмета: эффекты по длительности плюс по одному на каждый вайп (настой сохраняется после смерти), зелья и руны по два за попытку, бомбы и динамит по три, всё остальное по одному."
+
+-- 2.79.13: Was ist neu
+L["What's new?"] = "Что нового?"
+L["New in %s"] = "Новое в %s"
+L["This window opens again with /sha news."] = "Это окно снова открывается командой /sha news."
+L["Open raid shopping"] = "Открыть покупки для рейда"
+L["Switch on the buff bar"] = "Включить панель эффектов"
+L["Mixed build"] = "Смешанный билд"
+L["What the sim takes for your specialization, for the least gold: how many of each you need for a raid night, the prices from Auctionator, and where to get what is not sold. Under Supplies, or /sha shopping."] = "То, что симулятор берёт для вашей специализации, за наименьшее золото: сколько чего нужно на рейдовый вечер, цены из Auctionator и где достать то, что не продаётся. В разделе «Припасы» или командой /sha shopping."
+L["A row of icons shows which raid consumables are missing on you and how long the others still last. A click takes what is missing. It is off from the start: /sha buffs."] = "Ряд значков показывает, каких рейдовых расходников на вас не хватает и сколько ещё действуют остальные. Щелчок принимает недостающее. По умолчанию выключена: /sha buffs."
+L["With a mixed talent build a window asks once what you play, so that alerts and lists fit. /sha spec ask opens it again."] = "При смешанном билде окно один раз спрашивает, чем вы играете, чтобы оповещения и списки подходили. /sha spec ask открывает его снова."
+L["  /sha news - what is new in the addon"] = "  /sha news - что нового в аддоне"
+
+-- 2.79.13: Waffenöle im Einkauf, Leiste nennt die Spezialisierung, eigene Menüpunkte
+L["Lasts %s on the weapon and survives death."] = "Действует %s на оружии и сохраняется после смерти."
+L["It shows what the sim takes for: %s"] = "Показывает то, что симулятор берёт для: %s"
+L["It has its own entry in the menu on the left."] = "Для этого есть отдельный пункт в меню слева."

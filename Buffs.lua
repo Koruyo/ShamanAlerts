@@ -83,14 +83,16 @@ local function slotKey(fx)
 	return fx.c == "e" and ("e:" .. fx.g) or fx.c
 end
 
--- Was zählt: wie beim Raid-Einkauf die Liste der Sim, oder die eigenen Haken
+-- Was zählt: wie beim Raid-Einkauf die Liste der Sim (oder davon nur, was angehakt ist), dazu in jedem
+-- Fall, was man unter Vorräte, Raid-Verbrauchsgüter selbst dazugehakt hat, etwa Rum.
 function Buffs.Wanted(class)
-	local manual = Supplies.ShoppingManual()
-	local list = {}
-	for _, id in ipairs(manual and Supplies.RaidItems(class) or Supplies.RaidPresets(class)) do
-		if not manual or Supplies.RaidWanted(id, class) then list[#list + 1] = id end
-	end
-	return list
+	return Supplies.ShoppingItems(class)
+end
+
+-- Für welche Spezialisierung die Leiste gerade gilt (Name), oder nil
+function Buffs.SpecName()
+	local spec = ns.currentSpec and ns.currentSpec() or nil
+	return spec and ns.SPEC_NAMES and ns.SPEC_NAMES[spec] or nil
 end
 
 local sortedIDs
@@ -519,6 +521,8 @@ local function create()
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(L["Buff bar"], 1, 0.82, 0)
 		GameTooltip:AddLine(L["Drag to move the bar. Right-click opens its settings."], 1, 1, 1, true)
+		local spec = Buffs.SpecName()
+		if spec then GameTooltip:AddLine((L["It shows what the sim takes for: %s"]):format(spec), 0.7, 0.9, 1, true) end
 		GameTooltip:Show()
 	end)
 	handle:SetScript("OnLeave", hideTip)

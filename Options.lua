@@ -15,7 +15,7 @@ local L = ns.L
 local FRAME_NAME = "ShamanAlertsOptionsFrame"
 local WIDTH, HEIGHT = 1000, 720
 local SIDE_X, SIDE_W = 14, 200 -- Liste links
-local ROW_H, MAX_ROWS = 16, 32
+local ROW_H, MAX_ROWS = 16, 30 -- zwei Zeilen weniger, seit die Buff-Leiste und der Raid-Einkauf eigene Seiten haben
 local LIST_TOP = -36
 local CONTENT_X = SIDE_X + SIDE_W + 20 -- Seite rechts
 local CONTENT_W = WIDTH - CONTENT_X - 20
@@ -441,6 +441,25 @@ function skin.editBox(parent)
 	skin.edge(box, 1, 1, 1, 0.14)
 	if box.SetTextInsets then box:SetTextInsets(5, 5, 0, 0) end
 	return box
+end
+
+-- Ein eigenes Fenster (Raid-Einkauf, Buff-Leiste) dockt als Seite im Optionsfenster an (host) oder
+-- steht wieder frei in der Bildschirmmitte (host = nil).
+function skin.dock(window, host)
+	window.host = host
+	window:ClearAllPoints()
+	if host then
+		window:SetParent(host)
+		window:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -4)
+		window:SetFrameStrata(host:GetFrameStrata() or "MEDIUM")
+		if window.SetToplevel then window:SetToplevel(false) end
+	else
+		window:SetParent(UIParent)
+		window:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+		window:SetFrameStrata("DIALOG")
+		if window.SetToplevel then window:SetToplevel(true) end
+	end
+	if window.modernClose then window.modernClose:SetShown(host == nil) end
 end
 
 -- Das Fenster selbst: dunkle Fläche, schmale Titelzeile, eigener Knopf zum Schließen
@@ -1300,6 +1319,8 @@ local TABS = {
 }
 local PAGES = {
 	{ key = "totems", name = L["Totem bar"] },
+	{ key = "buffs", name = L["Buff bar"] },
+	{ key = "shopping", name = L["Raid shopping"] },
 	{ key = "supplies", name = L["Supplies"] },
 	{ key = "general", name = L["General"] },
 	{ key = "profiles", name = L["Profiles & sharing"] },
@@ -3039,6 +3060,7 @@ local function createFrame()
 	addText(help, L["Walks you through the options window step by step and explains every page. It changes none of your settings."], nil, 0, -490, CONTENT_W)
 	local tourButton = addButton(help, L["Start the tour"], 190, 0, -514, function() tour.start() end)
 	tourButton.tourStart = true
+	addButton(help, L["What's new?"], 190, 198, -514, function() ns.ShowNews(true) end).newsButton = true
 
 	-- Seite "Ebenen": alle Alarme in der Reihenfolge, in der sie übereinander liegen ----
 	local layers = CreateFrame("Frame", nil, window)
@@ -3406,6 +3428,25 @@ local function createFrame()
 	supply:SetSize(CONTENT_W, PAGE_H)
 	supply:Hide()
 	pages.supplies = supply
+	-- 2.79.13: Buff-Leiste und Raid-Einkauf als eigene Seiten. Sie nehmen ihr Fenster in sich auf.
+	for _, key in ipairs({ "buffs", "shopping" }) do
+		local host = CreateFrame("Frame", nil, window)
+		host:SetPoint("TOPLEFT", window, "TOPLEFT", CONTENT_X, -28)
+		host:SetSize(CONTENT_W, PAGE_H)
+		host:Hide()
+		host.dockKey = key
+		host:SetScript("OnShow", function(self)
+			if key == "buffs" then
+				self.docked = ns.ShowBuffOptions and ns.ShowBuffOptions(self)
+			else
+				self.docked = ns.ShowShopping and ns.ShowShopping(nil, nil, self)
+			end
+		end)
+		host:SetScript("OnHide", function(self)
+			if self.docked and self.docked.host == self then self.docked:Hide() end
+		end)
+		pages[key] = host
+	end
 	addText(supply, L["Supplies"], skin.font("GameFontNormalLarge"), 0, -8)
 	addText(supply, L["A big warning with its own sound when something runs low that you should buy or take from the bank. Drinks, potions and food count what suits your level, you do not need to enter anything."],
 		nil, 0, -32, CONTENT_W)
@@ -4056,7 +4097,12 @@ function ns.ToggleOptions(forceShow)
 		-- Beim allerersten Öffnen stellt sich die Tour vor; ein Klick beendet sie.
 		if ns.db.tourSeen == false then
 			ns.db.tourSeen = true
+			-- wer das Fenster zum ersten Mal sieht, bekommt die Tour, nicht die Neuigkeiten
+			if ns.MarkNewsSeen then ns.MarkNewsSeen() end
 			tour.show(1)
+		elseif ns.NewsPending and ns.NewsPending() then
+			-- 2.79.13: beim ersten Öffnen nach einem Update kurz sagen, was es Neues gibt
+			ns.ShowNews()
 		end
 	else
 		frame:Hide()
@@ -4425,6 +4471,7 @@ do
 	panelButton(L["Profiles & sharing"], 0, -46, function() ns.ShowOptionsPage("profiles") end)
 	panelButton(L["Help & diagnostics"], 208, -46, function() ns.ShowOptionsPage("help") end)
 	panelButton(L["Supplies"], 416, -16, function() ns.ShowOptionsPage("supplies") end)
+	panelButton(L["What's new?"], 416, -46, function() ns.ShowNews(true) end)
 	local minimapCheck = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
 	minimapCheck:SetSize(24, 24)
 	minimapCheck:SetPoint("TOPLEFT", text, "BOTTOMLEFT", -2, -84)
@@ -4650,7 +4697,7 @@ do
 		view.send:SetEnabled(hasAH and #entries > 0 and true or false)
 		view.missing:SetText(hasAH and "" or L["The shopping list needs the addon Auctionator: it is not installed or too old."])
 		view.content:SetHeight(math.max(y, 1))
-		local visible = math.min(y, VIEW)
+		local visible = math.min(y, window.host and VIEW - 50 or VIEW) -- als Seite im Optionsfenster ist weniger Platz
 		view.scroll:SetHeight(math.max(visible, 1))
 		window:SetHeight(34 + top + visible + 140)
 		view.shownSpec, view.top = shownAs, top
@@ -4672,7 +4719,7 @@ do
 		window:EnableMouse(true)
 		window:SetMovable(true)
 		window:RegisterForDrag("LeftButton")
-		window:SetScript("OnDragStart", window.StartMoving)
+		window:SetScript("OnDragStart", function(self) if not self.host then self:StartMoving() end end)
 		window:SetScript("OnDragStop", window.StopMovingOrSizing)
 		if UISpecialFrames then tinsert(UISpecialFrames, NAME) end -- schließt mit Escape
 		view = { rows = {}, headers = {}, specs = {}, sliders = {} }
@@ -4754,9 +4801,10 @@ do
 	end
 
 	-- Öffnet das Fenster für die Klasse (ohne Angabe: die des Charakters)
-	function ns.ShowShopping(class, spec)
+	function ns.ShowShopping(class, spec, host)
 		if not (ns.Supplies and ns.Supplies.Shopping) then return end
 		if not window then create() end
+		skin.dock(window, host)
 		shownClass, shownSpec = class, spec
 		window:Show()
 		refresh()
@@ -4789,7 +4837,7 @@ do
 		window:EnableMouse(true)
 		window:SetMovable(true)
 		window:RegisterForDrag("LeftButton")
-		window:SetScript("OnDragStart", window.StartMoving)
+		window:SetScript("OnDragStart", function(self) if not self.host then self:StartMoving() end end)
 		window:SetScript("OnDragStop", window.StopMovingOrSizing)
 		if UISpecialFrames then tinsert(UISpecialFrames, name) end -- schließt mit Escape
 		return window
@@ -4803,6 +4851,8 @@ do
 
 	local function refreshBar()
 		if not (barWindow and barWindow:IsShown()) then return end
+		local spec = ns.Buffs.SpecName()
+		barWindow.specLine:SetText(spec and (L["It shows what the sim takes for: %s"]):format(spec) or "")
 		for _, widget in ipairs(barWidgets) do
 			if widget.Refresh then widget:Refresh() end
 		end
@@ -4816,6 +4866,8 @@ do
 		addText(barWindow, L["Buff bar"], skin.font("GameFontNormal"), 10, -6)
 		addText(barWindow, L["A row of icons, one for each kind of raid consumable the sim takes for your specialization. Red: the buff is missing, a click takes it. Green: it is on you, with the time left. Grey: none in your bags. Under the mouse an icon unfolds what else fits its place."],
 			nil, 12, -32, BAR_W - 24)
+		barWindow.specLine = addText(barWindow, "", skin.font("GameFontHighlightSmall"), 12, -84, BAR_W - 24)
+		barWindow.specLine:SetTextColor(0.7, 0.9, 1)
 		local keep = sink
 		sink = { list = barWidgets, changed = function() B.Refresh() end }
 		local function check(text, y, key, body)
@@ -4866,9 +4918,10 @@ do
 		barWindow:SetScript("OnShow", refreshBar)
 	end
 
-	function ns.ShowBuffOptions()
+	function ns.ShowBuffOptions(host)
 		if not (ns.Buffs and ns.Buffs.Settings and ns.Buffs.Settings()) then return end
 		if not barWindow then createBar() end
+		skin.dock(barWindow, host)
 		barWindow:Show()
 		refreshBar()
 		return barWindow
@@ -4930,5 +4983,110 @@ do
 		specWindow:SetHeight(-y + 40 + 34)
 		specWindow:Show()
 		return specWindow
+	end
+
+	-- 2.79.13: Was ist neu? -------------------------------------------------------
+	-- Erscheint einmal, wenn man die Optionen zum ersten Mal nach einem Update öffnet, das Neuigkeiten
+	-- mitbringt. Jede Neuigkeit trägt eine Nummer; gemerkt wird die höchste, die der Spieler gesehen hat.
+	local NEWS_NAME = "ShamanAlertsNews"
+	local NEWS_W = 460
+	local NEWS = {
+		{ id = 3, title = L["Raid shopping"],
+			body = L["What the sim takes for your specialization, for the least gold: how many of each you need for a raid night, the prices from Auctionator, and where to get what is not sold. Under Supplies, or /sha shopping."] .. " " .. L["It has its own entry in the menu on the left."],
+			button = L["Open raid shopping"], run = function() if ns.ShowShopping then ns.ShowShopping() end end },
+		{ id = 2, title = L["Buff bar"],
+			body = L["A row of icons shows which raid consumables are missing on you and how long the others still last. A click takes what is missing. It is off from the start: /sha buffs."] .. " " .. L["It has its own entry in the menu on the left."],
+			button = L["Switch on the buff bar"], run = function()
+				if ns.Buffs then ns.Buffs.SetEnabled(true) end
+				if ns.ShowBuffOptions then ns.ShowBuffOptions() end
+			end },
+		{ id = 1, title = L["Mixed build"],
+			body = L["With a mixed talent build a window asks once what you play, so that alerts and lists fit. /sha spec ask opens it again."] },
+	}
+	ns.NEWS = NEWS
+	local newsWindow
+
+	local function latestNews()
+		local top = 0
+		for _, item in ipairs(NEWS) do
+			if item.id > top then top = item.id end
+		end
+		return top
+	end
+	function ns.NewsPending()
+		return ns.db ~= nil and (tonumber(ns.db.newsSeen) or 0) < latestNews()
+	end
+	function ns.MarkNewsSeen()
+		if ns.db then ns.db.newsSeen = latestNews() end
+	end
+
+	-- all: alles zeigen, auch was schon gesehen ist (über den Knopf oder /sha news)
+	function ns.ShowNews(all)
+		if not ns.db then return end
+		local seen = tonumber(ns.db.newsSeen) or 0
+		local list = {}
+		for _, item in ipairs(NEWS) do
+			if all or item.id > seen then list[#list + 1] = item end
+		end
+		if #list == 0 then list = NEWS end
+		if not newsWindow then
+			newsWindow = newWindow(NEWS_NAME, NEWS_W, 200)
+			newsWindow.items = {}
+			newsWindow.title = addText(newsWindow, "", skin.font("GameFontNormal"), 10, -6)
+			newsWindow.hint = addText(newsWindow, L["This window opens again with /sha news."], skin.font("GameFontDisableSmall"), 12, 0, NEWS_W - 24)
+		end
+		local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
+		newsWindow.title:SetText((L["New in %s"]):format(ADDON_NAME) .. (version and ("  |cff999999" .. tostring(version) .. "|r") or ""))
+		local y = -36
+		for index, item in ipairs(list) do
+			local row = newsWindow.items[index]
+			if not row then
+				row = {}
+				row.title = addText(newsWindow, "", skin.font("GameFontNormal"), 12, 0)
+				row.body = addText(newsWindow, "", nil, 12, 0, NEWS_W - 24)
+				row.button = addButton(newsWindow, "", 220, 12, 0, function(self)
+					newsWindow:Hide()
+					if self.run then self.run() end
+				end)
+				newsWindow.items[index] = row
+			end
+			row.item = item
+			row.title:ClearAllPoints()
+			row.title:SetPoint("TOPLEFT", newsWindow, "TOPLEFT", 12, y)
+			row.title:SetText(item.title)
+			row.title:Show()
+			y = y - 18
+			row.body:ClearAllPoints()
+			row.body:SetPoint("TOPLEFT", newsWindow, "TOPLEFT", 12, y)
+			row.body:SetText(item.body)
+			row.body:Show()
+			-- so hoch, wie der Text wirklich läuft; ohne Auskunft des Spiels geschätzt
+			local height = row.body.GetStringHeight and row.body:GetStringHeight() or nil
+			if type(height) ~= "number" or height <= 0 then height = 14 * math.ceil(#item.body / 62) end
+			y = y - height - 6
+			if item.button then
+				row.button.run = item.run
+				row.button:ClearAllPoints()
+				row.button:SetPoint("TOPLEFT", newsWindow, "TOPLEFT", 12, y)
+				row.button:SetText(item.button)
+				row.button:Show()
+				y = y - 28
+			else
+				row.button:Hide()
+			end
+			y = y - 10
+		end
+		for index = #list + 1, #newsWindow.items do
+			local row = newsWindow.items[index]
+			row.title:Hide(); row.body:Hide(); row.button:Hide()
+		end
+		newsWindow.hint:ClearAllPoints()
+		newsWindow.hint:SetPoint("TOPLEFT", newsWindow, "TOPLEFT", 12, y)
+		newsWindow:SetHeight(-y + 28)
+		newsWindow.count = #list
+		newsWindow:Show()
+		if newsWindow.Raise then newsWindow:Raise() end
+		ns.MarkNewsSeen()
+		return newsWindow
 	end
 end

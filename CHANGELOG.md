@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.79.13
+New: a window tells what is new
+- The first time you open the options after an update that brings something new, a small window
+  names it in a few sentences, with a button that opens it. This time: the raid shopping, the buff
+  bar and the question about a mixed build
+- It shows once per update. `/sha news`, or the button "What's new?" on the Help page, opens it
+  again. Whoever opens the options for the very first time gets the guided tour instead
+
+The buff bar and the raid shopping are easier to find:
+- Both have an entry of their own in the menu on the left of the options, right under the totem
+  bar. The page holds the settings of the bar, or the shopping window itself. `/sha buffs
+  options` and `/sha shopping` still open them as windows of their own
+- The buff bar names the specialization whose list it follows, in its settings and on its handle.
+  With a mixed build the list can be another one than you expect: `/sha spec ask` sets it
+
+Supplies, raid shopping:
+- What goes on the weapon is on the list now, as the sim sets it for each specialization: Shadow
+  Oil for an Enhancement shaman (it works beside Windfury Weapon), Wizard Oil for Elemental,
+  Lesser Mana Oil for Restoration, stones for warriors and rogues, and so on. Whoever chose kinds
+  for the weapon stock by hand gets those instead
+- Items that need a profession, such as the Goblin Sapper Charge, are left out when the character
+  does not have it. The bag warning no longer misses them either
+- What you tick yourself in the item list under Supplies, Raid consumables, now counts for the
+  shopping list and the buff bar even without "Only what I ticked". Rum can be ticked by every role
+- The sliders for the raid night reach further: up to 20 bosses and up to 100 wipes
+
 ## 2.79.12
 Supplies, the window "Raid shopping", now with quantities for a raid night:
 - Three sliders at the bottom set the night: hours (4 from the start), bosses (10) and wipes (4).

@@ -1434,3 +1434,20 @@ L["  For the raid night that costs %s."] = "  공격대 하루치 비용은 %s�
 L["For the raid night: %d, in your bags: %d."] = "공격대 하루치: %d개, 가방에: %d개."
 L["For the raid night: %s"] = "공격대 하루치: %s"
 L["How long the raid night lasts, how many bosses you fight and how often the raid wipes. From these the window works out how many of each item you need: buffs by how long they last plus one for each wipe (a flask survives death), potions and runes two per try, bombs and dynamite three, everything else one."] = "공격대가 얼마나 걸리는지, 우두머리를 몇 마리 잡는지, 몇 번 전멸하는지입니다. 이 값으로 아이템마다 필요한 개수를 계산합니다. 강화 효과는 지속 시간에 따라, 전멸마다 하나씩 더(영약은 죽어도 유지), 물약과 룬은 시도당 2개, 폭탄과 다이너마이트는 3개, 나머지는 1개입니다."
+
+-- 2.79.13: Was ist neu
+L["What's new?"] = "새로운 기능"
+L["New in %s"] = "%s의 새로운 기능"
+L["This window opens again with /sha news."] = "이 창은 /sha news 로 다시 열 수 있습니다."
+L["Open raid shopping"] = "공격대 구매 열기"
+L["Switch on the buff bar"] = "강화 효과 바 켜기"
+L["Mixed build"] = "혼합 특성"
+L["What the sim takes for your specialization, for the least gold: how many of each you need for a raid night, the prices from Auctionator, and where to get what is not sold. Under Supplies, or /sha shopping."] = "시뮬레이터가 내 전문화에 쓰는 소모품을 가장 적은 골드로: 공격대 하루에 각각 몇 개가 필요한지, Auctionator의 가격, 팔지 않는 것을 어디서 구하는지 알려줍니다. 보급품 페이지 또는 /sha shopping."
+L["A row of icons shows which raid consumables are missing on you and how long the others still last. A click takes what is missing. It is off from the start: /sha buffs."] = "아이콘 줄이 빠진 공격대 소모품 효과와 나머지의 남은 시간을 보여줍니다. 클릭하면 빠진 것을 사용합니다. 기본값은 꺼짐입니다: /sha buffs."
+L["With a mixed talent build a window asks once what you play, so that alerts and lists fit. /sha spec ask opens it again."] = "혼합 특성이면 무엇을 플레이하는지 한 번 묻는 창이 나와 경보와 목록이 맞게 됩니다. /sha spec ask 로 다시 엽니다."
+L["  /sha news - what is new in the addon"] = "  /sha news - 애드온의 새로운 기능"
+
+-- 2.79.13: Waffenöle im Einkauf, Leiste nennt die Spezialisierung, eigene Menüpunkte
+L["Lasts %s on the weapon and survives death."] = "무기에 %s 동안 지속되며 죽어도 유지됩니다."
+L["It shows what the sim takes for: %s"] = "시뮬레이터가 다음 전문화에 쓰는 것을 보여줍니다: %s"
+L["It has its own entry in the menu on the left."] = "왼쪽 메뉴에 전용 항목이 있습니다."

@@ -190,7 +190,7 @@ local RAID_EXTRA = {
 	{ 250341, "CH" }, { 13447, "CH" }, { 9179, "CH" }, { 250347, "H" }, { 9088, "PT" },
 	-- Juju, Zanza, Rum und Ähnliches
 	{ 12451, "P" }, { 12460, "P" }, { 5206, "P" }, { 20079, "PCHT" }, { 8410, "P" }, { 8411, "T" }, { 8412, "P" },
-	{ 8423, "CH" }, { 8424, "H" }, { 18269, "T" }, { 21151, "T" },
+	{ 8423, "CH" }, { 8424, "H" }, { 18269, "PCHT" }, { 21151, "PCHT" }, -- Rum wirkt neben allem anderen: für jede Rolle zur Wahl
 	-- Essen
 	{ 20452, "P" }, { 250070, "P" }, { 250071, "P" }, { 250069, "P" }, { 250072, "P" }, { 13934, "P" },
 	{ 13933, "C" }, { 13935, "C" }, { 250066, "CH" }, { 250067, "CH" }, { 250075, "CH" }, { 249870, "H" }, { 249876, "H" },
@@ -589,7 +589,7 @@ Supplies.KINDS = {
 		measure = function()
 			local absent, first, any = {}, nil, false
 			for _, id in ipairs(Supplies.RaidItems()) do
-				if Supplies.RaidWanted(id) then
+				if Supplies.RaidWanted(id) and Supplies.RaidUsable(id) ~= false then
 					any = true
 					if Supplies.RaidCarried(id) == 0 then -- Gleichwertiges zählt mit: die Dunkle Rune für die Dämonenrune
 						absent[#absent + 1] = Supplies.RaidName(id)
@@ -931,7 +931,7 @@ Supplies.kindSettings = kindSettings
 -- Raid-Verbrauchsgüter: Name eines Gegenstands, und ob er mitzählt. Abgewählte stehen als
 -- Liste von IDs in "skip" ("13512,10646"), damit die Einstellung ein einfacher Text bleibt.
 function Supplies.RaidName(id)
-	return itemName(id) or RAID_NAMES[id] or ("#" .. tostring(id))
+	return itemName(id) or RAID_NAMES[id] or (Supplies.WEAPON_NAMES and Supplies.WEAPON_NAMES[id]) or ("#" .. tostring(id))
 end
 local function idSet(text)
 	local set = {}
@@ -1207,12 +1207,93 @@ function Supplies.RaidCarried(id)
 end
 
 -------------------------------------------------------------------------------
+-- 2.79.13: Was auf die Waffe kommt (Öl, Wetzstein, Gewichtsstein), nach den Vorgaben der Sim je Spezialisierung.
+-- Auf WoW Forever wirkt es neben dem Waffenzauber des Schamanen: Die Sim gibt dem Verstärker Schattenöl
+-- zur Waffe des Windzorns. Wer beim Waffenvorrat selbst Sorten gewählt hat, bekommt die.
+-------------------------------------------------------------------------------
+local RAID_WEAPON = {
+	WARRIOR = { arms = { 12643, 12404 }, fury = { 12643, 12404 }, protection = { 12643 } },
+	PALADIN = { holy = { 20747 }, protection = { 20750 }, retribution = { 3824 } },
+	HUNTER = { all = { 12404 } },
+	ROGUE = { all = { 12643, 12404 } },
+	PRIEST = { discipline = { 20747 }, holy = { 20747 }, shadow = { 20750 } },
+	SHAMAN = { elemental = { 20750 }, enhancement = { 3824 }, restoration = { 20747 } },
+	MAGE = { all = { 20750, 277502 } },
+	WARLOCK = { all = { 20750 } },
+	DRUID = { balance = { 20750 }, feral = { 12643 }, restoration = { 20747 } },
+}
+local WEAPON_FAMILY_ITEM = { sharp = 12404, blunt = 12643, wizard = 20750, mana = 20747, shadow = 3824 }
+local WEAPON_ITEMS = { [12404] = true, [12643] = true, [20750] = true, [20747] = true, [3824] = true, [277502] = true, [18262] = true, [3829] = true }
+Supplies.WEAPON_NAMES = { [12404] = "Dense Sharpening Stone", [12643] = "Dense Weightstone", [20750] = "Wizard Oil", [20747] = "Lesser Mana Oil", [3824] = "Shadow Oil", [277502] = "Scroll of Imbue Precision" }
+function Supplies.RaidWeapon(class, spec)
+	local own = "SHAMAN"
+	local list = {}
+	if (class == nil or class == own) and Supplies.StockChosen and Supplies.StockChosen() then
+		for _, key in ipairs(Supplies.WEAPON_ORDER) do
+			if Supplies.StockWanted(key) and WEAPON_FAMILY_ITEM[key] then list[#list + 1] = WEAPON_FAMILY_ITEM[key] end
+		end
+		return list
+	end
+	local lists = RAID_WEAPON[class or own or ""]
+	if not lists then return list end
+	if lists.all then return lists.all end
+	local key = spec or ((class == nil or class == own) and ns.currentSpec and ns.currentSpec() or nil)
+	if key and lists[key] then return lists[key] end
+	local keys, seen = {}, {}
+	for name in pairs(lists) do keys[#keys + 1] = name end
+	table.sort(keys)
+	for _, name in ipairs(keys) do
+		for _, id in ipairs(lists[name]) do
+			if not seen[id] then seen[id] = true; list[#list + 1] = id end
+		end
+	end
+	return list
+end
+
+-- Gegenstände, die einen Beruf verlangen (laut Datenbank der Sim): { Fertigkeit des Spiels, nötiger Wert }.
+-- 202 ist Ingenieurskunst. Wer den Beruf nicht hat, kann sie nicht benutzen, also zählen sie für ihn nicht.
+local RAID_PROFESSION = { [10646] = { 202, 205 }, [15993] = { 202, 260 }, [16005] = { 202, 285 }, [18641] = { 202, 250 } }
+-- Wert des Charakters in einer Fertigkeit; 0: hat er nicht; nil: Das Spiel verrät es nicht.
+function Supplies.SkillRank(skillLine)
+	local byLine = C_TradeSkillUI and C_TradeSkillUI.GetProfessionInfoBySkillLineID
+	if byLine then
+		local ok, info = pcall(byLine, skillLine)
+		if ok and type(info) == "table" and type(info.skillLevel) == "number" and not (issecretvalue and issecretvalue(info.skillLevel)) then
+			return info.skillLevel
+		end
+	end
+	if GetProfessions and GetProfessionInfo then
+		local ok, found = pcall(function()
+			local best
+			for _, index in ipairs({ GetProfessions() }) do
+				if index then
+					local _, _, rank, _, _, _, line = GetProfessionInfo(index)
+					best = best or 0
+					if line == skillLine and type(rank) == "number" then return rank end
+				end
+			end
+			return best
+		end)
+		if ok and found ~= nil then return found end
+	end
+	return nil
+end
+-- false nur, wenn sicher ist, dass der Charakter den Gegenstand nicht benutzen kann
+function Supplies.RaidUsable(id)
+	local need = RAID_PROFESSION[id]
+	if not need then return true end
+	local rank = Supplies.SkillRank(need[1])
+	if rank == nil then return true end
+	return rank >= need[2]
+end
+
+-------------------------------------------------------------------------------
 -- Mengen für einen Raidabend: wie lange er dauert, wie viele Bosse und wie viele Wipes. Buffs zählen nach
 -- ihrer Dauer, dazu einer je Wipe (der Tod nimmt sie; ein Fläschchen übersteht ihn). Was man im Kampf
 -- einnimmt, zählt je Versuch: Tränke und Runen zweimal (zwei Minuten Abklingzeit, getrennt voneinander),
 -- Bomben und Dynamit dreimal (eine Minute), alles andere einmal.
 -------------------------------------------------------------------------------
-local PLAN = { planHours = { 4, 1, 8 }, planBosses = { 10, 1, 13 }, planWipes = { 4, 0, 10 } } -- ab Werk, kleinster, größter
+local PLAN = { planHours = { 4, 1, 8 }, planBosses = { 10, 1, 20 }, planWipes = { 4, 0, 100 } } -- ab Werk, kleinster, größter
 Supplies.PLAN = PLAN
 function Supplies.RaidPlan(key)
 	local stored = settings and Supplies.KINDS.raid and kindSettings(Supplies.KINDS.raid)
@@ -1262,6 +1343,9 @@ end
 -- Sekunden oder die Zahl je Versuch, und ob die Dauer gesehen ist.
 function Supplies.RaidNeed(id)
 	local hours, bosses, wipes = Supplies.RaidPlan("planHours"), Supplies.RaidPlan("planBosses"), Supplies.RaidPlan("planWipes")
+	if WEAPON_ITEMS[id] then -- hält eine halbe Stunde auf der Waffe und übersteht den Tod
+		return math.ceil(hours * 3600 / 1800), "weapon", 1800, true
+	end
 	local duration, seen = Supplies.RaidDuration(id)
 	if duration then
 		local count = math.ceil(hours * 3600 / duration)
@@ -1279,6 +1363,7 @@ function Supplies.RaidNeedText(id)
 		return (L["%d per try, for %d bosses and %d wipes."]):format(detail, Supplies.RaidPlan("planBosses"), Supplies.RaidPlan("planWipes"))
 	end
 	local minutes = (L["%d min"]):format(math.floor(detail / 60 + 0.5))
+	if kind == "weapon" then return (L["Lasts %s on the weapon and survives death."]):format(minutes) end
 	local text = (kind == "flask" and L["Lasts %s and survives death."] or L["Lasts %s; one more for each wipe."]):format(minutes)
 	if not seen then text = text .. " " .. L["The duration is assumed until the addon has seen the buff on you."] end
 	return text
@@ -1368,6 +1453,19 @@ function Supplies.SetShoppingManual(flag)
 	if ns.Buffs then ns.Buffs.Refresh() end
 end
 
+-- Was für Einkauf und Buff-Leiste zählt: ab Werk alles, was die Sim für die Spezialisierung nimmt, dazu
+-- was man selbst dazugehakt hat (etwa Rum). Mit "nur was ich angehakt habe" zählen allein die Haken.
+function Supplies.ShoppingItems(class, spec)
+	local manual, list = Supplies.ShoppingManual(), {}
+	for _, id in ipairs(Supplies.RaidPresets(class, spec)) do
+		if not manual or Supplies.RaidWanted(id, class, spec) then list[#list + 1] = id end
+	end
+	for _, id in ipairs(Supplies.RaidExtras(class, spec)) do
+		if Supplies.RaidWanted(id, class, spec) then list[#list + 1] = id end
+	end
+	return list
+end
+
 -- Die Einkaufsliste. Elixiere, Rollen und Jujus: die billigste Auswahl, die jeden Wert der angehakten abdeckt
 -- (siehe oben). Alles andere je Gegenstand ein Eintrag, von gleichwertigen der billigste ("instead": für wen er
 -- einspringt). Gebundene tragen "bound" und kaufen sich nicht; "alt" nennt, was das Auktionshaus stattdessen hat.
@@ -1378,10 +1476,17 @@ function Supplies.Shopping(class, spec)
 	-- 2.79.11: Ab Werk zählt, was die Sim für die Spezialisierung nimmt, ganz ohne Anhaken. Die Haken der
 	-- Taschenwarnung (Vorräte, Raid-Verbrauchsgüter) gelten nur, wenn man das im Fenster so einstellt.
 	local manual = Supplies.ShoppingManual()
-	local items = manual and Supplies.RaidItems(class, spec) or Supplies.RaidPresets(class, spec)
+	local items, weapon = {}, {}
+	for _, id in ipairs(Supplies.ShoppingItems(class, spec)) do items[#items + 1] = id end
+	-- 2.79.13: dazu, was auf die Waffe kommt; und nichts, wofür dem Charakter der Beruf fehlt
+	-- (mit "nur was ich angehakt habe" nur, wenn man beim Waffenvorrat selbst Sorten gewählt hat)
+	if not manual or (Supplies.StockChosen and Supplies.StockChosen()) then
+		for _, id in ipairs(Supplies.RaidWeapon(class, spec)) do
+			if not weapon[id] then weapon[id] = true; items[#items + 1] = id end
+		end
+	end
 	local function counts(id)
-		if manual then return Supplies.RaidWanted(id, class, spec) end
-		return true
+		return Supplies.RaidUsable(id) ~= false
 	end
 	local function add(entry)
 		entry.bound = Supplies.RaidBound(entry.buy) == true
