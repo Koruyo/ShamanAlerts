@@ -1578,7 +1578,9 @@ do
 		-- die drei Bilder des Alarms, benannt nach seinem Zauber
 		if not o.texture then
 			for _, style in ipairs(STYLES) do
-				registerTextures(style[1], style[2], style[3], { { o.art or key, o.artName or o.title or gameName(o.id, o.fallback) } }, true, "BLEND")
+				if style[3] ~= o.skipStyle then
+					registerTextures(style[1], style[2], style[3], { { o.art or key, o.artName or o.title or gameName(o.id, o.fallback) } }, true, "BLEND")
+				end
 			end
 		end
 		return def
@@ -1644,8 +1646,10 @@ do
 				end
 			end
 		end
-		derive("swiftness", entry[1], { title = L["%s missing"]:format(entry[2]), texture = not fire and entry[3] or nil, on = fire,
-			artName = fire and L["Magma Totem"] or nil,
+		-- 2.79.7: Erd-, Wasser- und Lufttotem haben eigene Bilder im WoW- und im schlichten Stil; gemalt bleibt das alte.
+		set.totemArtRevision = not fire and 1 or nil
+		derive("swiftness", entry[1], { title = L["%s missing"]:format(entry[2]), on = fire, skipStyle = not fire and "art_" or nil,
+			artName = fire and L["Magma Totem"] or entry[2],
 			def = { kind = "totem", element = element, elementName = entry[2], minLevel = entry[4], requireKnown = false, useSpellbook = nil },
 			set = set })
 	end
@@ -2438,6 +2442,9 @@ local function noteCast(spellID)
 					alert.dots = alert.dots or {}
 					alert.dots[alert.castTarget] = alert.castAt
 				end
+				-- 2.79.7: Verrät das Spiel nicht, wer das Ziel ist, zählt stattdessen der Zielwechsel (ns.dotVisits)
+				alert.visits = alert.visits or {}
+				alert.visits[state.targetEpoch or 0] = alert.castAt
 			end
 		end
 	end
@@ -3369,7 +3376,10 @@ function ns.undottedEnemies(alert, yards)
 	end
 	local dots, now, combat = alert.dots or {}, GetTime and GetTime() or 0, inCombat()
 	-- zweite Antwort: wie viele lebende Gegner ihn gerade tragen, in jeder Entfernung (für "höchstens auf N Zielen")
+	-- das Spiel verrät nicht, wer das Ziel ist oder wer hinter einer Plakette steckt: dann zählen die Zielwechsel
+	local hidden = plain(UnitExists("target"), false) and targetGUID() == nil
 	local ok, count, carrying = pcall(function()
+		if hidden then return nil end
 		local total, carriers = 0, 0
 		for index = 1, MAX_NAMEPLATES do
 			local unit = "nameplate" .. index
@@ -3379,7 +3389,7 @@ function ns.undottedEnemies(alert, yards)
 			if not near and plain(UnitExists(unit), false) and plain(UnitCanAttack("player", unit), false) and not plain(UnitIsDeadOrGhost(unit), false) then alive = true end
 			if alive then
 				local guid = UnitGUID(unit)
-				if guid == nil or isSecret(guid) then return nil end
+				if guid == nil or isSecret(guid) then hidden = true; return nil end
 				local castAt = dots[guid]
 				if castAt and castAt + duration > now then
 					carriers = carriers + 1
@@ -3390,8 +3400,37 @@ function ns.undottedEnemies(alert, yards)
 		end
 		return total, carriers
 	end)
+	if ok and count == nil and hidden then
+		-- 2.79.7: ohne Namen der Gegner zählen: so viele Gegner stehen im Umkreis, auf so viele Ziele ging der Zauber
+		-- zuletzt. Ein gestorbener Träger zählt bis zum Ablauf mit, der Hinweis kommt dann eher zu selten als zu oft.
+		local near = nearbyEnemies(yards)
+		if near == nil then return nil end
+		local carriers = ns.dotVisits(alert)
+		return math.max(0, near - carriers), carriers, true
+	end
 	if not ok or count == nil then return nil end
 	return count, carrying
+end
+
+-- 2.79.7: Verrät das Spiel dem Addon nicht, wer ein Gegner ist (kein Name hinter Ziel und Plakette), zählt es
+-- die Zielwechsel: Jeder Wechsel eröffnet einen neuen Besuch, und der Zauber gilt dem Besuch, in dem er gewirkt
+-- wurde. Liefert, auf wie vielen Besuchen der Debuff nach der Uhr noch läuft, und wann er auf das jetzige Ziel
+-- ging (nil: seit dem letzten Zielwechsel nicht). Wer zu einem Ziel zurückkehrt, gilt als neues Ziel.
+function ns.dotVisits(alert)
+	local visits, now, duration = alert.visits, GetTime and GetTime() or 0, alert.s.auraDuration or 0
+	if not visits then return 0, nil end
+	local running = 0
+	for epoch, castAt in pairs(visits) do
+		if castAt + duration > now then running = running + 1 else visits[epoch] = nil end
+	end
+	return running, visits[state.targetEpoch or 0]
+end
+
+-- Wann ging der Debuff eines Fehlt-Alarms auf das jetzige Ziel? Nach dem Namen des Ziels, sonst nach dem Besuch.
+function ns.dotOnTarget(alert)
+	local guid = targetGUID()
+	if guid then return alert.dots and alert.dots[guid] end
+	return select(2, ns.dotVisits(alert))
 end
 
 -- "Höchstens auf N Zielen" (2.79.6, wie multidot max_dots=3 in der Sim): Tragen schon so viele lebende Gegner den
@@ -3403,8 +3442,7 @@ function ns.targetsFull(alert, others)
 	local _, carrying = ns.undottedEnemies(alert, 20)
 	if carrying == nil then return false end
 	if others then
-		local guid = targetGUID()
-		local castAt = guid and alert.dots and alert.dots[guid]
+		local castAt = ns.dotOnTarget(alert)
 		if castAt and castAt + (alert.s.auraDuration or 0) > (GetTime and GetTime() or 0) then carrying = math.max(0, carrying - 1) end
 	end
 	return carrying >= most, carrying
@@ -3416,8 +3454,7 @@ end
 function ns.spreadWanted(alert)
 	local source = alerts[alert.def.spreadOf or ""]
 	if not source then return false end
-	local guid = targetGUID()
-	local castAt = guid and source.dots and source.dots[guid]
+	local castAt = ns.dotOnTarget(source)
 	if not castAt then return false end
 	local remaining = castAt + (source.s.auraDuration or 0) - (GetTime and GetTime() or 0)
 	if remaining <= math.max(source.s.refresh or 0, 0) then return false end
@@ -5151,6 +5188,13 @@ local function upgradeSettings(def, stored)
 	-- 2.78.6 trennt das Feuertotem von der Feuernova, aber nur in neuen Einstellungen. Wer die Alarme schon
 	-- gespeichert hat, behält den Hinweis in der Feuernova und "Feuertotem fehlt" an seinem eigenen Platz und auf
 	-- seiner Ebene. Wer den Alarm schon eingeschaltet hatte, gilt als jemand, der Feuertotems stellt.
+	-- Bis 2.79.6 zeigten Erd-, Wasser- und Lufttotem das gemalte Bild, weil es kein anderes gab. Wer es nie
+	-- geändert hat, bekommt einmalig das neue im WoW-Stil.
+	if def.defaults.totemArtRevision and stored.totemArtRevision == nil then
+		local old = ({ sha_totemearth = "art_totem_earth", sha_totemwater = "art_totem_water", sha_totemair = "art_totem_air" })[def.key]
+		if stored.texture == old then stored.texture = def.defaults.texture end
+		stored.totemArtRevision = 1
+	end
 	if def.key == "sha_totemfire" and stored.splitRevision == nil then
 		if stored.placeLike == nil then stored.placeLike = "" end
 		if stored.layer == nil then stored.layer = 0 end
@@ -5398,6 +5442,7 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 			updateConditions()
 		end
 	elseif event == "PLAYER_TARGET_CHANGED" then
+		state.targetEpoch = (state.targetEpoch or 0) + 1 -- ein neuer Besuch (ns.dotVisits)
 		onTargetChanged()
 	elseif event == "UNIT_HEALTH" then
 		-- häufiges Ereignis: nur die Lebens-Schwelle nachführen
@@ -6569,7 +6614,7 @@ function ns.sortedAlerts()
 	return list
 end
 ns.internals = {
-	conditionMet = conditionMet, spellKnown = spellKnown, spellUsable = spellUsable, hasAggro = hasAggro,
+	upgradeSettings = upgradeSettings, conditionMet = conditionMet, spellKnown = spellKnown, spellUsable = spellUsable, hasAggro = hasAggro,
 	readySpell = readySpell, spellReady = spellReady, spellInRange = spellInRange, nearbyEnemies = nearbyEnemies, enemyReport = enemyReport, targetCasting = targetCasting, castReport = castReport,
 	partnerOf = partnerOf, partnerWants = partnerWants, standsBehind = standsBehind, targetIsPlayer = targetIsPlayer, targetIsBoss = targetIsBoss, placeLeader = placeLeader, placeMates = placeMates, joinPlacement = joinPlacement, refreshRemaining = refreshRemaining, refreshDue = refreshDue, noteCast = noteCast,
 }

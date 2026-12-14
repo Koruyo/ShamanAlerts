@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.79.7
+- "Flame Shock: switch target" and the limit of three targets now also work when the game does not
+  tell the addon who an enemy is (no name behind target and nameplates, as in combat): the addon
+  then counts your target changes instead. Each change counts as a new target, so after switching
+  back to an enemy the hint waits for your next Flame Shock there. Enemy nameplates are still needed
+- "Earth totem missing", "Water totem missing" and "Air totem missing" have pictures of their own
+  in the WoW style and in the simple style; until now there was only the painted one. Stored
+  settings that still show the old painted picture get the new one once
+
 ## 2.79.6
 Shaman, after the priority lists of the sim:
 - New alert "Flame Shock: switch target": while your target already carries your Flame Shock and
