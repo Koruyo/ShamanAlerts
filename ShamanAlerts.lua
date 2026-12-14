@@ -302,6 +302,9 @@ registerTextures(CATEGORY_WOW, "Wow", "wow_", {
 	{ "gift_blessing", L["Helpful buff"] .. ": " .. L["Blessing"] },
 	{ "gift_star", L["Helpful buff"] .. ": " .. L["Star"] },
 	{ "gift_orb", L["Helpful buff"] .. ": " .. L["Orb"] },
+	-- 2.79.11: ein schlichtes Feuertotem (nicht das Magmatotem), für "Feuertotem fehlt" zur Wahl
+	{ "totem_fire", L["Fire totem"] },
+	{ "totem_fire_2", L["Fire totem"] .. " 2" },
 }, true, "BLEND")
 
 -- Schlichte Motive im selben gemalten Stil: je Alarm ein einzelner, klarer Gegenstand.
@@ -337,6 +340,7 @@ registerTextures(TEXTURE_CATEGORIES[3], "Simple", "simple_", {
 	{ "bop", L["Blessing of Protection"] },
 	{ "freedom", L["Blessing of Freedom"] },
 	{ "gift", L["Helpful buff"] },
+	{ "totem_fire", L["Fire totem"] }, -- 2.79.11
 }, true, "BLEND")
 
 -- Bilder in fünf Teilen für die Waffe des Mahlstroms: Ein Stapel-Alarm setzt
@@ -5460,7 +5464,13 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 			if alert.pendingBuild or (state.containerOK == nil and alert.s.enabled and not alert.current and not PLAIN_KINDS[alert.def.kind]) then Build(alert) end
 		end
 		if state.pendingSounds then updateEngineSounds() end
-		if event == "PLAYER_ENTERING_WORLD" then pcall(ns.applyTalentDurations) end
+		if event == "PLAYER_ENTERING_WORLD" then
+			pcall(ns.applyTalentDurations)
+			if not state.specChoiceAtLogin and ns.scheduleSpecChoice then
+				state.specChoiceAtLogin = true
+				ns.scheduleSpecChoice(6)
+			end
+		end
 		updateConditions()
 		onAuraChanged()
 	elseif event == "PLAYER_REGEN_DISABLED" or event == "UNIT_FACTION" or event == "WEAPON_ENCHANT_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED"
@@ -5497,7 +5507,9 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		pcall(ns.applyTalentDurations)
 		updateConditions()
 		if ns.Supplies and ns.Supplies.Update then pcall(ns.Supplies.Update) end
+		if ns.Buffs then pcall(ns.Buffs.Refresh) end
 		if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+		if ns.scheduleSpecChoice then ns.scheduleSpecChoice(1.5) end -- Mischskillung: nachfragen, was gespielt wird
 	elseif event == "UNIT_POWER_UPDATE" then
 		-- häufiges Ereignis: nur die Mana-Schwelle nachführen
 		for _, alert in ipairs(alerts) do
@@ -6202,7 +6214,9 @@ local function printHelp()
 	print(L["  /sha supplies <supply> spec ele,enh,resto|all - per supply: only in these specializations"])
 	print(L["  /sha supplies new [text], <supply> items <names, IDs or links>, <supply> text <text>, delete <supply> - your own supplies"])
 	print(L["  /sha shopping - an Auctionator shopping list of your raid consumables, of equal ones the cheapest; with hints where to get what is not sold"])
+	print(L["  /sha buffs [on|off|options] - the buff bar: which raid consumables are missing on you, a click takes them"])
 	print(L["  /sha spec [auto|elemental|enhancement|restoration] - show your specialization or set it by hand"])
+	print(L["  /sha spec ask - with a mixed build: the window that asks what you play"])
 	print(L["  /sha profile - page for profiles and sharing; /sha profile save|load|delete <name>, /sha profile list"])
 	print(L["  /sha export - the settings as text to pass on"])
 	print(L["  /sha totem - settings of the totem bar; /sha totem <field> <value> or /sha totem reset"])
@@ -6381,6 +6395,28 @@ commands.shopping = function(rest)
 	end
 end
 commands.einkauf = commands.shopping
+
+-- 2.79.11: /sha buffs schaltet die Buff-Leiste, "/sha buffs options" öffnet ihre Einstellungen
+commands.buffs = function(rest)
+	local B = ns.Buffs
+	if not B then return end
+	local word = (rest or ""):lower():match("^%s*(%S*)")
+	if word == "options" or word == "optionen" or word == "config" then
+		if ns.ShowBuffOptions then ns.ShowBuffOptions() end
+		return
+	end
+	if word == "on" or word == "an" then
+		B.SetEnabled(true)
+	elseif word == "off" or word == "aus" then
+		B.SetEnabled(false)
+	else
+		B.SetEnabled(not B.Enabled())
+	end
+	msg(B.Enabled() and L["Buff bar on. Drag it by the blue handle; a right-click on the handle opens its settings."] or L["Buff bar off."])
+	if ns.RefreshBuffOptions then ns.RefreshBuffOptions() end
+end
+commands.buffbar = commands.buffs
+commands.leiste = commands.buffs
 commands.help = printHelp
 commands.hilfe = printHelp
 
@@ -6487,10 +6523,95 @@ end
 -- Sie gilt für alle Alarme und Vorräte.
 function ns.setSpecOverride(key)
 	db.specOverride = (type(key) == "string" and ns.SPEC_NAMES[key]) and key or nil
+	-- Bei einer Mischskillung gehört die Wahl zu dieser Verteilung: Sie gilt wieder, sobald die Talente
+	-- wieder so stehen, und weicht, wenn sie anders stehen (siehe ns.checkSpecChoice).
+	local shape = ns.specShape(select(2, ns.readSpec()))
+	if shape then
+		if type(db.specChoices) ~= "table" then db.specChoices = {} end
+		db.specChoices[shape] = db.specOverride or "auto"
+		db.specByBuild = db.specOverride and shape or nil
+	else
+		db.specByBuild = nil
+	end
 	state.spec = nil
 	updateConditions()
 	if ns.Supplies and ns.Supplies.Update then pcall(ns.Supplies.Update) end
+	if ns.Buffs then pcall(ns.Buffs.Refresh) end
+	if ns.RefreshShopping then pcall(ns.RefreshShopping) end
 	if ns.RefreshOptions then ns.RefreshOptions() end
+end
+
+-- Mischskillung: Liegt in einem zweiten Baum mindestens halb so viel wie im stärksten, verraten die
+-- Punkte nicht sicher, was gespielt wird. Liefert dann die Bäume, die in Frage kommen, der stärkste
+-- zuerst, als Text ("enhancement>elemental") und als Liste; sonst nil.
+function ns.specShape(points)
+	if type(points) ~= "table" then return nil end
+	local order = {}
+	for index, count in ipairs(points) do
+		if ns.SPECS[index] then order[#order + 1] = { key = ns.SPECS[index], count = tonumber(count) or 0, index = index } end
+	end
+	table.sort(order, function(a, b)
+		if a.count ~= b.count then return a.count > b.count end
+		return a.index < b.index
+	end)
+	local lead = order[1]
+	if not lead or lead.count <= 0 then return nil end
+	local names = { lead.key }
+	for index = 2, #order do
+		if order[index].count * 2 >= lead.count then names[#names + 1] = order[index].key end
+	end
+	if #names < 2 then return nil end
+	return table.concat(names, ">"), names
+end
+
+-- Nach einem Talentwechsel (und einmal nach dem Einloggen): Bei einer Mischskillung gilt, was man für
+-- diese Verteilung schon gewählt hat; ohne Wahl fragt ein Fenster. Bei einer klaren Skillung gilt wieder
+-- der stärkste Baum. Was man bei klarer Skillung von Hand festgelegt hat, bleibt. force: in jedem Fall fragen.
+function ns.checkSpecChoice(force)
+	if not db then return false end
+	if inCombat() then
+		if ns.scheduleSpecChoice then ns.scheduleSpecChoice(5) end
+		return false
+	end
+	local _, points = ns.readSpec()
+	local shape, names = ns.specShape(points)
+	if not force then
+		if type(points) ~= "table" then return false end -- Talente gerade nicht lesbar: nichts anfassen
+		if not shape then
+			if db.specByBuild then ns.setSpecOverride(nil) end
+			return false
+		end
+		if db.specOverride and ns.SPEC_NAMES[db.specOverride] and not db.specByBuild then return false end
+		local answer = type(db.specChoices) == "table" and db.specChoices[shape] or nil
+		if answer then
+			local want = (answer ~= "auto" and ns.SPEC_NAMES[answer]) and answer or nil
+			if want ~= db.specOverride or (want and db.specByBuild ~= shape) then ns.setSpecOverride(want) end
+			return false
+		end
+	end
+	if not ns.ShowSpecChoice then return false end
+	ns.ShowSpecChoice(names, points, function(choice)
+		ns.setSpecOverride(choice)
+		local spec = ns.currentSpec()
+		if choice then
+			msg(L["Specialization set by hand: %s. /sha spec auto reads it from your talents again."], ns.SPEC_NAMES[choice])
+		elseif spec then
+			msg(L["Specialization: %s, read from your talents. /sha spec ask asks again."], ns.SPEC_NAMES[spec])
+		end
+	end)
+	return true
+end
+
+-- Talente ändern sich Punkt für Punkt: erst fragen, wenn eine Weile Ruhe ist
+function ns.scheduleSpecChoice(delay)
+	state.specChoiceToken = (state.specChoiceToken or 0) + 1
+	local token = state.specChoiceToken
+	if not (C_Timer and C_Timer.After) then return end
+	C_Timer.After(delay or 1.5, function()
+		if token ~= state.specChoiceToken then return end
+		state.spec = nil
+		pcall(ns.checkSpecChoice)
+	end)
 end
 function ns.specOverride() return db and db.specOverride and ns.SPEC_NAMES[db.specOverride] and db.specOverride or nil end
 
@@ -6501,7 +6622,10 @@ commands.spec = function(rest)
 		for _, spec in ipairs(ns.SPECS) do
 			if #word >= 3 and spec:sub(1, #word) == word then match = spec end
 		end
-		if word == "auto" then
+		if word == "ask" or word == "frage" or word == "fragen" then
+			ns.checkSpecChoice(true)
+			return
+		elseif word == "auto" then
 			ns.setSpecOverride(nil)
 		elseif match then
 			ns.setSpecOverride(match)

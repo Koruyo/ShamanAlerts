@@ -965,6 +965,7 @@ function Supplies.SetRaidWanted(id, flag, class)
 		picked[id] = flag and true or nil
 	end
 	stored.skip, stored.pick = idList(skipped), idList(picked)
+	if ns.Buffs then ns.Buffs.Refresh() end
 end
 
 -------------------------------------------------------------------------------
@@ -974,47 +975,47 @@ end
 
 -- BEGIN RAID_FX (erzeugt von raid_fx.py aus der Datenbank der Sim, nicht von Hand ändern)
 -- c: Art (e = Elixiere, Rollen, Juju: je Wert zählt nur der stärkste, je Gruppe g nur eines; sonst je Art eines),
--- s: was der Gegenstand gibt, n: englischer Name, falls das Spiel ihn noch nicht kennt.
+-- s: was der Gegenstand gibt, b: Zauber des Buffs, n: englischer Name, falls das Spiel ihn noch nicht kennt.
 local RAID_FX = {
-	[4419] = { c = "e", g = "scroll 29/3", s = { int = 12 }, n = "Scroll of Intellect III" },
-	[4422] = { c = "e", g = "scroll 29/2", s = { sta = 12 }, n = "Scroll of Stamina III" },
-	[4425] = { c = "e", g = "scroll 29/1", s = { agi = 13 }, n = "Scroll of Agility III" },
-	[4426] = { c = "e", g = "scroll 29/0", s = { str = 13 }, n = "Scroll of Strength III" },
-	[5206] = { c = "e", g = "own5206", s = { dmg = 1 }, n = "Bogling Root" },
-	[6373] = { c = "e", g = "13/4", s = { fire = 10 }, n = "Elixir of Fire Power" },
+	[4419] = { c = "e", g = "scroll 29/3", s = { int = 12 }, b = 8098, n = "Scroll of Intellect III" },
+	[4422] = { c = "e", g = "scroll 29/2", s = { sta = 12 }, b = 8101, n = "Scroll of Stamina III" },
+	[4425] = { c = "e", g = "scroll 29/1", s = { agi = 13 }, b = 8117, n = "Scroll of Agility III" },
+	[4426] = { c = "e", g = "scroll 29/0", s = { str = 13 }, b = 8120, n = "Scroll of Strength III" },
+	[5206] = { c = "e", g = "own5206", s = { dmg = 1 }, b = 5665, n = "Bogling Root" },
+	[6373] = { c = "e", g = "13/4", s = { fire = 10 }, b = 7844, n = "Elixir of Fire Power" },
 	[6887] = { c = "food", g = "food", s = { sp = 22 }, n = "Spotted Yellowtail" },
-	[8410] = { c = "zanza", g = "Zanza", s = { str = 25 }, n = "R.O.I.D.S." },
-	[8411] = { c = "zanza", g = "Zanza", s = { sta = 25 }, n = "Lung Juice Cocktail" },
-	[8412] = { c = "zanza", g = "Zanza", s = { agi = 25 }, n = "Ground Scorpok Assay" },
-	[8423] = { c = "zanza", g = "Zanza", s = { int = 25 }, n = "Cerebral Cortex Compound" },
-	[8424] = { c = "zanza", g = "Zanza", s = { spi = 25 }, n = "Gizzard Gum" },
-	[9088] = { c = "e", g = "22/32", s = { rs = 10 }, n = "Gift of Arthas" },
-	[9155] = { c = "e", g = "13/126", s = { sp = 20 }, n = "Arcane Elixir" },
-	[9179] = { c = "e", g = "29/3", s = { int = 25 }, n = "Elixir of Greater Intellect" },
-	[9187] = { c = "e", g = "29/1", s = { agi = 25 }, n = "Elixir of Greater Agility" },
-	[9206] = { c = "e", g = "29/0", s = { str = 25 }, n = "Elixir of Greater Strength" },
-	[9264] = { c = "e", g = "13/32", s = { shadow = 40 }, n = "Elixir of Shadow Power" },
-	[10305] = { c = "e", g = "scroll 674/1", s = { armor = 240 }, n = "Scroll of Protection IV" },
-	[10306] = { c = "e", g = "scroll 29/4", s = { spi = 15 }, n = "Scroll of Spirit IV" },
-	[10307] = { c = "e", g = "scroll 29/2", s = { sta = 16 }, n = "Scroll of Stamina IV" },
-	[10308] = { c = "e", g = "scroll 29/3", s = { int = 16 }, n = "Scroll of Intellect IV" },
-	[10309] = { c = "e", g = "scroll 29/1", s = { agi = 17 }, n = "Scroll of Agility IV" },
-	[10310] = { c = "e", g = "scroll 29/0", s = { str = 17 }, n = "Scroll of Strength IV" },
+	[8410] = { c = "zanza", g = "Zanza", s = { str = 25 }, b = 10667, n = "R.O.I.D.S." },
+	[8411] = { c = "zanza", g = "Zanza", s = { sta = 25 }, b = 10668, n = "Lung Juice Cocktail" },
+	[8412] = { c = "zanza", g = "Zanza", s = { agi = 25 }, b = 10669, n = "Ground Scorpok Assay" },
+	[8423] = { c = "zanza", g = "Zanza", s = { int = 25 }, b = 10692, n = "Cerebral Cortex Compound" },
+	[8424] = { c = "zanza", g = "Zanza", s = { spi = 25 }, b = 10693, n = "Gizzard Gum" },
+	[9088] = { c = "e", g = "22/32", s = { rs = 10 }, b = 11371, n = "Gift of Arthas" },
+	[9155] = { c = "e", g = "13/126", s = { sp = 20 }, b = 11390, n = "Arcane Elixir" },
+	[9179] = { c = "e", g = "29/3", s = { int = 25 }, b = 11396, n = "Elixir of Greater Intellect" },
+	[9187] = { c = "e", g = "29/1", s = { agi = 25 }, b = 11334, n = "Elixir of Greater Agility" },
+	[9206] = { c = "e", g = "29/0", s = { str = 25 }, b = 11405, n = "Elixir of Greater Strength" },
+	[9264] = { c = "e", g = "13/32", s = { shadow = 40 }, b = 11474, n = "Elixir of Shadow Power" },
+	[10305] = { c = "e", g = "scroll 674/1", s = { armor = 240 }, b = 12175, n = "Scroll of Protection IV" },
+	[10306] = { c = "e", g = "scroll 29/4", s = { spi = 15 }, b = 12177, n = "Scroll of Spirit IV" },
+	[10307] = { c = "e", g = "scroll 29/2", s = { sta = 16 }, b = 12178, n = "Scroll of Stamina IV" },
+	[10308] = { c = "e", g = "scroll 29/3", s = { int = 16 }, b = 12176, n = "Scroll of Intellect IV" },
+	[10309] = { c = "e", g = "scroll 29/1", s = { agi = 17 }, b = 12174, n = "Scroll of Agility IV" },
+	[10310] = { c = "e", g = "scroll 29/0", s = { str = 17 }, b = 12179, n = "Scroll of Strength IV" },
 	[11950] = { c = "food", g = "food", s = { sta = 10 }, n = "Windblossom Berries" },
 	[12212] = { c = "food", g = "food", s = { agi = 15 }, n = "Jungle Stew" },
 	[12218] = { c = "food", g = "food", s = { sta = 15 }, n = "Monster Omelet" },
-	[12451] = { c = "e", g = "own12451", s = { str = 30 }, n = "Juju Power" },
-	[12460] = { c = "e", g = "own12460", s = { ap = 40, rap = 40 }, n = "Juju Might" },
-	[12820] = { c = "e", g = "99/0", s = { ap = 35 }, n = "Winterfall Firewater" },
-	[13445] = { c = "e", g = "674/1", s = { armor = 450 }, n = "Elixir of Greater Defense" },
-	[13447] = { c = "e", g = "29/3", s = { int = 18, spi = 18 }, n = "Elixir of the Sages" },
-	[13452] = { c = "e", g = "290/0", s = { agi = 25, crit = 2 }, n = "Elixir of the Mongoose" },
-	[13453] = { c = "e", g = "29/0", s = { sta = 18, str = 18 }, n = "Elixir of Brute Force" },
-	[13454] = { c = "e", g = "13/126", s = { sp = 35 }, n = "Greater Arcane Elixir" },
-	[13510] = { c = "flask", g = "flask", s = { hp = 1200 }, n = "Flask of the Titans" },
-	[13511] = { c = "flask", g = "flask", s = { mana = 2000 }, n = "Flask of Distilled Wisdom" },
-	[13512] = { c = "flask", g = "flask", s = { sp = 150 }, n = "Flask of Supreme Power" },
-	[13513] = { c = "flask", g = "flask", s = { ra = 25, rf = 25, rfr = 25, rn = 25, rs = 25 }, n = "Flask of Chromatic Resistance" },
+	[12451] = { c = "e", g = "own12451", s = { str = 30 }, b = 16323, n = "Juju Power" },
+	[12460] = { c = "e", g = "own12460", s = { ap = 40, rap = 40 }, b = 16329, n = "Juju Might" },
+	[12820] = { c = "e", g = "99/0", s = { ap = 35 }, b = 17038, n = "Winterfall Firewater" },
+	[13445] = { c = "e", g = "674/1", s = { armor = 450 }, b = 11348, n = "Elixir of Greater Defense" },
+	[13447] = { c = "e", g = "29/3", s = { int = 18, spi = 18 }, b = 17535, n = "Elixir of the Sages" },
+	[13452] = { c = "e", g = "290/0", s = { agi = 25, crit = 2 }, b = 17538, n = "Elixir of the Mongoose" },
+	[13453] = { c = "e", g = "29/0", s = { sta = 18, str = 18 }, b = 17537, n = "Elixir of Brute Force" },
+	[13454] = { c = "e", g = "13/126", s = { sp = 35 }, b = 17539, n = "Greater Arcane Elixir" },
+	[13510] = { c = "flask", g = "flask", s = { hp = 1200 }, b = 17626, n = "Flask of the Titans" },
+	[13511] = { c = "flask", g = "flask", s = { mana = 2000 }, b = 17627, n = "Flask of Distilled Wisdom" },
+	[13512] = { c = "flask", g = "flask", s = { sp = 150 }, b = 17628, n = "Flask of Supreme Power" },
+	[13513] = { c = "flask", g = "flask", s = { ra = 25, rf = 25, rfr = 25, rn = 25, rs = 25 }, b = 17629, n = "Flask of Chromatic Resistance" },
 	[13810] = { c = "food", g = "food", s = { str = 10 }, n = "Blessed Sunfruit" },
 	[13813] = { c = "food", g = "food", s = { spi = 10 }, n = "Blessed Sunfruit Juice" },
 	[13927] = { c = "food", g = "food", s = { ap = 30, rap = 30 }, n = "Cooked Glossy Mightfish" },
@@ -1028,16 +1029,16 @@ local RAID_FX = {
 	[16766] = { c = "food", g = "food", s = { sta = 15 }, n = "Undermine Clam Chowder" },
 	[16971] = { c = "food", g = "food", s = { spi = 12, sta = 12 }, n = "Clamlette Surprise" },
 	[17222] = { c = "food", g = "food", s = { sta = 15 }, n = "Spider Sausage" },
-	[17708] = { c = "e", g = "13/16", s = { frost = 15 }, n = "Elixir of Frost Power" },
+	[17708] = { c = "e", g = "13/16", s = { frost = 15 }, b = 21920, n = "Elixir of Frost Power" },
 	[18045] = { c = "food", g = "food", s = { agi = 15 }, n = "Tender Wolf Steak" },
 	[18254] = { c = "food", g = "food", s = { int = 15 }, n = "Runn Tum Tuber Surprise" },
-	[18269] = { c = "rum", g = "Rum", s = { sta = 10 }, n = "Gordok Green Grog" },
+	[18269] = { c = "rum", g = "Rum", s = { sta = 10 }, b = 22789, n = "Gordok Green Grog" },
 	[19318] = { c = "food", g = "food", s = { spi = 10 }, n = "Bottled Alterac Spring Water" },
 	[20452] = { c = "food", g = "food", s = { str = 20 }, n = "Smoked Desert Dumplings" },
 	[21023] = { c = "food", g = "food", s = { sta = 25 }, n = "Dirge's Kickin' Chimaerok Chops" },
-	[21151] = { c = "rum", g = "Rum", s = { sta = 15 }, n = "Rumsey Rum Black Label" },
-	[21546] = { c = "e", g = "13/2", s = { holy = 40 }, n = "Elixir of Holy Power" },
-	[246948] = { c = "e", g = "99/0", s = { ap = 35 }, n = "Distilled Firewater" },
+	[21151] = { c = "rum", g = "Rum", s = { sta = 15 }, b = 25804, n = "Rumsey Rum Black Label" },
+	[21546] = { c = "e", g = "13/2", s = { holy = 40 }, b = 1310077, n = "Elixir of Holy Power" },
+	[246948] = { c = "e", g = "99/0", s = { ap = 35 }, b = 17038, n = "Distilled Firewater" },
 	[249869] = { c = "food", g = "food", s = { heal = 33 }, n = "Sunny Tea" },
 	[249870] = { c = "food", g = "food", s = { heal = 44 }, n = "Sage's Tea" },
 	[249875] = { c = "food", g = "food", s = { spi = 15 }, n = "Spicy Smoothie" },
@@ -1053,28 +1054,28 @@ local RAID_FX = {
 	[250075] = { c = "food", g = "food", s = { int = 20 }, n = "Prehistoric Pulled Raptor" },
 	[250076] = { c = "food", g = "food", s = { int = 15 }, n = "Raptor Rouladen" },
 	[250081] = { c = "food", g = "food", s = { sta = 20 }, n = "Clam Linguine" },
-	[250328] = { c = "e", g = "29/1", s = { agi = 25, int = 25 }, n = "Elixir of Cunning" },
-	[250329] = { c = "e", g = "34/0", s = { armor = 500, hp = 400 }, n = "Elixir of the Phalanx" },
-	[250332] = { c = "e", g = "135/126", s = { heal = 30 }, n = "Cleric's Elixir" },
-	[250333] = { c = "e", g = "135/126", s = { heal = 40 }, n = "Greater Cleric's Elixir" },
-	[250334] = { c = "e", g = "34/0", s = { hp = 200 }, n = "Elixir of Fortitude" },
-	[250335] = { c = "e", g = "34/0", s = { hp = 400 }, n = "Elixir of Greater Fortitude" },
-	[250336] = { c = "e", g = "161/0", s = { hp5 = 9, mp5 = 10 }, n = "Elixir of Wicked Regeneration" },
-	[250337] = { c = "e", g = "290/0", s = { crit = 2, int = 25 }, n = "Elixir of the Owl" },
-	[250338] = { c = "e", g = "290/0", s = { crit = 2, spi = 25 }, n = "Elixir of Sages" },
-	[250341] = { c = "e", g = "85/0", s = { mp5 = 20 }, n = "Greater Mageblood Elixir" },
-	[250343] = { c = "e", g = "13/8", s = { nature = 40 }, n = "Elixir of Nature Power" },
-	[250346] = { c = "e", g = "29/4", s = { spi = 10 }, n = "Elixir of Spirit" },
-	[250347] = { c = "e", g = "29/4", s = { spi = 18 }, n = "Elixir of Greater Spirit" },
-	[250348] = { c = "e", g = "290/0", s = { crit = 2, spi = 25 }, n = "Elixir of the Whale" },
-	[250349] = { c = "e", g = "29/0", s = { str = 10 }, n = "Elixir of Strength" },
-	[250350] = { c = "e", g = "29/0", s = { agi = 18, str = 18 }, n = "Elixir of Ferocity" },
-	[250351] = { c = "e", g = "290/0", s = { crit = 2, str = 25 }, n = "Elixir of the Grizzly" },
-	[250354] = { c = "e", g = "29/3", s = { int = 10 }, n = "Elixir of Intellect" },
-	[274273] = { c = "flask", g = "flask", s = { sta = 30 }, n = "Flask of Natural Accuracy" },
-	[274274] = { c = "flask", g = "flask", s = { sta = 30 }, n = "Flask of Natural Aggression" },
-	[274275] = { c = "flask", g = "flask", s = { sta = 30 }, n = "Flask of Natural Precision" },
-	[274276] = { c = "flask", g = "flask", s = { sta = 30 }, n = "Flask of Natural Swiftness" },
+	[250328] = { c = "e", g = "29/1", s = { agi = 25, int = 25 }, b = 1250918, n = "Elixir of Cunning" },
+	[250329] = { c = "e", g = "34/0", s = { armor = 500, hp = 400 }, b = 1250920, n = "Elixir of the Phalanx" },
+	[250332] = { c = "e", g = "135/126", s = { heal = 30 }, b = 1250925, n = "Cleric's Elixir" },
+	[250333] = { c = "e", g = "135/126", s = { heal = 40 }, b = 1250926, n = "Greater Cleric's Elixir" },
+	[250334] = { c = "e", g = "34/0", s = { hp = 200 }, b = 1250928, n = "Elixir of Fortitude" },
+	[250335] = { c = "e", g = "34/0", s = { hp = 400 }, b = 1250931, n = "Elixir of Greater Fortitude" },
+	[250336] = { c = "e", g = "161/0", s = { hp5 = 9, mp5 = 10 }, b = 1250932, n = "Elixir of Wicked Regeneration" },
+	[250337] = { c = "e", g = "290/0", s = { crit = 2, int = 25 }, b = 1250940, n = "Elixir of the Owl" },
+	[250338] = { c = "e", g = "290/0", s = { crit = 2, spi = 25 }, b = 1250941, n = "Elixir of Sages" },
+	[250341] = { c = "e", g = "85/0", s = { mp5 = 20 }, b = 1250948, n = "Greater Mageblood Elixir" },
+	[250343] = { c = "e", g = "13/8", s = { nature = 40 }, b = 1250972, n = "Elixir of Nature Power" },
+	[250346] = { c = "e", g = "29/4", s = { spi = 10 }, b = 1250978, n = "Elixir of Spirit" },
+	[250347] = { c = "e", g = "29/4", s = { spi = 18 }, b = 1250979, n = "Elixir of Greater Spirit" },
+	[250348] = { c = "e", g = "290/0", s = { crit = 2, spi = 25 }, b = 1250981, n = "Elixir of the Whale" },
+	[250349] = { c = "e", g = "29/0", s = { str = 10 }, b = 1250984, n = "Elixir of Strength" },
+	[250350] = { c = "e", g = "29/0", s = { agi = 18, str = 18 }, b = 1250985, n = "Elixir of Ferocity" },
+	[250351] = { c = "e", g = "290/0", s = { crit = 2, str = 25 }, b = 1250986, n = "Elixir of the Grizzly" },
+	[250354] = { c = "e", g = "29/3", s = { int = 10 }, b = 1250989, n = "Elixir of Intellect" },
+	[274273] = { c = "flask", g = "flask", s = { sta = 30 }, b = 1293740, n = "Flask of Natural Accuracy" },
+	[274274] = { c = "flask", g = "flask", s = { sta = 30 }, b = 1293741, n = "Flask of Natural Aggression" },
+	[274275] = { c = "flask", g = "flask", s = { sta = 30 }, b = 1293742, n = "Flask of Natural Precision" },
+	[274276] = { c = "flask", g = "flask", s = { sta = 30 }, b = 1293743, n = "Flask of Natural Swiftness" },
 	[286152] = { c = "food", g = "food", s = { armor = 150 }, n = "Plated Armorfish" },
 }
 -- END RAID_FX
@@ -1168,6 +1169,7 @@ local function pooled(id)
 	return fx
 end
 Supplies.RaidFX = function(id) return RAID_FX[id] end
+Supplies.RAID_FX = RAID_FX
 
 -- Name eines Gegenstands der Einkaufsliste: vom Spiel, sonst der englische aus der Sim
 local function shoppingName(id)
@@ -1242,6 +1244,17 @@ local function boughtInstead(id)
 	return found
 end
 
+-- Einkaufen nach den eigenen Haken statt nach der Liste der Sim? Ab Werk nein.
+function Supplies.ShoppingManual()
+	local stored = Supplies.KINDS.raid and kindSettings(Supplies.KINDS.raid)
+	return stored ~= nil and stored.shoppingManual == true
+end
+function Supplies.SetShoppingManual(flag)
+	local stored = kindSettings(Supplies.KINDS.raid)
+	stored.shoppingManual = flag and true or nil
+	if ns.Buffs then ns.Buffs.Refresh() end
+end
+
 -- Die Einkaufsliste. Elixiere, Rollen und Jujus: die billigste Auswahl, die jeden Wert der angehakten abdeckt
 -- (siehe oben). Alles andere je Gegenstand ein Eintrag, von gleichwertigen der billigste ("instead": für wen er
 -- einspringt). Gebundene tragen "bound" und kaufen sich nicht; "alt" nennt, was das Auktionshaus stattdessen hat.
@@ -1249,6 +1262,14 @@ end
 -- Gegenstände, die die Auswahl überflüssig macht.
 function Supplies.Shopping(class)
 	local entries, done, total, unpriced, dropped = {}, {}, 0, 0, {}
+	-- 2.79.11: Ab Werk zählt, was die Sim für die Spezialisierung nimmt, ganz ohne Anhaken. Die Haken der
+	-- Taschenwarnung (Vorräte, Raid-Verbrauchsgüter) gelten nur, wenn man das im Fenster so einstellt.
+	local manual = Supplies.ShoppingManual()
+	local items = manual and Supplies.RaidItems(class) or Supplies.RaidPresets(class)
+	local function counts(id)
+		if manual then return Supplies.RaidWanted(id, class) end
+		return true
+	end
 	local function add(entry)
 		entry.bound = Supplies.RaidBound(entry.buy) == true
 		entry.source = Supplies.RaidSource(entry.buy)
@@ -1264,8 +1285,8 @@ function Supplies.Shopping(class)
 	end
 	-- 1. Elixiere, Rollen, Jujus: Werte abdecken
 	local wanted, target, any = {}, {}, false
-	for _, id in ipairs(Supplies.RaidItems(class)) do
-		local fx = Supplies.RaidWanted(id, class) and pooled(id)
+	for _, id in ipairs(items) do
+		local fx = counts(id) and pooled(id)
 		if fx then
 			wanted[id], any = true, true
 			for stat, amount in pairs(fx.s) do
@@ -1293,8 +1314,8 @@ function Supplies.Shopping(class)
 		for _, id in ipairs(cheapestCover(target, candidates)) do pool[id] = true end
 	end
 	-- 2. in der Reihenfolge der Liste: erst was angehakt ist, dann was die Auswahl dazugeholt hat
-	for _, id in ipairs(Supplies.RaidItems(class)) do
-		if Supplies.RaidWanted(id, class) and not done[id] then
+	for _, id in ipairs(items) do
+		if counts(id) and not done[id] then
 			if wanted[id] then
 				done[id] = true
 				if pool[id] then
@@ -1349,7 +1370,7 @@ function Supplies.CreateShoppingList(class, quiet)
 	end
 	local entries, total, unpriced, dropped = Supplies.Shopping(class)
 	if #entries == 0 then
-		msg(L["No raid consumables count for this character: tick some under Supplies, Raid consumables."])
+		msg(Supplies.ShoppingManual() and L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] or L["The sim has no list of raid consumables for this class."])
 		return 0
 	end
 	local terms, listed, lines, farm = {}, {}, {}, {}
@@ -1453,7 +1474,7 @@ function Supplies.WellFed()
 	if not get then return nil end
 	local fedName = C_Spell and C_Spell.GetSpellName and select(2, pcall(C_Spell.GetSpellName, WELL_FED_SPELL)) or nil
 	if type(fedName) ~= "string" or (issecretvalue and issecretvalue(fedName)) then fedName = L["Well Fed"] end
-	local found, unknown = false, false
+	local found, unknown, expires = false, false, nil
 	local ok = pcall(function()
 		for index = 1, 80 do
 			local aura = get("player", index, "HELPFUL")
@@ -1463,12 +1484,14 @@ function Supplies.WellFed()
 				unknown = true
 			elseif FOOD_BUFFS[id] or name == fedName or FOOD_ICONS[icon] then
 				found = true
+				local ends = aura.expirationTime -- für die Buff-Leiste: bis wann er hält
+				if type(ends) == "number" and not (issecretvalue and issecretvalue(ends)) and ends > 0 then expires = ends end
 				break
 			end
 		end
 	end)
 	if not ok then return nil end
-	if found then return true end
+	if found then return true, expires end
 	if unknown then return nil end
 	return false
 end
@@ -1955,6 +1978,7 @@ function Supplies.Init(db)
 	for _, kind in ipairs(Supplies.KINDS) do kindSettings(kind) end
 	settings.combatHide, settings.instanceHide, settings.interval = nil, nil, nil -- steht jetzt je Vorrat
 	Supplies.settings = settings
+	if ns.Buffs and ns.Buffs.Init then pcall(ns.Buffs.Init) end
 
 	if not frame then
 		registerSounds()

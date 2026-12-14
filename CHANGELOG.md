@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.79.11
+New: the buff bar (off from the start; `/sha buffs`, or the button "Buff bar" at the top of the
+Supplies page):
+- A row of icons, one for each kind of raid consumable the sim takes for your specialization:
+  flask, food, the Blasted Lands group and one per group of elixirs, scrolls and Jujus. Red: the
+  buff is missing. Green: it is on you, with the time left. Grey: missing and none in your bags.
+  Each icon shows how many you carry
+- A click takes what is missing. While the buff is on you only shift-click takes another one, so
+  nothing is wasted by accident; in its last five minutes a plain click does again
+- Under the mouse an icon unfolds what else fits its place: other elixirs of the same group you
+  carry, and what suits your role. Another elixir of the same group on you fills the place, and
+  so do other buffs that give at least as much
+- Settings (right-click the blue handle, or `/sha buffs options`): always visible, only while
+  something is missing, or only under the mouse; only what is missing; hide what you do not
+  carry; hide in combat; row or column; icon size; lock. Drag the bar by its handle
+- The bar follows the same list as the raid shopping, the ticks under Supplies included when
+  "Only what I ticked" is set there. In combat the game keeps buffs secret and locks the buttons:
+  the bar then shows the state from before and catches up after the fight
+
+New: with a mixed build a window asks what you play
+- When a second talent tree holds at least half the points of the strongest, the points do not
+  tell for sure what you play. After a talent change, and once after logging in, a window then
+  asks for the specialization. Alerts, supplies, the raid shopping and the buff bar follow it
+- The answer is remembered for that build: switching back to it applies it without asking, a
+  clear build goes by the talents again. `/sha spec ask` opens the window any time. What you set
+  by hand on a clear build stays untouched
+
+Supplies, the window "Raid shopping":
+- The list no longer waits for you to tick anything: it takes by itself what the sim uses for
+  your specialization, and the title names that specialization. Until now it took the ticks of
+  the bag warning under Supplies, Raid consumables, and stayed empty for whoever had unticked
+  those
+- New checkbox "Only what I ticked" in the window for the old way: then the items ticked under
+  Supplies count, extras included
+- The button "Raid shopping" now stands at the top of the Supplies page, always visible, no
+  longer only with the raid consumables chosen
+
+Shaman, totem pictures:
+- New pictures of a plain fire totem in the WoW style (two) and in the simple style, to choose
+  for "Fire totem missing" in place of the Magma Totem
+- All totem pictures are a little narrower: fire, earth, water and air in every style
+
 ## 2.79.10
 Supplies, raid consumables:
 - New window "Raid shopping" in place of the chat lines: the button under Supplies, Raid

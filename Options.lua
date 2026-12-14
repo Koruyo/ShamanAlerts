@@ -3642,7 +3642,7 @@ local function createFrame()
 	atSlider.visibleIf = function() return not chosenKind.missing end
 	-- Raid-Verbrauchsgüter: welche Gegenstände der Sim-Liste zählen. Ein Klick auf einen Eintrag schaltet ihn um.
 	local function raidItems() return S.RaidItems(nil) end
-	local raidButton = tip(addButton(supply, "", 206, RX, -184, function(self)
+	local raidButton = tip(addButton(supply, "", 330, RX, -184, function(self)
 		pcall(skin.contextMenu, self, function(_, root)
 			for _, id in ipairs(raidItems()) do
 				local name = S.RaidName(id)
@@ -3666,13 +3666,15 @@ local function createFrame()
 	raidButton.visibleIf = function() return chosenKind.key == "raid" end
 	raidButton.raidChoice = true
 	widgets[#widgets + 1] = raidButton
-	-- 2.79.8: die Einkaufsliste für Auctionator, daneben
-	local shoppingButton = tip(addButton(supply, L["Raid shopping"], 206, RX + 214, -184, function()
+	-- Der Raid-Einkauf: ein Knopf für das ganze Vorratsfenster, oben rechts, nicht erst bei den Raid-Verbrauchsgütern
+	local shoppingButton = tip(addButton(supply, L["Raid shopping"], 200, CONTENT_W - 200, -6, function()
 		ns.ShowShopping()
 	end), L["Opens the raid shopping window: what to buy for the least gold, what to farm and where, and a button that sends the list to Auctionator. Also: /sha shopping"] .. "\n\n" .. L["Elixirs, scrolls and Jujus are chosen so that every stat they give is covered for the least gold: of each stat only the strongest counts, and the 2 % crit only once. With Elixir of the Mongoose for the crit, Strength then only needs a plain Strength elixir, not the Grizzly."], L["Raid shopping"])
-	shoppingButton.visibleIf = function() return chosenKind.key == "raid" end
-	shoppingButton.raidShopping = true
-	widgets[#widgets + 1] = shoppingButton
+	shoppingButton.raidShopping = true -- immer zu sehen, oben rechts neben der Überschrift
+	-- Die Buff-Leiste: gleich daneben, ebenfalls für das ganze Vorratsfenster
+	tip(addButton(supply, L["Buff bar"], 150, CONTENT_W - 200 - 8 - 150, -6, function()
+		if ns.ShowBuffOptions then ns.ShowBuffOptions() end
+	end), L["Opens the settings of the buff bar: a row of icons that shows which raid consumables are missing on you, how long the others still last and how many you carry. A click takes what is missing. Also: /sha buffs"], L["Buff bar"]).buffBar = true
 
 	-- Waffenvorrat: welche Sorten er zählt (ohne Wahl die zur angelegten Waffe passende)
 	local stockButton = tip(addButton(supply, "", 220, RX + 200, -184, function(self)
@@ -4583,12 +4585,17 @@ do
 		for index, id in ipairs(dropped) do names[index] = S.ShoppingName(id) end
 		view.dropped:SetText(#names > 0 and (L["Already covered, not needed: %s"]):format(table.concat(names, ", ")) or "")
 		if #entries == 0 then
-			view.dropped:SetText(L["No raid consumables count for this character: tick some under Supplies, Raid consumables."])
+			view.dropped:SetText(S.ShoppingManual() and L["No raid consumables count for this character: tick some under Supplies, Raid consumables."] or L["The sim has no list of raid consumables for this class."])
 		end
+		-- im Titel, wonach die Liste geht: die Spezialisierung, deren Liste der Sim gilt
+		local spec = (shownClass == nil or shownClass == (ns.state and ns.state.class)) and ns.currentSpec and ns.currentSpec() or nil
+		local specName = spec and ns.SPEC_NAMES and ns.SPEC_NAMES[spec]
+		view.title:SetText(L["Raid shopping"] .. (specName and (": " .. specName) or ""))
+		view.manual:SetChecked(S.ShoppingManual())
 		local sum = (L["One of each: %s"]):format(S.Coins(total))
 		if unpriced > 0 then sum = sum .. "  |cff9d9d9d" .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced) .. "|r" end
-		view.sum:SetText(sum)
 		local hasAH = Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.CreateShoppingList
+		view.sum:SetText(hasAH and sum or "")
 		view.send:SetEnabled(hasAH and #entries > 0 and true or false)
 		view.missing:SetText(hasAH and "" or L["The shopping list needs the addon Auctionator: it is not installed or too old."])
 		view.content:SetHeight(math.max(y, 1))
@@ -4647,9 +4654,18 @@ do
 		view.send:ClearAllPoints()
 		view.send:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 10)
 		view.missing = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
-		view.missing:SetPoint("LEFT", view.send, "RIGHT", 10, 0)
-		view.missing:SetWidth(WIDTH - 240)
+		view.missing:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 40) -- an der Stelle der Summe: ohne Auctionator gibt es keine
+		view.missing:SetWidth(WIDTH - 24)
 		view.missing:SetJustifyH("LEFT")
+		-- Ab Werk geht die Liste nach der Sim; wer will, nimmt stattdessen die eigenen Haken der Taschenwarnung
+		view.manual = tip(addCheck(window, L["Only what I ticked"], 0, 0,
+			function() return ns.Supplies.ShoppingManual() end,
+			function(value)
+				ns.Supplies.SetShoppingManual(value)
+				ns.RefreshShopping()
+			end), L["Without the tick the list takes by itself what the sim uses for your specialization. With it, it takes what you ticked under Supplies, Raid consumables, the same items the bag warning counts."], L["Only what I ticked"])
+		view.manual:ClearAllPoints()
+		view.manual:SetPoint("LEFT", view.send, "RIGHT", 14, 0)
 		-- Taschen und frisch geladene Gegenstände ändern die Liste
 		window:SetScript("OnEvent", function()
 			if view.pending then return end
@@ -4677,4 +4693,172 @@ do
 		return window
 	end
 	ns.RefreshShopping = refresh
+end
+
+-------------------------------------------------------------------------------
+-- 2.79.11: Einstellungen der Buff-Leiste und das Fenster, das bei einer Mischskillung fragt, was gespielt wird
+-------------------------------------------------------------------------------
+do
+	local function specLabel(key) return (ns.SPEC_NAMES and ns.SPEC_NAMES[key]) or key end
+	local function prepareSkin()
+		skin.modern = ns.db ~= nil and ns.db.optionsStyle == "modern"
+		if skin.modern then skin.readTheme() end
+		skin.face = skin.face or skin.resolveFace()
+	end
+
+	local function newWindow(name, width, height)
+		prepareSkin()
+		local window = CreateFrame("Frame", name, UIParent)
+		skin.window(window)
+		window:Hide()
+		window:SetSize(width, height)
+		window:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+		window:SetFrameStrata("DIALOG")
+		window:SetToplevel(true)
+		window:SetClampedToScreen(true)
+		window:EnableMouse(true)
+		window:SetMovable(true)
+		window:RegisterForDrag("LeftButton")
+		window:SetScript("OnDragStart", window.StartMoving)
+		window:SetScript("OnDragStop", window.StopMovingOrSizing)
+		if UISpecialFrames then tinsert(UISpecialFrames, name) end -- schließt mit Escape
+		return window
+	end
+
+	-- Einstellungen der Buff-Leiste ---------------------------------------------
+	local BAR_NAME = "ShamanAlertsBuffBarOptions"
+	local BAR_W = 380
+	local barWindow
+	local barWidgets = {}
+
+	local function refreshBar()
+		if not (barWindow and barWindow:IsShown()) then return end
+		for _, widget in ipairs(barWidgets) do
+			if widget.Refresh then widget:Refresh() end
+		end
+	end
+
+	local function createBar()
+		local B = ns.Buffs
+		local function cfg() return B.Settings() end
+		barWindow = newWindow(BAR_NAME, BAR_W, 372)
+		barWindow.widgets = barWidgets
+		addText(barWindow, L["Buff bar"], skin.font("GameFontNormal"), 10, -6)
+		addText(barWindow, L["A row of icons, one for each kind of raid consumable the sim takes for your specialization. Red: the buff is missing, a click takes it. Green: it is on you, with the time left. Grey: none in your bags. Under the mouse an icon unfolds what else fits its place."],
+			nil, 12, -32, BAR_W - 24)
+		local keep = sink
+		sink = { list = barWidgets, changed = function() B.Refresh() end }
+		local function check(text, y, key, body)
+			local box = tip(addCheck(barWindow, text, 10, y,
+				function() return cfg()[key] end,
+				function(value)
+					if key == "enabled" then B.SetEnabled(value) else cfg()[key] = value end
+					B.Refresh()
+				end), body, text)
+			barWindow[key] = box
+			return box
+		end
+		check(L["Show the buff bar"], -100, "enabled", L["Shows the bar. Drag it by the blue handle on its edge. Also: /sha buffs"])
+		local showButton = tip(addButton(barWindow, "", 340, 12, -132, function()
+			local order, index = B.SHOW_ORDER, 1
+			for position, key in ipairs(order) do
+				if key == cfg().show then index = position end
+			end
+			cfg().show = order[index % #order + 1]
+			B.Refresh()
+			refreshBar()
+		end), L["Always: the bar stays. Only while something is missing: it shows as soon as a buff is missing, and under the mouse. Only under the mouse: it shows when the mouse is over its place."], L["Visible"])
+		showButton.Refresh = function(self) self:SetText(L["Visible"] .. ": " .. (B.SHOW_NAMES[cfg().show] or "")) end
+		barWidgets[#barWidgets + 1] = showButton
+		addDropdown(showButton, function()
+			local list = {}
+			for _, key in ipairs(B.SHOW_ORDER) do list[#list + 1] = { key, B.SHOW_NAMES[key] } end
+			return list
+		end, function() return cfg().show end, function(key)
+			cfg().show = key
+			B.Refresh()
+			refreshBar()
+		end)
+		barWindow.show = showButton
+		check(L["Only what is missing"], -162, "onlyMissing", L["Hides the icons whose buff is on you."])
+		check(L["Hide what I do not carry"], -188, "hideEmpty", L["Hides the icons of missing buffs that you have nothing for in your bags."])
+		check(L["Hide in combat"], -214, "combatHide", L["Hides the bar while you fight. The game does not tell addons your buffs in combat anyway."])
+		check(L["Top to bottom"], -240, "vertical", L["Stacks the icons in a column instead of a row."])
+		check(L["Lock the bar"], -266, "locked", L["Hides the blue handle, so the bar can no longer be dragged."])
+		barWindow.size = tip(addSlider(barWindow, "BuffBarSize", L["Icon size"], 14, -318, 20, 56, 2,
+			function(value) return tostring(value) end,
+			function() return cfg().size end,
+			function(value) cfg().size = value end), L["How large the icons of the bar are."], L["Icon size"])
+		barWindow.shopping = addButton(barWindow, L["Raid shopping"], 150, BAR_W - 162, -340, function()
+			if ns.ShowShopping then ns.ShowShopping() end
+		end)
+		sink = keep
+		barWindow:SetScript("OnShow", refreshBar)
+	end
+
+	function ns.ShowBuffOptions()
+		if not (ns.Buffs and ns.Buffs.Settings and ns.Buffs.Settings()) then return end
+		if not barWindow then createBar() end
+		barWindow:Show()
+		refreshBar()
+		return barWindow
+	end
+	ns.RefreshBuffOptions = refreshBar
+
+	-- Mischskillung: Was spielst du? --------------------------------------------
+	local SPEC_NAME = "ShamanAlertsSpecChoice"
+	local SPEC_W = 360
+	local specWindow
+
+	local function createSpec()
+		specWindow = newWindow(SPEC_NAME, SPEC_W, 200)
+		specWindow.buttons = {}
+		addText(specWindow, L["Mixed build: what do you play?"], skin.font("GameFontNormal"), 10, -6)
+		specWindow.text = addText(specWindow, "", nil, 12, -34, SPEC_W - 24)
+		specWindow.auto = addButton(specWindow, "", SPEC_W - 24, 12, 0, function()
+			specWindow:Hide()
+			if specWindow.answer then specWindow.answer(nil) end
+		end)
+		specWindow.hint = addText(specWindow, L["You can change this any time in the options under \"Your specialization\"."], skin.font("GameFontDisableSmall"), 12, 0, SPEC_W - 24)
+	end
+
+	-- names: die Bäume, die in Frage kommen (der stärkste zuerst), points: Punkte je Baum,
+	-- answer(spec oder nil): was gewählt wurde; nil heißt "aus den Talenten lesen"
+	function ns.ShowSpecChoice(names, points, answer)
+		if not specWindow then createSpec() end
+		specWindow.answer = answer
+		local parts = {}
+		for index, key in ipairs(ns.SPECS or {}) do
+			parts[#parts + 1] = specLabel(key) .. " " .. tostring(type(points) == "table" and points[index] or 0)
+		end
+		specWindow.text:SetText((L["Your talent points: %s."]):format(table.concat(parts, ", ")) .. "\n\n"
+			.. L["With a mixed build the points do not tell for sure what you play. Alerts, supplies, the raid shopping and the buff bar follow your choice. It is remembered for this build."])
+		local y = -112
+		for index, key in ipairs(ns.SPECS or {}) do
+			local button = specWindow.buttons[index]
+			if not button then
+				button = addButton(specWindow, "", SPEC_W - 24, 12, y, function(self)
+					specWindow:Hide()
+					if specWindow.answer then specWindow.answer(self.spec) end
+				end)
+				specWindow.buttons[index] = button
+			end
+			button.spec = key
+			button:ClearAllPoints()
+			button:SetPoint("TOPLEFT", specWindow, "TOPLEFT", 12, y)
+			button:SetText(specLabel(key))
+			button:Show()
+			y = y - 26
+		end
+		for index = #(ns.SPECS or {}) + 1, #specWindow.buttons do specWindow.buttons[index]:Hide() end
+		local lead = type(names) == "table" and names[1] or (ns.currentSpec and ns.currentSpec())
+		specWindow.auto:ClearAllPoints()
+		specWindow.auto:SetPoint("TOPLEFT", specWindow, "TOPLEFT", 12, y - 8)
+		specWindow.auto:SetText(lead and (L["Go by the talents (%s)"]):format(specLabel(lead)) or L["Go by the talents"])
+		specWindow.hint:ClearAllPoints()
+		specWindow.hint:SetPoint("TOPLEFT", specWindow, "TOPLEFT", 12, y - 40)
+		specWindow:SetHeight(-y + 40 + 34)
+		specWindow:Show()
+		return specWindow
+	end
 end
