@@ -79,6 +79,22 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
   Broker displays (LibDataBroker) such as Titan Panel or ChocolateBar show the addon as a launcher.
 - **10 languages**: English, Deutsch, Français, Español, Italiano, Português, Русский, 한국어, 简体中文, 繁體中文
 
+### New in 2.80.0
+
+- **Rotation** shows up to three current spell suggestions in combat with a hostile target.
+  It starts off. Choose the number, size and position of icons, then test the layout outside
+  combat. Gold marks the first choice. Other icons are alternatives available now.
+- **New from spell** supports spellbook drops, readable auras and ten templates.
+  In **Spell & aura**, duplicate your own alerts or add several IDs together.
+  A duplicate starts disabled. Find alerts by spell name or ID and search pictures by name.
+- **Cooldown icons** can be reordered in either direction. Right-click moves an icon
+  forward and Shift + right-click moves it back. Undo remembers ten changes.
+- **Raid shopping** can show only missing items. An empty shopping list leaves your
+  existing Auctionator list intact.
+- **Undo** on the profile page reverses the last save, deletion, load or import
+  until you reload the UI. You can also use `/sha profile undo`. Restoring a setup
+  replaces subsequent edits. Imported saved profiles stay in your library.
+
 ### Languages
 
 German and English were written by the author. The other languages were translated by machine, and spell names may differ from the game client in places. Corrections are welcome as an issue or pull request; each language is one file in `Locales/`.
@@ -146,6 +162,13 @@ were computed for ShamanAlerts.
 ---
 
 ## Deutsch
+
+- Im Reiter **Rotation** kannst du bis zu drei aktuelle Zaubervorschläge einschalten.
+  Gold markiert die erste Wahl. Größe und Position lassen sich außerhalb des Kampfes testen.
+- Zieh einen Zauber aus dem Zauberbuch auf **+ Neuer Alarm** oder dupliziere einen
+  eigenen Alarm unter **Zauber & Aura**. Die Kopie ist zunächst ausgeschaltet.
+- **Rückgängig** unter **Profile & Austausch** macht bis zum Neuladen das letzte
+  Speichern, Löschen, Laden oder Importieren rückgängig. Das geht auch mit `/sha profile undo`.
 
 > **ShamanAlerts hat einen Nachfolger: [ClassAlerts](https://www.curseforge.com/wow/addons/classalerts).**
 > ClassAlerts bringt dieselben Alarme für alle neun Klassen und kann für den Schamanen alles,

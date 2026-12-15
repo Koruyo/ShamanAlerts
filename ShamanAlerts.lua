@@ -1411,6 +1411,8 @@ end
 
 -- Voreinstellungen eines selbst angelegten Alarms
 local CUSTOM_DEFAULTS = {
+	whileCooling = "", whileReady = "",
+	caption = "",
 	enabled = true,
 	threshold = 3,
 	size = 56, x = 0, y = 0, alpha = 1,
@@ -1510,6 +1512,8 @@ for _, def in ipairs(ALERT_DEFS) do
 		if def.defaults.invert == nil then def.defaults.invert = false end
 		if def.defaults.timer == nil then def.defaults.timer = true end
 	end
+	def.defaults.caption = ""
+	if def.kind == "ready" then def.defaults.whileCooling, def.defaults.whileReady = "", "" end
 	if def.defaults.specs == nil then def.defaults.specs = "" end
 	if def.defaults.reachDim == nil then def.defaults.reachDim = false end
 end
@@ -2108,12 +2112,12 @@ end
 -- Eine Grafik besteht aus zwei Texturen: "back" ist die Fläche, die der Aufrufer
 -- platziert (in der Symbol-Darstellung der Rahmen), "main" das Bild darin.
 local function newGraphic(owner)
-	return { back = owner:CreateTexture(nil, "ARTWORK"), main = owner:CreateTexture(nil, "OVERLAY") }
+	return { owner = owner, back = owner:CreateTexture(nil, "ARTWORK"), main = owner:CreateTexture(nil, "OVERLAY") }
 end
 
 -- Richtet eine Grafik nach den Einstellungen ein. Mit "animate" pulsiert sie.
 -- "partPath" zeigt statt des ganzen Bildes eines seiner Teile.
-local function styleGraphic(graphic, alert, spot, animate, partPath)
+local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 	local settings = alert.s
 	local back, main = graphic.back, graphic.main
 	main:ClearAllPoints()
@@ -2144,6 +2148,22 @@ local function styleGraphic(graphic, alert, spot, animate, partPath)
 			main:SetVertexColor(settings.color[1], settings.color[2], settings.color[3], settings.alpha)
 		end
 		orientTexture(main, spot, settings)
+	end
+	-- Am Bild verankern, damit der Ausschnitt des Spiels den Text mit ausblendet.
+	-- Bei mehrteiligen Bildern genügt der erste Teil.
+	if type(settings.caption) == "string" and settings.caption ~= "" and (not part or part == 1) then
+		local label = graphic.caption or graphic.owner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		graphic.caption = label
+		label:ClearAllPoints()
+		label:SetPoint("TOP", back, "TOP", 0, -3)
+		label:SetWidth(math.max(1, settings.size - 4))
+		if label.SetWordWrap then label:SetWordWrap(false) end
+		applyFont(label, math.max(10, math.min(18, math.floor(settings.size / 5))))
+		label:SetText((settings.caption:gsub("|", "||"):gsub("[\r\n]", " ")))
+		label:SetAlpha(settings.alpha)
+		label:Show()
+	elseif graphic.caption then
+		graphic.caption:Hide()
 	end
 	if animate and settings.pulse then
 		addPulse(main)
@@ -2225,6 +2245,7 @@ local function applyPreview(alert)
 	for index = #spots + 1, #preview.graphics do
 		preview.graphics[index].back:Hide()
 		preview.graphics[index].main:Hide()
+		if preview.graphics[index].caption then preview.graphics[index].caption:Hide() end
 	end
 	preview.texture = preview.textures[1]
 end
@@ -2352,7 +2373,7 @@ local function buildStacks(alert)
 					local graphic = newGraphic(bar)
 					graphic.back:SetSize(size, size)
 					graphic.back:SetPoint("RIGHT", bar:GetStatusBarTexture(), "RIGHT", 0, 0)
-					styleGraphic(graphic, alert, spot, true, partPath)
+					styleGraphic(graphic, alert, spot, true, partPath, part)
 
 					local immediate = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate
 					local set = pcall(button.SetApplicationBar, button, bar, { maxApplications = threshold, interpolation = immediate })
@@ -2452,6 +2473,10 @@ local function noteCast(spellID)
 			alert.castTarget = nil
 			if alert.def.unit == "target" then
 				alert.castTarget = targetGUID() or false
+				-- Nur noch laufende Uhren behalten, einschließlich der kurzen Nachfrist in refreshDue.
+				local cutoff = alert.castAt - (alert.s.auraDuration or 0) - 1
+				for key, at in pairs(alert.dots or {}) do if at <= cutoff then alert.dots[key] = nil end end
+				for key, at in pairs(alert.visits or {}) do if at <= cutoff then alert.visits[key] = nil end end
 				-- je Ziel merken, wann der Debuff zuletzt gewirkt wurde (für "Ziel wechseln", ns.spreadWanted)
 				if alert.castTarget then
 					alert.dots = alert.dots or {}
@@ -2465,12 +2490,19 @@ local function noteCast(spellID)
 	end
 end
 
+-- Bei verborgener Ziel-ID gilt der letzte Treffer nur bis zum Zielwechsel.
+function ns.castOnUnit(alert, guid)
+	if alert.castTarget == false and alert.castAt then return alert.castAt end
+	if guid and guid ~= alert.castTarget then return alert.dots and alert.dots[guid] end
+	if guid == alert.castTarget then return alert.castAt end
+end
+
 -- Wie viele Sekunden läuft die Aura nach der eigenen Uhr noch? nil heißt: Die
 -- Uhr läuft nicht, oder sie gilt einem anderen Ziel.
 local function refreshRemaining(alert)
 	local castAt = alert.castAt
+	if alert.def.unit == "target" then castAt = ns.castOnUnit(alert, targetGUID()) end
 	if not castAt then return nil end
-	if alert.castTarget and targetGUID() ~= alert.castTarget then return nil end
 	return castAt + (alert.s.auraDuration or 0) - (GetTime and GetTime() or 0)
 end
 
@@ -3214,8 +3246,7 @@ ns.readySpellOf = readySpell
 -- Abklingzeit zählt nicht. Das Spiel verrät dafür zwei einfache Ja/Nein-Werte,
 -- auch im Kampf. Die genaue Restzeit bleibt geheim und wird nicht gebraucht.
 -- nil heißt: unbekannter Zauber oder vom Spiel nicht verraten.
-local function spellReady(alert)
-	local id = readySpell(alert)
+function ns.readSpellReady(id)
 	local lookup = C_Spell and C_Spell.GetSpellCooldown
 	if not (id and lookup) then return nil end
 	local ok, info = pcall(lookup, id)
@@ -3231,6 +3262,19 @@ local function spellReady(alert)
 		return not (duration > 1.6 and (start or 0) > 0)
 	end
 	return not (active and not onGCD)
+end
+
+-- Mehrere Alarme und ihre Rangfolgen fragen denselben Zauber im selben Durchlauf ab.
+local function spellReady(alert)
+	local id = readySpell(alert)
+	if not id then return nil end
+	local cache = state.readyCache
+	if not cache then return ns.readSpellReady(id) end
+	if cache[id] == "unknown" then return nil end
+	if cache[id] ~= nil then return cache[id] end
+	local ready = ns.readSpellReady(id)
+	cache[id] = ready == nil and "unknown" or ready
+	return ready
 end
 
 -- Ist das Ziel für den Zauber in Reichweite? nil heißt: verrät das Spiel nicht.
@@ -3751,10 +3795,8 @@ function ns.fadeHonest(alert)
 	if plain(UnitExists("target"), false) and not plain(UnitIsDeadOrGhost("target"), false) then return true end
 	local duration = alert.s.auraDuration or 0
 	if duration <= 0 then return false end -- ohne bekannte Laufzeit läuft keine Uhr
-	local castAt = alert.castAt
+	local castAt = ns.castOnUnit(alert, alert.lastTarget)
 	if not castAt then return true end
-	local guid = alert.lastTarget
-	if alert.castTarget and guid and guid ~= alert.castTarget then return true end
 	return castAt + duration - (GetTime and GetTime() or 0) <= 0
 end
 
@@ -4095,7 +4137,7 @@ function ns.manaCurve(alert)
 		if enemies ~= nil and enemies >= alert.s.manaEnemies then low = 0 end
 	end
 	if low <= 0 and high <= 0 then return nil end
-	if not (UnitPowerPercent and C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType) then return nil end
+	if not (UnitPowerPercent and C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType) then return nil, true end
 	local key = low .. ":" .. high
 	if alert.manaCurve == nil or alert.manaCurveAt ~= key then
 		local ok, curve = pcall(function()
@@ -4109,7 +4151,7 @@ function ns.manaCurve(alert)
 		alert.manaCurve = ok and curve or false
 		alert.manaCurveAt = key
 	end
-	return alert.manaCurve or nil
+	return alert.manaCurve or nil, true
 end
 
 -- Weitere Bedingungen: eigenes Leben mindestens und höchstens X % und der Ort (Gruppe, Schlachtzug,
@@ -4256,13 +4298,62 @@ local conditionMet -- weiter unten definiert
 
 -- Will der Vorrang-Alarm gerade etwas zeigen, soweit das Addon es beurteilen
 -- kann? Bei einem Fehlt-Alarm bleibt offen, ob die Aura wirklich fehlt.
+function ns.displayExpired(alert)
+	local limit = ns.SHOW_FOR_KINDS[alert.def.kind] and tonumber(alert.s.showFor) or 0
+	return limit > 0 and alert.shownAt ~= nil and (GetTime and GetTime() or 0) - alert.shownAt >= limit
+end
+
 local function partnerWants(partner)
-	if not conditionMet(partner) then return false end
-	if partner.def.kind == "weapon" then return partner.weaponMissing == true end
+	if ns.displayExpired(partner) or not conditionMet(partner) then return false end
+	local kind = partner.def.kind
+	if kind == "weapon" then return partner.weaponMissing == true and not ns.weaponCovered(partner) end
+	if kind == "totem" then return ns.Totems ~= nil and ns.Totems.IsActive(partner.def.element) == false end
 	if partner.def.kind == "ready" then return spellReady(partner) == true end
 	-- Klingt der Zauber des Fehlt-Alarms noch ab, zeigt er höchstens in seiner Vorlaufzeit etwas.
 	if partner.def.kind == "missing" and partner.s.needReady and (partner.s.lead or 0) <= 0 and spellReady(partner) == false then return false end
 	return true
+end
+
+-- Verweise auf andere Alarme, auch in Profilen und beim Umnummerieren eigener Alarme.
+ns.alertReferences = { "placeLike", "yieldTo", "behind", "whileReady", "whileCooling", "pauseAfter", "shotSince", "useSince" }
+
+function ns.referenceList(text, mapping, remove)
+	local keys, seen = {}, {}
+	for key in text:gmatch("[^,%s]+") do
+		if mapping and key:match("^custom%d+$") then key = mapping[key] end
+		if key and key ~= remove and not seen[key] then
+			seen[key] = true
+			keys[#keys + 1] = key
+		end
+	end
+	return table.concat(keys, ",")
+end
+
+-- Nur im Editor prüfen. Auch gemischte Ketten aus Rangfolge und Vorrang verfolgen.
+function ns.rotationConflict(alert, field, key)
+	local other = alerts[key]
+	if not other then return L["Missing alert: %s"]:format(key) end
+	if field == "whileReady" or field == "whileCooling" then
+		local opposite = field == "whileReady" and "whileCooling" or "whileReady"
+		for ref in (alert.s[opposite] or ""):gmatch("[^,%s]+") do
+			if ref == key then return L["Check both cooldown rules for %s."]:format(other.def.title) end
+		end
+	elseif field == "behind" or field == "yieldTo" then
+		local seen = {}
+		local function path(node)
+			if not node then return end
+			if node == alert then return node.def.title end
+			if seen[node] then return end
+			seen[node] = true
+			local links = (node.s.behind or "") .. "," .. (node.s.yieldTo or "")
+			for ref in links:gmatch("[^,%s]+") do
+				local rest = path(alerts[ref])
+				if rest then return node.def.title .. " → " .. rest end
+			end
+		end
+		local chain = path(other)
+		if chain then return L["Priority loop: %s"]:format(alert.def.title .. " → " .. chain) end
+	end
 end
 
 -- Rangfolge: Ein Alarm kann hinter mehreren anderen zurückstehen ("behind",
@@ -4284,20 +4375,21 @@ end
 
 local standsBehind -- gleich darunter definiert
 
+-- Für Vorlauf und Vorrang gilt dasselbe Fenster wie für das frühe Auffrischen.
+function ns.missingCanLead(other)
+	if (other.s.auraDuration or 0) <= 0 then return false end
+	local remaining = refreshRemaining(other)
+	if remaining and remaining > refreshSeconds(other) then return false end
+	return other.def.unit ~= "target" or (other.s.minHealth or 0) <= 0 or (other.s.bossAlways and targetIsBoss())
+end
+
 local function claimsPriority(other, depth)
 	if not other.s.enabled or not classOK(other) or not other.current then return false end
 	if ns.inverted(other) then return false end -- zeigt nur, was läuft
 	if not partnerWants(other) then return false end
 	if other.def.kind == "missing" then
-		-- Ohne bekannte Laufzeit lässt sich nicht mitstoppen: dann kein Vorrang.
-		if (other.s.auraDuration or 0) <= 0 then return false end
-		local remaining = refreshRemaining(other)
-		if remaining ~= nil and remaining > 0 then return false end
-		-- Klingt sein Zauber noch ab, kann er gerade nicht gewirkt werden: kein Vorrang.
+		if not ns.missingCanLead(other) then return false end
 		if other.s.needReady and spellReady(other) == false then return false end
-		-- Hängt er an einer Lebens-Schwelle des Ziels, weiß das Addon im Kampf nicht, ob er gerade zu
-		-- sehen ist. Vorrang hat er dann nur, wo die Schwelle nicht gilt: bei einem Boss ("bossAlways").
-		if other.def.unit == "target" and (other.s.minHealth or 0) > 0 and not (other.s.bossAlways and targetIsBoss()) then return false end
 	end
 	-- Steht der andere selbst gerade zurück, zeigt er nichts und hat keinen Vorrang.
 	return not standsBehind(other, depth + 1)
@@ -4308,6 +4400,7 @@ end
 -- Die Alarme, hinter denen er sonst zurücksteht ("behind" und "yieldTo"),
 -- schweigen so lange. Das gilt unabhängig davon, wo die Alarme stehen.
 function ns.castPriority(alert)
+	if ns.inverted(alert) or ns.displayExpired(alert) then return false end
 	if not alert.s.castFirst or alert.def.kind ~= "ready" then return false end
 	if not alert.s.enabled or not classOK(alert) or not alert.current then return false end
 	if targetCasting() ~= true then return false end
@@ -4324,7 +4417,7 @@ function standsBehind(alert, depth)
 		for _, other in ipairs(alerts) do
 			local place = other.def.spreadOf and other.s.placeLike or ""
 			if place ~= "" and other ~= alert and (alert.key == place or alert.s.placeLike == place)
-				and other.s.enabled and classOK(other) and other.current and not ns.inverted(other) and conditionMet(other) then
+				and other.s.enabled and classOK(other) and other.current and not ns.inverted(other) and not ns.displayExpired(other) and conditionMet(other) then
 				return true, other, 1
 			end
 		end
@@ -4341,10 +4434,14 @@ function standsBehind(alert, depth)
 	local list = alert.s.behind
 	if depth > 3 or type(list) ~= "string" or list == "" then return false end
 	-- dritte Antwort: wie viele Alarme gerade vor diesem stehen (für die Abstufung der Deckkraft)
-	local first, count = nil, 0
+	local first, count, counted = nil, 0, nil
 	for key in list:gmatch("[^,%s]+") do
 		local other = alerts[key]
-		if other and other ~= alert and claimsPriority(other, depth) then
+		if other and other ~= alert and not (counted and counted[key]) and claimsPriority(other, depth) then
+			if depth == 0 then
+				counted = counted or {}
+				counted[key] = true
+			end
 			first = first or other
 			count = count + 1
 			if depth > 0 then break end -- in der Tiefe zählt nur, ob überhaupt einer davor steht
@@ -4360,6 +4457,7 @@ end
 -- Vorlaufzeit steckt, verrät das Spiel nur als geheime Zahl; die rechnet es über eine Stufenkurve
 -- selbst in die Deckkraft um (ns.behindLeadAlpha), und die geht ungelesen an einen eigenen Rahmen.
 function ns.leaderInLead(alert)
+	if ns.inverted(alert) then return nil end
 	local list = alert.s.behind
 	if type(list) ~= "string" or list == "" or ns.frontNow(alert) then return nil end
 	for key in list:gmatch("[^,%s]+") do
@@ -4367,16 +4465,9 @@ function ns.leaderInLead(alert)
 		if other and other ~= alert and other.s.enabled and classOK(other) and other.current and (other.s.lead or 0) > 0 then
 			local kind = other.def.kind
 			local timed = kind == "ready" or (kind == "missing" and other.s.needReady == true)
-			if timed and spellReady(other) == false and conditionMet(other) then
-				local fine = true
-				if kind == "missing" then
-					-- dieselben Grenzen wie beim Vorrang: eigene Uhr, keine Lebens-Schwelle im Weg
-					local remaining = (other.s.auraDuration or 0) > 0 and refreshRemaining(other)
-					if (other.s.auraDuration or 0) <= 0 or (remaining and remaining > 0) then fine = false end
-					if other.def.unit == "target" and (other.s.minHealth or 0) > 0 and not (other.s.bossAlways and targetIsBoss()) then fine = false end
-				end
-				if fine then return other end
-			end
+			if timed and not ns.inverted(other) and not (kind == "ready" and other.s.ignoreCooldown)
+				and spellReady(other) == false and conditionMet(other)
+				and (kind ~= "missing" or ns.missingCanLead(other)) then return other end
 		end
 	end
 	return nil
@@ -4489,6 +4580,26 @@ function ns.fireTotemAffordable()
 	return nil
 end
 
+function ns.othersAvailable(alert)
+	local list = alert.s.whileCooling
+	if type(list) ~= "string" or list == "" then return false end
+	for key in list:gmatch("[^,%s]+") do
+		local other = alerts[key]
+		if other and other ~= alert and spellReady(other) == true and spellUsable(other) ~= false then return true, other end
+	end
+	return false
+end
+
+function ns.othersCooling(alert)
+	local list = alert.s.whileReady
+	if type(list) ~= "string" or list == "" then return false end
+	for key in list:gmatch("[^,%s]+") do
+		local other = alerts[key]
+		if other and other ~= alert and spellReady(other) == false then return true, other end
+	end
+	return false
+end
+
 function conditionMet(alert)
 	local combat = inCombat()
 	if alert.s.combatOnly and not combat then return false end
@@ -4516,6 +4627,7 @@ function conditionMet(alert)
 	-- Die Aggro-Bedingung gilt nur im Kampf. Außerhalb darf der Alarm ans Nachbuffen erinnern.
 	if alert.s.needAggro and combat and hasAggro() == false then return false end
 	local ready = alert.def.kind == "ready" and not inverted
+	if ready and (ns.othersAvailable(alert) or ns.othersCooling(alert)) then return false end
 	if alert.def.unit == "target" or (ready and alert.s.needTarget) then
 		if not plain(UnitExists("target"), true) then return false end
 		if plain(UnitIsDeadOrGhost("target"), false) then return false end
@@ -4590,7 +4702,7 @@ end
 -- Alarme, die das Addon selbst ein- und ausschaltet: Nur bei ihnen kennt es den
 -- Moment des Erscheinens und kann die Anzeige nach einer Zeit beenden.
 ns.conditionMet = function(alert) return conditionMet(alert) end
-ns.SHOW_FOR_KINDS = { ready = true, weapon = true, pet = true, totem = true, count = true }
+ns.SHOW_FOR_KINDS = { ready = true, weapon = true, totem = true }
 
 local function updateAlert(alert)
 	local visuals = alert.current and alert.current.visuals
@@ -4618,6 +4730,9 @@ local function updateAlert(alert)
 		elseif timed then
 			-- Verrät das Spiel die Abklingzeit nicht, warnt der Alarm wie bisher.
 			own = own and (ready ~= false or cooling)
+		end
+		if db.rotationCount > 0 and met and own and not cooling and (kind == "ready" or kind == "missing") then
+			alert.rotationReady = true
 		end
 		local show = met and own
 		-- Vorrang beim Unterbrechen: Dann gilt für diesen Alarm keine Rangfolge,
@@ -4653,7 +4768,7 @@ local function updateAlert(alert)
 				alert.shownAt = now
 				if C_Timer and C_Timer.After then
 					C_Timer.After(limit + 0.05, function()
-						if alert.shownAt and alert.current then updateAlert(alert) end
+						if alert.shownAt == now and alert.current then ns.updateConditions() end
 					end)
 				end
 			end
@@ -4717,6 +4832,202 @@ local function updateAlert(alert)
 	end
 end
 
+-- Momentaufnahme der Rotation. Nur die im laufenden Durchgang geprüften Alarme
+-- verwenden. Der nächste Treffer, Proc oder Ressourcenstand wird nicht erraten.
+do
+	local rank = {}
+	for _, list in ipairs(ns.ROTATION_ORDER) do
+		for i, key in ipairs(list) do rank[key] = rank[key] or i end
+	end
+
+	-- Verschiedene Ränge desselben Zaubers belegen nur einen Platz.
+	local function spellKey(alert, id)
+		if alert.rotationID ~= id then
+			alert.rotationID, alert.rotationKey = id, id
+			if C_Spell and C_Spell.GetSpellName then
+				local ok, name = pcall(C_Spell.GetSpellName, id)
+				if ok and not isSecret(name) and type(name) == "string" and name ~= "" then alert.rotationKey = name end
+			end
+		end
+		return alert.rotationKey
+	end
+
+	local function candidate(alert)
+		local s, def = alert.s, alert.def
+		if not alert.rotationReady or not s.enabled or not classOK(alert) or ns.inverted(alert)
+			or def.spreadOf or s.outOfRange or ns.displayExpired(alert) then return end
+		local interrupt = s.needCasting or ns.castPriority(alert)
+		if not (rank[alert.key] or interrupt or def.custom or (s.behind or "") ~= "") then return end
+		local low = def.unit == "target" and (s.minHealth or 0) or 0
+		-- Nur offene Ergebnisse der gleichen Stufenkurven wie bei den Alarmgrafiken verwenden.
+		if low > 0 and not (s.bossAlways and targetIsBoss()) then
+			local curve = healthCurve(alert)
+			if not curve then return end
+			local ok, pass = pcall(UnitHealthPercent, "target", false, curve)
+			if not ok or isSecret(pass) or pass ~= 1 then return end
+		end
+		local own = ns.ownHealthGate(alert)
+		if isSecret(own) or (own ~= nil and own ~= 1) then return end
+		local mana, restricted = ns.manaCurve(alert)
+		if restricted then
+			if not mana then return end
+			local ok, pass = pcall(UnitPowerPercent, "player", 0, true, mana)
+			if not ok or isSecret(pass) or pass ~= 1 then return end
+		end
+		if s.needFireTotem and (not ns.Totems or ns.Totems.IsActive(1) ~= true) then return end
+		if def.kind == "missing" and not refreshDue(alert) then return end
+		local id = readySpell(alert)
+		if not id or spellReady(alert) ~= true or spellInRange(alert) == false then return end
+		local partner = partnerOf(alert)
+		if not interrupt and partner and partnerWants(partner) then
+			if partner.def.kind ~= "missing" then return end
+			local left = refreshRemaining(partner)
+			if not left or left <= refreshSeconds(partner) then return end
+		end
+		local front = interrupt or ns.frontNow(alert)
+		return { alert = alert, id = spellKey(alert, id), tier = interrupt and 1 or front and 2 or 3,
+			order = rank[alert.key] or 100, behind = not front and s.behind or "" }
+	end
+
+	-- Je Platz den ersten Kandidaten ohne ausstehenden Vorgänger nehmen.
+	-- Bei zyklischen Benutzerregeln entscheidet die stabile Grundreihenfolge.
+	local function nextAction(pending, chosen)
+		local best, fallback
+		for _, item in ipairs(pending) do
+			if not chosen[item.id] then
+				fallback = fallback or item
+				local blocked = false
+				for key in item.behind:gmatch("[^,%s]+") do
+					local other = pending[key]
+					if other and other.id ~= item.id and not chosen[other.id] then blocked = true; break end
+				end
+				if not blocked and (not best or item.tier < best.tier or
+					(item.tier == best.tier and item.order < best.order)) then best = item end
+			end
+		end
+		return best or fallback
+	end
+
+	local function makeStrip()
+		local strip = CreateFrame("Frame", nil, UIParent)
+		strip:SetSize(1, 1)
+		strip.sample = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		strip.sample:SetPoint("BOTTOM", strip, "CENTER", 0, 27)
+		strip.sample:SetText(L["Test"])
+		strip:Hide()
+		for i = 1, 3 do
+			local slot = CreateFrame("Frame", nil, strip)
+			local size = i == 1 and 44 or 34
+			slot:SetSize(size, size)
+			local edge = slot:CreateTexture(nil, "BACKGROUND")
+			edge:SetAllPoints(slot)
+			if i == 1 then edge:SetColorTexture(1, 0.74, 0.22, 1)
+			else edge:SetColorTexture(0.12, 0.12, 0.14, 1) end
+			local icon = slot:CreateTexture(nil, "ARTWORK")
+			icon:SetPoint("TOPLEFT", slot, "TOPLEFT", 2, -2)
+			icon:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -2, 2)
+			icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			local key = slot:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			key:SetPoint("TOP", slot, "BOTTOM", 0, -2)
+			slot.icon, slot.key = icon, key
+			strip[i] = slot
+		end
+		return strip
+	end
+
+	local function livePicks(count)
+		local pending, chosen, picks = {}, {}, {}
+		for _, alert in ipairs(alerts) do
+			local item = candidate(alert)
+			if item then
+				pending[#pending + 1] = item
+				pending[alert.key] = item
+			end
+		end
+		for i = 1, count do
+			local item = nextAction(pending, chosen)
+			if not item then break end
+			picks[i], chosen[item.id] = item.alert, true
+		end
+		return picks
+	end
+
+	local function samplePicks(count)
+		local picks, seen = {}, {}
+		for _, list in ipairs(ns.ROTATION_ORDER) do
+			for _, key in ipairs(list) do
+				local alert = alerts[key]
+				if alert and alert.def.class == "SHAMAN" and not seen[key] then
+					picks[#picks + 1], seen[key] = alert, true
+					if #picks == count then return picks end
+				end
+			end
+		end
+		return picks
+	end
+
+	function ns.testRotation()
+		if inCombat() or not C_Timer or not C_Timer.After then return end
+		local token = {}
+		state.rotationTest = token
+		ns.refreshRotation()
+		C_Timer.After(5, function()
+			if state.rotationTest == token then
+				state.rotationTest = nil
+				ns.refreshRotation()
+			end
+		end)
+	end
+
+	function ns.refreshRotation()
+		local count = db.rotationCount or 0
+		local strip = ns.rotationStrip
+		local combat = inCombat()
+		if combat then state.rotationTest = nil end
+		local sample = state.rotationTest ~= nil
+		local picks
+		if sample then
+			picks = samplePicks(count > 0 and count or 3)
+		elseif count > 0 and combat and plain(UnitExists("target"), false)
+			and plain(UnitCanAttack("player", "target"), false) and not plain(UnitIsDeadOrGhost("target"), true)
+			and not plain(UnitIsDeadOrGhost("player"), true) then
+			picks = livePicks(count)
+		end
+		if not picks or #picks == 0 then
+			if strip then strip:Hide() end
+			return
+		end
+		if not strip then strip = makeStrip(); ns.rotationStrip = strip end
+		local strata = sample and "FULLSCREEN" or db.strata
+		if strip.strata ~= strata then strip:SetFrameStrata(strata); strip.strata = strata end
+		strip.sample:SetShown(sample)
+		if strip.offset ~= db.rotationY or strip.xOffset ~= db.rotationX or strip.scalePercent ~= db.rotationScale then
+			local scale = db.rotationScale / 100
+			strip:ClearAllPoints()
+			strip:SetScale(scale)
+			strip:SetPoint("CENTER", UIParent, "CENTER", db.rotationX / scale, db.rotationY / scale)
+			strip.offset, strip.xOffset, strip.scalePercent = db.rotationY, db.rotationX, db.rotationScale
+		end
+		for i = 1, 3 do
+			local slot, alert = strip[i], picks[i]
+			if alert then
+				if strip.total ~= #picks then
+					slot:ClearAllPoints()
+					slot:SetPoint("CENTER", strip, "CENTER", (i - 1) * 40 - (#picks - 1) * 20 + (i > 1 and 5 or 0), 0)
+				end
+				local texture = resolveIcon(alert)
+				if slot.texture ~= texture then slot.icon:SetTexture(texture); slot.texture = texture end
+				local text = db.hotkeys and alert.hotkey or ""
+				if slot.binding ~= text then slot.key:SetText(text); slot.binding = text end
+			end
+			slot.alert = alert
+			slot:SetShown(alert ~= nil)
+		end
+		strip.total = #picks
+		strip:Show()
+	end
+end
+
 -- Jeder Alarm für sich: Ein Fehler bei einem darf die übrigen nicht anhalten.
 -- Er wird einmal gemeldet und steht danach in /sha status und /sha debug.
 local function updateConditions()
@@ -4725,7 +5036,10 @@ local function updateConditions()
 		pcall(ns.refreshHotkeys)
 	end
 	updateWeaponState()
+	local previous = state.readyCache
+	state.readyCache = {}
 	for _, alert in ipairs(alerts) do
+		alert.rotationReady = nil
 		local ok, err = pcall(updateAlert, alert)
 		pcall(ns.applyReach, alert)
 		if not ok and alert.runError == nil then
@@ -4733,6 +5047,17 @@ local function updateConditions()
 			msg(L["Error in \"%s\". Please record /sha debug. Reason: %s"], alert.def.title, alert.runError:sub(1, 200))
 		end
 	end
+	if db.rotationCount > 0 or state.rotationTest or (ns.rotationStrip and ns.rotationStrip:IsShown()) then
+		local ok, err = pcall(ns.refreshRotation)
+		if not ok then
+			if ns.rotationStrip then ns.rotationStrip:Hide() end
+			if not state.rotationError then
+				state.rotationError = tostring(err)
+				msg(L["Error in \"%s\". Please record /sha debug. Reason: %s"], L["Rotation"], state.rotationError:sub(1, 200))
+			end
+		end
+	end
+	state.readyCache = previous
 	-- Erst wenn feststeht, was gerade zu sehen ist: Verdeckte Grafiken werden blasser.
 	if ns.updateOverlap then pcall(ns.updateOverlap) end
 end
@@ -5307,7 +5632,8 @@ end
 local function rebuildAlertList()
 	local byKey = {}
 	for index = #alerts, 1, -1 do
-		byKey[alerts[index].key] = alerts[index]
+		local old = alerts[index]
+		if not old.def.custom or db.alerts[old.key] == old.s then byKey[old.key] = old end
 		alerts[index] = nil
 	end
 	for key in pairs(alerts) do alerts[key] = nil end
@@ -5329,6 +5655,20 @@ local function rebuildAlertList()
 	if ns.layerOrder then setLayerOrder(ns.layerOrder()) end
 end
 
+-- Gemeinsame Grenzen für Anmeldung, gespeicherte Profile und Textimport.
+function ns.loadRotation(values)
+	local function number(key, default, low, high)
+		local n = tonumber(values[key]) or default
+		if n ~= n then n = default end
+		return math.max(low, math.min(high, math.floor(n)))
+	end
+	db.rotationCount = number("rotationCount", 0, 0, 3)
+	db.rotationY = number("rotationY", -195, -450, 450)
+	db.rotationX = number("rotationX", 0, -600, 600)
+	db.rotationScale = number("rotationScale", 100, 50, 200)
+	state.rotationTest = nil
+end
+
 local function initDB()
 	ShamanAlertsDB = type(ShamanAlertsDB) == "table" and ShamanAlertsDB or {}
 	db = ShamanAlertsDB
@@ -5345,6 +5685,7 @@ local function initDB()
 	if not ns.STRATA_NAMES[db.strata] then db.strata = "MEDIUM" end -- Schicht aller Alarme
 	-- Um diesen Anteil wird eine Grafik blasser je Grafik, die vor ihr liegt und sie überdeckt (0 = aus)
 	if type(db.overlapDim) ~= "number" or db.overlapDim < 0 or db.overlapDim > 0.8 then db.overlapDim = 0.3 end
+	ns.loadRotation(db)
 	-- Rangfolge: so deckend zeigt sich ein Alarm, der gerade hinter einem anderen zurücksteht (0 = gar nicht)
 	if type(db.behindAlpha) ~= "number" or db.behindAlpha < 0 or db.behindAlpha > 0.8 then db.behindAlpha = 0.5 end
 	-- Seit 2.78.1 stuft die Deckkraft je Rang ab; ab Werk sind es 50 % statt der 30 % aus der Version davor.
@@ -5696,6 +6037,36 @@ local FIELDS = {
 		alert.s.refresh = math.floor(value * 10 + 0.5) / 10
 		return true
 	end,
+	whileready = function(alert, text)
+		local wanted = text:lower():gsub("%s+", "")
+		if wanted == "" or wanted == "none" or wanted == "kein" or wanted == "keiner" or wanted == "keinem" then
+			alert.s.whileReady = ""
+			return true
+		end
+		local keys = {}
+		for key in wanted:gmatch("[^,]+") do
+			local other = alerts[key]
+			if not other or other.def.kind ~= "ready" then return false, (L["There is no \"spell ready\" alert \"%s\". Please enter keys like stormstrike,earthshock, or none."]):format(key) end
+			keys[#keys + 1] = key
+		end
+		alert.s.whileReady = ns.referenceList(table.concat(keys, ","))
+		return true
+	end,
+	whilecooling = function(alert, text)
+		local wanted = text:lower():gsub("%s+", "")
+		if wanted == "" or wanted == "none" or wanted == "kein" or wanted == "keiner" or wanted == "keinem" then
+			alert.s.whileCooling = ""
+			return true
+		end
+		local keys = {}
+		for key in wanted:gmatch("[^,]+") do
+			local other = alerts[key]
+			if not other or other.def.kind ~= "ready" then return false, (L["There is no \"spell ready\" alert \"%s\". Please enter keys like stormstrike,earthshock, or none."]):format(key) end
+			keys[#keys + 1] = key
+		end
+		alert.s.whileCooling = ns.referenceList(table.concat(keys, ","))
+		return true
+	end,
 	behind = function(alert, text)
 		local wanted = text:lower():gsub("%s+", "")
 		if wanted == "" or wanted == "none" or wanted == "kein" or wanted == "keiner" or wanted == "keinem" then
@@ -5712,7 +6083,7 @@ local FIELDS = {
 			end
 			keys[#keys + 1] = key
 		end
-		alert.s.behind = table.concat(keys, ",")
+		alert.s.behind = ns.referenceList(table.concat(keys, ","))
 		return true
 	end,
 	duration = function(alert, text)
@@ -5764,7 +6135,7 @@ local FIELDS = {
 			if not other or other.def.kind ~= "ready" then return false, (L["There is no alert \"%s\". Please enter keys like interrupt,frostshock, or none."]):format(key) end
 			keys[#keys + 1] = key
 		end
-		alert.s.pauseAfter = table.concat(keys, ",")
+		alert.s.pauseAfter = ns.referenceList(table.concat(keys, ","))
 		return true
 	end,
 	maxtargets = numberField("maxTargets", 0, 10, true),
@@ -5975,19 +6346,144 @@ local function resetAlert(alert)
 end
 
 -- Legt einen eigenen Alarm an. Er erscheint erst, wenn eine Aura-ID bekannt ist.
-local function createCustomAlert(title)
-	local number = 1
-	while db.alerts["custom" .. number] or alerts["custom" .. number] do number = number + 1 end
+-- Auch alte, noch nicht bereinigte Profile dürfen keine Regeln an neue Alarme vererben.
+function ns.reserveReferences(used, replaced)
+	for key, saved in pairs(db.alerts) do
+		if not (replaced and replaced[key]) and type(saved) == "table" then
+			for _, field in ipairs(ns.alertReferences) do
+				for ref in (type(saved[field]) == "string" and saved[field] or ""):gmatch("[^,%s]+") do
+					if ref:match("^custom%d+$") then used[ref] = true end
+				end
+			end
+		end
+	end
+end
+
+-- Titel und Profilnamen in Zeichen kürzen, ohne mehrbyteige Buchstaben zu teilen.
+function ns.shortName(text, limit)
+	local count = 0
+	for pos in text:gmatch("()[%z\1-\127\194-\244][\128-\191]*") do
+		count = count + 1
+		if count > limit then return text:sub(1, pos - 1) end
+	end
+	return text
+end
+
+local function createCustomAlert(title, deferBuild, source)
+	local number, reserved = 1, {}
+	ns.reserveReferences(reserved)
+	while db.alerts["custom" .. number] or alerts["custom" .. number] or reserved["custom" .. number] do number = number + 1 end
 	local key = "custom" .. number
 	if type(title) ~= "string" or title == "" then title = L["Custom alert "] .. number end
-	table.insert(db.custom, { key = key, title = title, kind = "active", unit = "player", harmful = false, mine = false })
+	-- Ein neuer eigener Alarm gehört der Klasse, die das Optionsfenster gerade zeigt.
+	local spec = source and copyTable(source.def.spec) or
+		{ kind = "active", unit = "player", harmful = false, mine = false }
+	spec.key, spec.title = key, title
+	if source then
+		local settings = copyTable(source.s)
+		-- Keine doppelten Klänge, keine gemeinsame Bewegung mit dem Original.
+		settings.enabled, settings.placeLike, settings.layer = false, "", 0
+		db.alerts[key] = settings
+	end
+	table.insert(db.custom, spec)
 	rebuildAlertList()
 	local alert = alerts[key]
-	Build(alert)
+	if not deferBuild then Build(alert) end
 	return alert
 end
 
-local function deleteCustomAlert(alert)
+function ns.duplicateAlert(source)
+	if not source or not source.def.custom or alerts[source.key] ~= source then return end
+	local taken, n = {}, 1
+	for _, spec in ipairs(db.custom) do taken[spec.title] = true end
+	local title
+	repeat
+		local suffix = n == 1 and "" or (" (" .. n .. ")")
+		title = ns.shortName(L["Copy of %s"]:format(source.def.title), 60 - #suffix) .. suffix
+		n = n + 1
+	until not taken[title]
+	local alert = createCustomAlert(title, true, source)
+	updateEngineSounds()
+	if ns.SelectAlert then ns.SelectAlert(alert, "aura") end
+	return alert
+end
+
+-- Vorlagen speichern ausschließlich die vorhandenen Felder eines eigenen Alarms.
+ns.quickRules = {
+	{ label = L["Buff on me"], kind = "active", event = L["When it appears"] },
+	{ label = L["On cooldown"], kind = "ready", invert = true, event = L["When ready"] },
+	{ label = L["Spell ready"], kind = "ready", event = L["When ready"] },
+	{ label = L["Buff missing on me"], kind = "missing", event = L["When it ends"] },
+	{ label = L["Debuff on me"], kind = "active", harmful = true, event = L["When it appears"] },
+	{ label = L["My debuff on the target"], kind = "active", target = true, harmful = true, mine = true, event = L["When it appears"] },
+	{ label = L["My debuff missing on the target"], kind = "missing", target = true, harmful = true, mine = true, event = L["When it ends"] },
+	{ label = L["Buff on the target"], kind = "active", target = true, event = L["When it appears"] },
+	{ label = L["Debuff on the target"], kind = "active", target = true, harmful = true, event = L["When it appears"] },
+	{ label = L["From X stacks"], kind = "stacks", event = L["On every stack"] },
+}
+
+function ns.quickSpell(value)
+	if not C_Spell or value == "" then return end
+	local key = tonumber(value) or value
+	if type(key) == "number" and (key < 1 or key > 2147483647 or key ~= math.floor(key)) then return end
+	local ok, info = pcall(C_Spell.GetSpellInfo or error, key)
+	if not ok or isSecret(info) or type(info) ~= "table" then info = {} end
+	local id = info.spellID
+	if isSecret(id) then return end
+	id = id or tonumber(value)
+	if type(id) ~= "number" or id <= 0 or id > 2147483647 or id ~= math.floor(id) then return end
+	local name = info.name
+	if isSecret(name) then return end
+	if not name and C_Spell.GetSpellName then
+		ok, name = pcall(C_Spell.GetSpellName, id)
+		if not ok or isSecret(name) then return end
+	end
+	if type(name) ~= "string" or name == "" then return end
+	local icon = info.iconID
+	if isSecret(icon) then icon = nil end
+	if not icon and C_Spell.GetSpellTexture then
+		ok, icon = pcall(C_Spell.GetSpellTexture, id)
+		if not ok or isSecret(icon) then icon = nil end
+	end
+	return { id = id, name = name, icon = icon }
+end
+
+function ns.quickAuras()
+	if inCombat() or aurasRestricted() then return nil end
+	local list, seen = {}, {}
+	-- Die eigene Aura zuerst aufnehmen, falls sie auch in der allgemeinen Liste vorkommt.
+	for _, index in ipairs({ 1, 5, 6, 8, 9 }) do
+		local rule = ns.quickRules[index]
+		local unit = rule.target and "target" or "player"
+		forEachReadableAura(unit, customFilter(rule), function(name, id)
+			local key = unit .. ":" .. id
+			if type(name) ~= "string" or name == "" or seen[key] then return end
+			seen[key] = true
+			local spell = ns.quickSpell(id)
+			list[#list + 1] = { name = name, id = id, rule = index, icon = spell and spell.icon }
+		end)
+	end
+	return list
+end
+
+function ns.quickAlert(spell, index, sound, combat, threshold)
+	local rule = ns.quickRules[index]
+	if not rule or not spell then return end
+	local alert = createCustomAlert(spell.name, true)
+	local s = alert.s
+	FIELDS.kind(alert, rule.kind)
+	FIELDS.unit(alert, rule.target and "target" or "player")
+	FIELDS.auratype(alert, rule.mine and "mine" or (rule.harmful and "debuff" or "buff"))
+	s.spellIDs[spell.id], s.auraName = true, spell.name
+	s.needTarget, s.invert, s.combatOnly = false, rule.invert == true, combat == true
+	s.lead, s.pulse = 0, not rule.invert
+	if rule.kind == "stacks" then s.threshold = math.max(1, math.min(10, math.floor(tonumber(threshold) or 3))) end
+	if sound then s.sound = rule.kind == "stacks" and "stack" or (rule.kind == "missing" and "removed" or "added") end
+	afterChange(alert)
+	return alert
+end
+
+local function deleteCustomAlert(alert, deferRebuild)
 	if not alert.def.custom then return false end
 	if state.moving == alert then setMoving(nil) end
 	disableCurrent(alert)
@@ -6005,7 +6501,28 @@ local function deleteCustomAlert(alert)
 		end
 	end
 	db.alerts[alert.key] = nil
-	rebuildAlertList()
+	if not deferRebuild then
+		-- Die nächste Neuanlage kann dieselbe Nummer bekommen. Auch die gespeicherten
+		-- Alarme der gerade nicht geladenen Klassen dürfen nicht auf sie verweisen.
+		local rebuild = {}
+		for key, saved in pairs(db.alerts) do
+			if type(saved) == "table" then
+				for _, field in ipairs(ns.alertReferences) do
+					local value = saved[field]
+					if type(value) == "string" and ("," .. value:gsub("%s+", ",") .. ","):find("," .. alert.key .. ",", 1, true) then
+						saved[field] = ns.referenceList(value, nil, alert.key)
+						if field == "yieldTo" or field == "placeLike" then rebuild[key] = true end
+					end
+				end
+			end
+		end
+		if state.placement then state.placement[alert.key] = nil end
+		rebuildAlertList()
+		for key in pairs(rebuild) do
+			if alerts[key] and alerts[key].current then flushBuild(alerts[key]) end
+		end
+		updateConditions()
+	end
 	return true
 end
 
@@ -6015,13 +6532,18 @@ end
 
 local function yesNo(value) return value and L["yes"] or L["no"] end
 
-local function findAlert(text)
+local function findAlert(text, unique)
 	text = (text or ""):lower()
 	if alerts[text] then return alerts[text] end
+	local match
 	for _, alert in ipairs(alerts) do
-		if alert.key:sub(1, #text) == text and text ~= "" then return alert end
+		if alert.key:sub(1, #text) == text and text ~= "" then
+			if not unique then return alert end
+			if match then return nil end
+			match = alert
+		end
 	end
-	return nil
+	return match
 end
 
 local function alertKeys()
@@ -6268,14 +6790,22 @@ commands.id = function(rest)
 			return msg(L["%s does not track the ID %s."], alert.def.title, value:sub(2))
 		end
 	else
-		local id = tonumber(value)
-		if not id or id < 1 then return msg(L["Please enter an aura ID or reset."]) end
-		id = math.floor(id)
-		alert.s.spellIDs[id] = true
-		alert.s.blockedIDs[id] = nil
+		-- Erst alle IDs prüfen. Bei einem Tippfehler bleibt die Liste unverändert.
+		local ids = {}
+		for token in value:gmatch("[^,;%s]+") do
+			local id = token:match("^%d+$") and tonumber(token)
+			if not id or id < 1 or id > 2147483647 then return msg(L["Please enter an aura ID or reset."]) end
+			ids[id] = true
+		end
+		if not next(ids) then return msg(L["Please enter an aura ID or reset."]) end
+		for id in pairs(ids) do
+			alert.s.spellIDs[id], alert.s.blockedIDs[id] = true, nil
+		end
 	end
+	alert.readySpell, alert.known = nil, nil
 	afterChange(alert)
 	msg(L["%s: aura IDs %s."], alert.def.title, table.concat(sortedSpellIDs(alert), ", "))
+	return true
 end
 
 commands.scan = function()
@@ -6316,7 +6846,8 @@ end
 commands.status = printStatus
 
 commands.reset = function(rest)
-	local only = findAlert(rest)
+	local only = findAlert(rest, true)
+	if not only and rest ~= "" then return msg(L["Enter a unique alert key. Nothing changed."]) end
 	for _, alert in ipairs(alerts) do
 		if not only or only == alert then
 			resetAlert(alert)
@@ -6344,8 +6875,8 @@ commands.new = function(rest)
 end
 
 commands.delete = function(rest)
-	local alert = findAlert(rest)
-	if not alert then return msg(L["Unknown alert. Available: %s."], alertKeys()) end
+	local alert = findAlert(rest, true)
+	if not alert then return msg(L["Enter a unique alert key. Nothing changed."]) end
 	if not alert.def.custom then return msg(L["\"%s\" is built in and can only be switched off, not deleted."], alert.def.title) end
 	local title = alert.def.title
 	deleteCustomAlert(alert)
@@ -6682,6 +7213,8 @@ function ns.takeSnapshot()
 		custom = copyTable(db.custom),
 		totems = copyTable(db.totems or {}),
 		font = copyTable(db.font),
+		rotation = { rotationCount = db.rotationCount, rotationX = db.rotationX,
+			rotationY = db.rotationY, rotationScale = db.rotationScale },
 	}
 end
 
@@ -6722,12 +7255,15 @@ end
 
 -- Ersetzt alle Einstellungen durch den Stand aus "snapshot". Die Tabellen der
 -- eingebauten Alarme bleiben dieselben, damit jeder Verweis gültig bleibt.
-function ns.applySnapshot(snapshot)
+function ns.applySnapshot(snapshot, localProfile)
+	if not localProfile and type(snapshot) == "table" and type(snapshot.custom) == "table" and #snapshot.custom > 40 then
+		return false, L["Text import supports up to 40 custom alerts. Nothing changed."]
+	end
 	if inCombat() then return false, L["That does not work in combat. Please try again after combat."] end
 	if type(snapshot) ~= "table" or type(snapshot.alerts) ~= "table" then return false, L["There are no ShamanAlerts settings in it."] end
 	setMoving(nil)
 	for index = #alerts, 1, -1 do
-		if alerts[index].def.custom then deleteCustomAlert(alerts[index]) end
+		if alerts[index].def.custom then deleteCustomAlert(alerts[index], true) end
 	end
 	for _, def in ipairs(ALERT_DEFS) do
 		local stored = db.alerts[def.key]
@@ -6738,14 +7274,15 @@ function ns.applySnapshot(snapshot)
 		for _, spec in ipairs(snapshot.custom) do
 			local valid = type(spec) == "table" and type(spec.key) == "string" and spec.key:find("^custom%d+$") and not db.alerts[spec.key]
 				and KIND_NAMES[spec.kind] and spec.kind ~= "weapon" and (spec.unit == "player" or spec.unit == "target")
-			if valid and #db.custom < 40 then
+			if valid then
 				local copy = { key = spec.key, kind = spec.kind, unit = spec.unit, harmful = spec.harmful == true, mine = spec.mine == true,
-					title = type(spec.title) == "string" and spec.title ~= "" and spec.title:sub(1, 60) or spec.key }
+					title = type(spec.title) == "string" and spec.title ~= "" and ns.shortName(spec.title, 60) or spec.key }
 				table.insert(db.custom, copy)
 				db.alerts[spec.key] = cleanSettings(customDef(copy), snapshot.alerts[spec.key])
 			end
 		end
 	end
+	if type(snapshot.rotation) == "table" then ns.loadRotation(snapshot.rotation) end
 	if type(snapshot.font) == "table" then
 		local font = snapshot.font
 		db.font.face = type(font.face) == "string" and font.face ~= "" and font.face or "auto"
@@ -6759,6 +7296,9 @@ function ns.applySnapshot(snapshot)
 	updateEngineSounds()
 	for _, alert in ipairs(alerts) do
 		alert.lastStacks, alert.castAt, alert.castTarget = nil, nil, nil
+		alert.rotationID, alert.rotationKey, alert.dots, alert.visits, alert.shownAt, alert.lastTarget = nil, nil, nil, nil, nil, nil
+			alert.rotationID, alert.rotationKey = nil, nil
+			alert.dots, alert.visits, alert.shownAt, alert.lastTarget = nil, nil, nil, nil
 		flushBuild(alert)
 	end
 	if ns.RefreshTotemOptions then ns.RefreshTotemOptions() end
@@ -6811,6 +7351,14 @@ function ns.groupedAlerts()
 end
 
 -- Dieselbe Reihenfolge als einfache Liste
+function ns.canLead(alert)
+	return alert.def.kind == "missing" or PLAIN_KINDS[alert.def.kind] == true
+end
+function ns.alertSpellName(key)
+	local alert = alerts[key]
+	return alert and (alert.def.noteName or alert.def.title) or nil
+end
+
 function ns.sortedAlerts()
 	local list = {}
 	for _, group in ipairs(ns.groupedAlerts()) do

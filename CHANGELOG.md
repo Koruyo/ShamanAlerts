@@ -1,5 +1,46 @@
 # Changelog
 
+## 2.80.0
+- Edit priority and cooldown dependencies on the new Rotation tab.
+- Undo the last profile save, overwrite, deletion, load or import until reload.
+  The options window asks before overwriting a profile. Failed operations keep
+  the undo step. Reject empty, truncated or structurally damaged imports.
+- Duplicate a custom alert from Spell & aura. Copies start disabled and can
+  be positioned independently. Editing a title now survives UI refreshes.
+- Refuse ambiguous reset and delete commands. An unknown alert key can no
+  longer reset all settings.
+- Restore all custom alerts in local profiles. Reject text imports with over
+  40 custom alerts before changing settings. Keep multibyte names intact.
+- Flag priority loops and overlapping cooldown rules in the editor. Hover for
+  details and remove missing alerts individually from rotation lists.
+- Count repeated priority entries once. Deleting an alert clears its links.
+  New alerts skip IDs still referenced in older profiles.
+- Add an optional combat rotation preview with up to three ranked spell icons, hotkeys and adjustable size and position.
+  Test the layout outside combat and save it in profiles or text exports.
+- Group ranks of the same spell in the preview and check health and mana
+  thresholds when the game exposes their results.
+- Keep separate debuff refresh timers when switching between identifiable targets.
+  Priority and cooldown previews now respect the chosen early refresh window.
+- Release priority when a timed alert expires. Inverted cooldowns no longer affect
+  interrupt priority or dim other alerts during their lead time.
+- Check spell readiness once per spell per rotation update. Show all selected spells
+  in rotation tooltips and let each list be cleared or restored to its preset.
+- Create an alert from a spellbook drag, name, ID or readable aura. Ten templates cover
+  cooldowns, readiness, stack thresholds, buffs and debuffs. Sound and combat-only mode are optional.
+- Add short labels to pictures and icons. Search within the current picture style and jump
+  back to the selected image.
+- Paste several spell IDs together. Page through long ID lists and remove any individual ID.
+  Switching alerts clears unfinished ID input.
+- The cooldown picker supports long lists, spellbook drops, moving icons in either direction
+  and ten levels of undo per totem bar. Resetting the whole bar asks for confirmation.
+- Search alerts by name or spell ID and filter by enabled or disabled. Enter opens the first
+  match and Escape clears the filters. The sidebar now shows your scroll position.
+- Use the mouse wheel over a picture to flip through pages and update the enlarged preview.
+- The guided tour now covers the buff bar and raid shopping.
+- In raid shopping, hide items you have enough of with
+  “Only missing items”. Missing prices only count for items you still need.
+- Keep the existing Auctionator list when there is nothing to buy or an item cannot be exported.
+
 ## 2.79.13
 New: a window tells what is new
 - The first time you open the options after an update that brings something new, a small window

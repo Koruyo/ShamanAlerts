@@ -132,6 +132,7 @@ local function parseTable(text, position, depth)
 		if type(key) ~= "string" and type(key) ~= "number" then return nil, L["invalid key"] end
 		local value, after = parseValue(text, index, depth)
 		if value == nil then return nil, after end
+		if result[key] ~= nil then return nil, L["invalid key"] end
 		result[key] = value
 		if text:sub(after, after) ~= ";" then return nil, L["separator missing at position "] .. after end
 		index = after + 1
@@ -145,7 +146,8 @@ function parseValue(text, position, depth)
 	if text:sub(position, position + 3) == "true" then return true, position + 4 end
 	if text:sub(position, position + 4) == "false" then return false, position + 5 end
 	local number = text:match("^-?%d+%.?%d*[eE]?[-+]?%d*", position)
-	if number and tonumber(number) then return tonumber(number), position + #number end
+	local value = number and tonumber(number)
+	if value and math.abs(value) < math.huge then return value, position + #number end
 	return nil, L["unexpected character at position "] .. position
 end
 
@@ -190,7 +192,7 @@ end
 -- Lässt bei den eingebauten Alarmen und der Totem-Leiste weg, was der
 -- Voreinstellung entspricht.
 local function compact(snapshot)
-	local result = { alerts = {}, custom = snapshot.custom, font = snapshot.font, totems = {} }
+	local result = { alerts = {}, custom = snapshot.custom, font = snapshot.font, rotation = snapshot.rotation, totems = {} }
 	local builtIn = {}
 	for _, def in ipairs(ns.ALERT_DEFS) do
 		builtIn[def.key] = true
@@ -230,14 +232,36 @@ function P.Read(text)
 	local value, after = parseValue(raw, 1, 0)
 	if type(value) ~= "table" then return nil, L["The text is damaged ("] .. tostring(after) .. ")." end
 	if after ~= #raw + 1 then return nil, L["The text is damaged or was not copied completely."] end
-	if type(value.alerts) ~= "table" then return nil, L["There are no ShamanAlerts settings in it."] end
+	if type(value.alerts) ~= "table" or not next(value.alerts) then return nil, L["There are no ShamanAlerts settings in it."] end
+	if value.custom ~= nil then
+		local count = 0
+		if type(value.custom) ~= "table" then return nil, L["The text is damaged or was not copied completely."] end
+		for index in pairs(value.custom) do
+			if type(index) ~= "number" or index < 1 or index ~= math.floor(index) then
+				return nil, L["The text is damaged or was not copied completely."]
+			end
+			count = count + 1
+		end
+		if count > 40 then return nil, L["Text import supports up to 40 custom alerts. Nothing changed."] end
+		for index = 1, count do
+			if value.custom[index] == nil then return nil, L["The text is damaged or was not copied completely."] end
+		end
+	end
 	return value
+end
+
+local undo
+local function apply(snapshot, localProfile)
+	local before, previous = ns.takeSnapshot(), ns.db.profileName
+	local ok, reason = ns.applySnapshot(snapshot, localProfile)
+	if ok then undo = { snapshot = before, previous = previous } end
+	return ok, reason
 end
 
 function P.Import(text)
 	local snapshot, problem = P.Read(text)
 	if not snapshot then return false, problem end
-	local ok, reason = ns.applySnapshot(snapshot)
+	local ok, reason = apply(snapshot)
 	if not ok then return false, reason end
 	ns.db.profileName = nil
 	return true
@@ -255,7 +279,37 @@ end
 
 local function cleanName(name)
 	name = tostring(name or ""):gsub("[%c|]", ""):match("^%s*(.-)%s*$")
-	return name:sub(1, MAX_NAME)
+	return ns.shortName(name, MAX_NAME)
+end
+
+function P.ExistingName(name)
+	name = cleanName(name)
+	if store()[name] then return name end
+end
+
+function P.UndoInfo()
+	if not undo then return end
+	local question
+	if undo.name then
+		question = (undo.saved and L["Restore the previous version of %s?"] or L["Remove the newly saved profile %s?"]):format(undo.name)
+	else
+		question = L["Restore settings from before the last load or import? Later edits will be lost. Saved profiles stay."]
+	end
+	return question, undo
+end
+
+function P.Undo(expected)
+	if not undo or (expected and undo ~= expected) then return false, L["Nothing to undo."] end
+	local step = undo
+	if step.name then
+		store()[step.name] = step.saved
+	else
+		local ok, reason = ns.applySnapshot(step.snapshot, true)
+		if not ok then return false, reason end
+	end
+	ns.db.profileName = step.previous
+	undo = nil
+	return true, L["Last profile action undone."]
 end
 
 function P.List()
@@ -275,7 +329,9 @@ function P.Save(name)
 	local profiles = store()
 	if not profiles[name] and #P.List() >= MAX_PROFILES then return false, (L["More than %d profiles are not possible. Please delete one first."]):format(MAX_PROFILES) end
 	local existed = profiles[name] ~= nil
-	profiles[name] = ns.takeSnapshot()
+	local snapshot = ns.takeSnapshot()
+	undo = { name = name, saved = profiles[name], previous = ns.db.profileName }
+	profiles[name] = snapshot
 	ns.db.profileName = name
 	return true, existed and (L["Profile \"%s\" overwritten."]):format(name) or (L["Profile \"%s\" saved."]):format(name)
 end
@@ -284,7 +340,7 @@ function P.Load(name)
 	name = cleanName(name)
 	local saved = store()[name]
 	if type(saved) ~= "table" then return false, (L["There is no profile \"%s\"."]):format(name) end
-	local ok, reason = ns.applySnapshot(saved)
+	local ok, reason = apply(saved, true)
 	if not ok then return false, reason end
 	ns.db.profileName = name
 	return true, (L["Profile \"%s\" loaded."]):format(name)
@@ -294,6 +350,7 @@ function P.Delete(name)
 	name = cleanName(name)
 	local profiles = store()
 	if profiles[name] == nil then return false, (L["There is no profile \"%s\"."]):format(name) end
+	undo = { name = name, saved = profiles[name], previous = ns.db.profileName }
 	profiles[name] = nil
 	if ns.db.profileName == name then ns.db.profileName = nil end
 	return true, (L["Profile \"%s\" deleted."]):format(name)
@@ -306,7 +363,11 @@ ns.commands.profile = function(rest)
 	local run = (action == "save" or action == "speichern") and P.Save
 		or (action == "load" or action == "laden") and P.Load
 		or (action == "delete" or action == "löschen" or action == "loeschen") and P.Delete
-	if run then
+	if action == "undo" then
+		local _, message = P.Undo()
+		ns.msg(message)
+		if ns.RefreshOptions then ns.RefreshOptions(true) end
+	elseif run then
 		local _, message = run(name)
 		ns.msg(message)
 		if ns.RefreshOptions then ns.RefreshOptions(true) end

@@ -1,1 +1,1 @@
-Alerts around your character for Enhancement Shamans: Maelstrom Weapon, shocks, Stormstrike, shields and weapon enchants, plus a totem bar, supply warnings, custom alerts and profiles. Successor for all classes: ClassAlerts.
+Enhancement Shaman alerts for WoW Forever. Track Maelstrom, shocks and totems, create custom alerts and preview spell priorities. For all classes, see ClassAlerts.

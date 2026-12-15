@@ -16,7 +16,7 @@ local FRAME_NAME = "ShamanAlertsOptionsFrame"
 local WIDTH, HEIGHT = 1000, 720
 local SIDE_X, SIDE_W = 14, 200 -- Liste links
 local ROW_H, MAX_ROWS = 16, 30 -- zwei Zeilen weniger, seit die Buff-Leiste und der Raid-Einkauf eigene Seiten haben
-local LIST_TOP = -36
+local LIST_TOP = -54
 local CONTENT_X = SIDE_X + SIDE_W + 20 -- Seite rechts
 local CONTENT_W = WIDTH - CONTENT_X - 20
 local PAGE_H = HEIGHT - 38
@@ -994,12 +994,45 @@ local function textureEntry(key)
 	return key and (ns.TEXTURES[key] or sharedEntries[key]) or nil
 end
 
+-- Nur die offene Kategorie durchsuchen. Caches für zusätzliche Medien sind
+-- kurzlebig, weil andere Addons auch nach dem Login Bilder anmelden können.
+local function pictureKeys(category)
+	local query = browser.query
+	if not query or query == "" then return category.keys end
+	if not category.shared and browser.source == category and browser.lastQuery == query then
+		return browser.results
+	end
+	local keys = {}
+	local lower = strlower or string.lower
+	for _, key in ipairs(category.keys) do
+		local item = textureEntry(key)
+		if item then
+			local name = lower((item.name or "") .. " " .. key:gsub("_", " "))
+			if name:find(query, 1, true) or lower(key):find(query, 1, true) then
+				keys[#keys + 1] = key
+			end
+		end
+	end
+	if not category.shared then
+		browser.source, browser.lastQuery, browser.results = category, query, keys
+	end
+	return keys
+end
+
 local function pageCount(categoryIndex)
-	return math.max(1, math.ceil(#textureCategories()[categoryIndex].keys / PER_PAGE))
+	return math.max(1, math.ceil(#pictureKeys(textureCategories()[categoryIndex]) / PER_PAGE))
 end
 
 -- Kategorie und Seite aufschlagen, auf der die gewählte Textur liegt.
 local function locateSelection()
+	if browser.owner ~= selected or cur().display == "icon" then
+		browser.owner, browser.query = selected, ""
+		if browser.search then
+			browser.search:ClearFocus()
+			browser.search:SetText("")
+		end
+	end
+	if browser.query ~= "" then return end
 	refreshShared()
 	for categoryIndex, category in ipairs(textureCategories()) do
 		for position, key in ipairs(category.keys) do
@@ -1060,6 +1093,8 @@ local function hideZoom()
 end
 
 local function addTextureBrowser(parent, x, y)
+	local searchY = y
+	y = y - 28
 	local categoryButtons = {}
 	local categories = textureCategories()
 	local count = #categories
@@ -1122,7 +1157,7 @@ local function addTextureBrowser(parent, x, y)
 			ns.RefreshOptions()
 			changed()
 		end)
-		thumb:SetScript("OnEnter", function(self)
+		local function showThumb(self)
 			local preset = textureEntry(self.key)
 			showZoom(self)
 			if not (GameTooltip and preset) then return end
@@ -1130,6 +1165,17 @@ local function addTextureBrowser(parent, x, y)
 			GameTooltip:SetText(preset.name)
 			if sharedEntries[self.key] then GameTooltip:AddLine(self.key, 0.7, 0.7, 0.7, true) end
 			GameTooltip:Show()
+		end
+		thumb:SetScript("OnEnter", showThumb)
+		thumb:EnableMouseWheel(true)
+		thumb:SetScript("OnMouseWheel", function(self, delta)
+			local page = math.max(1, math.min(pageCount(browser.category), browser.page - delta))
+			if page == browser.page then return end
+			hideZoom()
+			hideTooltip()
+			browser.page = page
+			ns.RefreshOptions()
+			if self.key then showThumb(self) end
 		end)
 		thumb:SetScript("OnLeave", function()
 			hideZoom()
@@ -1155,18 +1201,53 @@ local function addTextureBrowser(parent, x, y)
 	local selection = addText(parent, "", nil, x + 140, navY - 5, BROWSER_W - 140)
 	previous.pager, following.pager = -1, 1
 	-- Ohne Bilder anderer Addons steht an Stelle des Rasters ein Hinweis.
-	local empty = addText(parent, L["No other addon offers pictures through LibSharedMedia. A picture of another addon can still be used: type its path into the custom path field."], nil, x + 2, gridY - 4, BROWSER_W - 4)
+	local empty = addText(parent, "", nil, x + 2, gridY - 4, BROWSER_W - 4)
 
 	local view = { thumbs = thumbs, empty = empty, regions = { previous, pageText, following, selection } }
+	local search = addEditBox(parent, 234, x, searchY, function() end)
+	browser.search = search
+	search.pictureSearch = true
+	search:SetMaxLetters(80)
+	local hint = addText(search, L["Find picture"], skin.font("GameFontDisableSmall"), 6, -4)
+	tip(search, L["Search this style by picture name or file name. Escape returns to the selected picture."], L["Find picture"])
+	local function backToSelection()
+		browser.query = ""
+		search:SetText("")
+		search:ClearFocus()
+		hint:Show()
+		locateSelection()
+		view.Refresh()
+	end
+	local reset = addButton(parent, L["Show selection"], BROWSER_W - 250, x + 250, searchY + 1, backToSelection)
+	view.regions[#view.regions + 1] = search
+	view.regions[#view.regions + 1] = reset
+	search:SetScript("OnEscapePressed", backToSelection)
+	search:SetScript("OnTextChanged", function(self)
+		local text = self:GetText() or ""
+		hint:SetShown(text == "")
+		local query = (strlower or string.lower)(text:match("^%s*(.-)%s*$"))
+		if browser.query == query then return end
+		browser.query, browser.page = query, 1
+		hideZoom()
+		view.Refresh()
+	end)
 	for _, button in ipairs(categoryButtons) do view.regions[#view.regions + 1] = button end
 	view.Refresh = function()
 		local settings = cur()
 		refreshShared()
-		local pages = pageCount(browser.category)
-		browser.page = math.min(math.max(1, browser.page), pages)
 		local category = textureCategories()[browser.category]
-		local keys = category.keys
-		empty:SetShown(category.shared and #keys == 0 and settings.display ~= "icon" or false)
+		local keys = pictureKeys(category)
+		local pages = math.max(1, math.ceil(#keys / PER_PAGE))
+		browser.page = math.min(math.max(1, browser.page), pages)
+		hint:SetShown((search:GetText() or "") == "")
+		if #keys == 0 then
+			if category.shared and #category.keys == 0 then
+				empty:SetText(L["No other addon offers pictures through LibSharedMedia. A picture of another addon can still be used: type its path into the custom path field."])
+			else
+				empty:SetText(L["No matching pictures in this style."])
+			end
+		end
+		empty:SetShown(#keys == 0 and settings.display ~= "icon")
 		local color = settings.color
 		for slot, thumb in ipairs(thumbs) do
 			local key = keys[(browser.page - 1) * PER_PAGE + slot]
@@ -1189,10 +1270,11 @@ local function addTextureBrowser(parent, x, y)
 		for index, button in ipairs(categoryButtons) do
 			markChosen(button, index == browser.category)
 		end
-		pageText:SetText((L["Page %d/%d"]):format(browser.page, pages))
+		pageText:SetText(#keys > 0 and (L["Page %d/%d"]):format(browser.page, pages) or "")
 		previous:SetEnabled(browser.page > 1)
 		following:SetEnabled(browser.page < pages)
 		local preset = textureEntry(settings.texture)
+		reset:SetEnabled(preset ~= nil or browser.query ~= "")
 		selection:SetText(L["Selected: "] .. (preset and preset.name or L["custom path"]))
 	end
 	widgets[#widgets + 1] = view
@@ -1314,6 +1396,7 @@ local TABS = {
 	{ key = "look", name = L["Graphics"] },
 	{ key = "layout", name = L["Layout"] },
 	{ key = "rules", name = L["Conditions"] },
+	{ key = "order", name = L["Rotation"] },
 	{ key = "sound", name = L["Sound"] },
 	{ key = "aura", name = L["Spell & aura"] },
 }
@@ -1407,7 +1490,11 @@ end
 
 -- Zeigt die gewählte Seite: die Alarme oder eine der übrigen Seiten.
 local function showPage(key)
-	if key then activePage = key end
+	if key then
+		if view.quick then view.quick:Hide() end
+		activePage = key
+		if view.search then view.search:ClearFocus() end
+	end
 	if not (frame and frame:IsShown()) then return end
 	if activePage == "totems" and not pages.totems then
 		if ns.Totems and ns.Totems.settings then
@@ -1420,7 +1507,13 @@ local function showPage(key)
 	for name, page in pairs(pages) do
 		if name ~= activePage then page:Hide() end
 	end
-	pages[activePage]:Show()
+	local page = pages[activePage]
+	-- Beim Klassenwechsel bleibt die Seite sichtbar, OnShow läuft dann nicht erneut.
+	if page.dockKey and page:IsShown() and (not page.docked or page.docked.host ~= page
+		or not page.docked:IsShown()) then
+		page:Hide()
+	end
+	page:Show()
 	-- Die verschiebbare Vorschau gehört zur Alarm-Seite.
 	ns.setMoving(activePage == "alerts" and selected or nil)
 	ns.RefreshOptions(true)
@@ -1428,16 +1521,41 @@ local function showPage(key)
 end
 
 -- Zeilen der Liste links: je Gruppe eine Überschrift, darunter ihre Alarme
+local function matchesAlert(alert, query)
+	if view.enabledOnly ~= nil and (not not alert.s.enabled) ~= view.enabledOnly then return false end
+	if query == "" then return true end
+	local id = tonumber(query)
+	if id then
+		if alert.s.spellIDs and alert.s.spellIDs[id] or alert.def.titleID == id then return true end
+		for _, cast in ipairs(alert.def.castIDs or {}) do if cast == id then return true end end
+	end
+	local function contains(text)
+		return type(text) == "string" and (strlower or string.lower)(text):find(query, 1, true)
+	end
+	if contains(alert.def.title) or contains(alert.s.auraName) or contains(alert.key) then return true end
+	for _, name in ipairs(alert.def.learnNames or {}) do if contains(name) then return true end end
+	return false
+end
+
 local function sidebarEntries()
 	local list = {}
+	local query = view.query or ""
 	for _, group in ipairs(ns.groupedAlerts()) do
-		list[#list + 1] = { header = group.name }
-		for _, alert in ipairs(group.alerts) do list[#list + 1] = { alert = alert } end
+		local first = true
+		for _, alert in ipairs(group.alerts) do
+			if matchesAlert(alert, query) then
+				if first then list[#list + 1] = { header = group.name } end
+				first = false
+				list[#list + 1] = { alert = alert }
+			end
+		end
 	end
 	return list
 end
 
 local function selectAlert(alert)
+	if view.quick then view.quick:Hide() end
+	if view.search then view.search:ClearFocus() end
 	selected = alert
 	activePage = "alerts"
 	-- Liste so weit rollen, dass der Alarm zu sehen ist, beim ersten einer
@@ -1542,7 +1660,16 @@ local function refreshSidebar()
 			row:Hide()
 		end
 	end
+	view.emptyList:SetShown(#list == 0)
 	view.scrollHint:SetShown(maxOffset > 0)
+	if maxOffset > 0 then
+		local height = ROW_H * MAX_ROWS
+		local thumb = math.max(12, height * MAX_ROWS / #list)
+		view.scrollHint:SetHeight(thumb)
+		view.scrollHint:ClearAllPoints()
+		view.scrollHint:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE_X + SIDE_W + 2,
+			LIST_TOP - (height - thumb) * view.offset / maxOffset)
+	end
 	for _, row in ipairs(view.pageRows) do
 		local chosen = activePage == row.page
 		row.mark:SetShown(chosen)
@@ -1580,12 +1707,9 @@ function tour.steps()
 	local list = {
 		{ title = L["Guided tour"],
 			text = L["This tour shows you the options window step by step. Next and Back take you through it, End tour closes it. It changes none of your settings. You can start it again at any time on the page Help & diagnostics."] },
-		{ title = L["Class"], rect = { SIDE_X - 9, 0, SIDE_W + 34, 25 }, go = alerts,
-			when = function() return view.classButton ~= nil end,
-			text = L["Here you choose whose alerts, supplies and cooldown bar the window shows. That way you can set up every class without logging over."] },
-		{ title = L["The alerts"], rect = { SIDE_X - 3, LIST_TOP + 3, SIDE_W + 6, MAX_ROWS * ROW_H + 6 }, go = alerts, when = hasAlerts,
-			text = L["On the left are the alerts of the class. A click opens an alert, a right click switches it on or off. The dot in front shows its state. The mouse wheel scrolls the list."] },
-		{ title = L["+ New alert"], rect = { SIDE_X - 3, listEnd - 15, SIDE_W + 6, 28 }, go = alerts,
+		{ title = L["The alerts"], rect = { SIDE_X - 3, LIST_TOP + 29, SIDE_W + 6, MAX_ROWS * ROW_H + 32 }, go = alerts, when = hasAlerts,
+			text = L["On the left are the alerts of the class. A click opens an alert, a right click switches it on or off. The dot in front shows its state. The mouse wheel scrolls the list."] .. "\n\n" .. L["Search by name or spell ID. Enter opens the first match. Escape clears the filters."] },
+		{ title = L["+ New alert"], rect = { SIDE_X - 3, listEnd + 3, SIDE_W - 76, 28 }, go = alerts,
 			text = L["Creates an alert of your own for any buff, debuff or spell. You choose its kind, its name and its looks."] },
 		{ title = L["The chosen alert"], rect = { CONTENT_X - 8, -27, CONTENT_W + 16, 62 }, go = alerts, when = hasAlerts,
 			text = L["At the top you see what the chosen alert does. The checkbox on the right switches it on or off; its settings are kept."] },
@@ -1605,6 +1729,8 @@ function tour.steps()
 	list[#list + 1] = { title = L["Test and reset"], rect = { CONTENT_X - 8, -(PAGE_H - 6), CONTENT_W + 16, 32 }, go = alerts, when = hasAlerts,
 		text = L["Test shows the alert for three seconds with its sound. Reset puts this one alert back to its defaults."] }
 	local pageTexts = {
+		buffs = L["A row of icons shows which raid consumables are missing on you and how long the others still last. A click takes what is missing. It is off from the start: /sha buffs."],
+		shopping = L["What the sim takes for your specialization, for the least gold: how many of each you need for a raid night, the prices from Auctionator, and where to get what is not sold. Under Supplies, or /sha shopping."],
 		totems = barText(L["On this page you set up the totem bar: which cooldowns it shows as icons, its size, its rows and where it stands. Click an icon to add or remove it; Preset fills in a suggestion."]),
 		supplies = L["Supplies: a big warning when water, potions, reagents or other things run low. Every warning starts switched off: tick the ones you want and click a name to set it up on the right."],
 		general = L["General: settings for all alerts together, such as fading out after combat, the hotkeys on the graphics and the font. The size and the look of this window are set here too."],
@@ -1719,6 +1845,182 @@ ns.tour = tour
 ns.StartTour = tour.start
 if ns.commands then ns.commands.tour = function() tour.start() end end
 
+function view.createSearch(window, listEnd)
+	view.scrollHint = window:CreateTexture(nil, "ARTWORK")
+	view.scrollHint:SetWidth(3)
+	view.scrollHint:SetColorTexture(skin.accent(0.75))
+	view.emptyList = addText(window, L["No matching alerts"], nil, SIDE_X + 4, LIST_TOP - 6, SIDE_W - 8)
+	local box = tip(addEditBox(window, SIDE_W - 36, SIDE_X, -28, function()
+		for _, entry in ipairs(sidebarEntries()) do
+			if entry.alert then selectAlert(entry.alert) break end
+		end
+	end), L["Search by name or spell ID. Enter opens the first match. Escape clears the filters."], L["Find alert"])
+	view.search = box
+	box:SetMaxLetters(80)
+	local hint = addText(box, L["Find alert"], skin.font("GameFontDisableSmall"), 6, -4)
+	local choices = { { 1, L["All"] }, { 2, L["On"] }, { 3, L["Off"] } }
+	local mode = 1
+	view.query = ""
+	local function filter(index)
+		mode = index
+		view.enabledOnly = nil
+		if index ~= 1 then view.enabledOnly = index == 2 end
+		view.filter:SetText(choices[index][2])
+		local label = view.filter.GetFontString and view.filter:GetFontString()
+		if index ~= 1 and label and label.IsTruncated and label:IsTruncated() then
+			view.filter:SetText(view.enabledOnly and L["Yes"] or L["No"])
+		end
+		view.offset = 0
+		refreshSidebar()
+	end
+	view.filter = tip(addButton(window, choices[1][2], 78, SIDE_X + SIDE_W - 78, listEnd,
+		function() filter(mode % 3 + 1) end), L["Show all alerts, only enabled alerts or only disabled alerts."], L["The alerts"])
+	addDropdown(view.filter, function() return choices end, function() return mode end, filter)
+	view.resetSearch = function()
+		view.query = ""
+		box:SetText("")
+		box:ClearFocus()
+		hint:Show()
+		filter(1)
+	end
+	box:SetScript("OnTextChanged", function(self)
+		local text = self:GetText() or ""
+		hint:SetShown(text == "")
+		view.query = (strlower or string.lower)(text:match("^%s*(.-)%s*$"))
+		view.offset = 0
+		refreshSidebar()
+	end)
+	box:SetScript("OnEscapePressed", view.resetSearch)
+	tip(addButton(window, "×", 24, SIDE_X + SIDE_W - 24, -27, view.resetSearch), L["Clear filters"])
+end
+
+-- Neue Alarme aus dem Zauberbuch oder einer gerade lesbaren Aura.
+-- Nur das Anlegen benutzt diese Auswahl. Danach ist es ein normaler eigener Alarm.
+function view.cursorSpell()
+	if not GetCursorInfo then return end
+	local ok, what, _, _, id = pcall(GetCursorInfo)
+	if not ok then return end
+	if what == "spell" and type(id) == "number" and not (issecretvalue and issecretvalue(id)) and id > 0 then return id end
+end
+
+function view.receiveSpell()
+	local id = view.cursorSpell()
+	if id then view.openQuick(id) end
+end
+
+function view.openQuick(id)
+	if not view.quick then
+		local box = CreateFrame("Frame", nil, frame)
+		box:Hide()
+		box:SetSize(474, 306)
+		box:SetPoint("CENTER", frame, "CENTER", 0, 0)
+		box:SetFrameLevel(frame:GetFrameLevel() + 100)
+		box:EnableMouse(true)
+		skin.window(box)
+		view.quick = box
+		box.heading = addText(box, "", skin.font("GameFontNormal"), 12, -6)
+		addText(box, L["Drag a spell here or enter its name or ID."], nil, 16, -38, 440)
+		local icon = box:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(44, 44)
+		icon:SetPoint("TOPLEFT", box, "TOPLEFT", 16, -60)
+		local status = addText(box, "", nil, 72, -88, 380)
+		local function resolve()
+			local input = (box.input:GetText() or ""):match("^%s*(.-)%s*$")
+			local spell = box.live
+			if spell and input ~= tostring(spell.id) then box.live, spell = nil, nil end
+			if not spell then spell = ns.quickSpell(input) end
+			box.spell = spell
+			icon:SetTexture(spell and spell.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+			status:SetText(spell and (spell.name .. "  ·  " .. spell.id) or (input == "" and "" or L["Spell not found. Try its ID."]))
+			box.create:SetEnabled(spell ~= nil)
+		end
+		local function choose(index)
+			box.index = index
+			local rule = ns.quickRules[index]
+			box.rule:SetText(rule.label)
+			box.stacks:SetShown(rule.kind == "stacks")
+			box.stacks.label:SetShown(rule.kind == "stacks")
+			box.stacks:Refresh()
+			box.sound.label:SetText(L["Sound"] .. " – " .. rule.event)
+		end
+		box.input = addEditBox(box, 202, 68, -60, resolve)
+		box.input:SetMaxLetters(100)
+		box.input:SetScript("OnTextChanged", resolve)
+		box.input:SetScript("OnEscapePressed", function() box:Hide() end)
+		local function drop()
+			local spellID = view.cursorSpell()
+			if spellID then
+				box.live = nil
+				box.input:SetText(tostring(spellID))
+				resolve()
+				if box.spell and ClearCursor then ClearCursor() end
+			end
+		end
+		box.input:SetScript("OnReceiveDrag", drop)
+		box.input:SetScript("OnMouseDown", drop)
+		box:SetScript("OnReceiveDrag", drop)
+		box.scan = addButton(box, L["Current auras"], 166, 292, -60, function(self)
+			local entries = ns.quickAuras()
+			if not entries or #entries == 0 then
+				ns.msg(entries and L["No readable auras found."] or L["Auras are restricted right now (combat). Please scan out of combat."])
+				return
+			end
+			local rows = {}
+			for _, entry in ipairs(entries) do
+				local label = ns.quickRules[entry.rule].label
+				rows[#rows + 1] = { text = label .. " · " .. entry.name .. " (" .. entry.id .. ")", pick = function()
+					if not box:IsShown() then return end
+					box.live = entry
+					choose(entry.rule)
+					box.input:SetText(tostring(entry.id))
+					resolve()
+				end }
+			end
+			skin.showMenu(self, rows)
+		end)
+		box.rule = addButton(box, "", 442, 16, -124, function() choose(box.index % #ns.quickRules + 1) end)
+		addDropdown(box.rule, function()
+			local list = {}
+			for index, rule in ipairs(ns.quickRules) do list[index] = { index, rule.label } end
+			return list
+		end, function() return box.index end, choose)
+		local keep = sink
+		sink = { list = {}, changed = function() end }
+		box.stacks = addSlider(box, "QuickStacks", L["Appears from stacks"], 278, -182, 1, 10, 1,
+			tostring, function() return box.threshold end, function(value) box.threshold = value end)
+		box.sound = addCheck(box, "", 14, -154, function() return false end, function() end)
+		box.combat = addCheck(box, L["Show in combat only"], 14, -180, function() return false end, function() end)
+		sink = keep
+		addText(box, L["You can change the icon, sound and conditions afterwards."], skin.font("GameFontDisableSmall"), 16, -219, 440)
+		box.create = addButton(box, L["+ New alert"], 198, 16, -266, function()
+			if not box.spell then return end
+			local alert = ns.quickAlert(box.spell, box.index, box.sound:GetChecked(), box.combat:GetChecked(), box.threshold)
+			if alert then
+				box:Hide()
+				ns.SelectAlert(alert, "look")
+			end
+		end)
+		addButton(box, L["Close"], 128, 330, -266, function() box:Hide() end)
+		box:SetScript("OnHide", function()
+			box.input:ClearFocus()
+			if skin.menu then skin.menu:Hide() end
+		end)
+		box.choose, box.resolve = choose, resolve
+	end
+	local box = view.quick
+	box.live = nil
+	box.heading:SetText(L["New from spell"])
+	box.sound:SetChecked(false)
+	box.combat:SetChecked(false)
+	box.threshold = 3
+	box.choose(id and 2 or 1)
+	box.input:SetText(id and tostring(id) or "")
+	box.resolve()
+	box:Show()
+	if not id then box.input:SetFocus() end
+	if id and box.spell and ClearCursor then ClearCursor() end
+end
+
 local function createFrame()
 	skin.modern = ns.db ~= nil and ns.db.optionsStyle == "modern"
 	if skin.modern then skin.readTheme() end
@@ -1818,7 +2120,8 @@ local function createFrame()
 
 	-- Tooltip einer Alarmzeile: Name, Zustand und der Hinweis auf den Rechtsklick
 	local function showRowTip(self)
-		if not (GameTooltip and self.alert) then return end
+		if not GameTooltip then return end
+		if not self.alert then hideTooltip() return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(self.alert.def.title, 1, 0.82, 0)
 		GameTooltip:AddLine(STATE_TEXT[self.state] or "", 1, 1, 1, true)
@@ -1836,7 +2139,8 @@ local function createFrame()
 				ns.updateEngineSounds()
 				changed()
 				ns.RefreshOptions()
-				if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then showRowTip(self) end
+				if not self.alert then hideTooltip()
+				elseif GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then showRowTip(self) end
 				return
 			end
 			selectAlert(self.alert)
@@ -1846,19 +2150,22 @@ local function createFrame()
 		row:SetScript("OnLeave", hideTooltip)
 		-- Mausrad: bei mehr Alarmen, als Zeilen da sind, durch die Liste rollen
 		if row.EnableMouseWheel then row:EnableMouseWheel(true) end
-		row:SetScript("OnMouseWheel", function(_, delta)
+		row:SetScript("OnMouseWheel", function(self, delta)
 			view.offset = (view.offset or 0) - (delta or 0)
 			refreshSidebar()
+			showRowTip(self)
 		end)
 		view.rows[index] = row
 	end
 	local listEnd = LIST_TOP - MAX_ROWS * ROW_H
-	view.scrollHint = addText(window, L["Mouse wheel: more alerts"], skin.font("GameFontDisableSmall"), SIDE_X + 6, listEnd - 2)
-	tip(addButton(window, L["+ New alert"], SIDE_W, SIDE_X, listEnd - 18, function() ns.commands.new("") end),
+	view.createSearch(window, listEnd)
+	view.newAlert = tip(addButton(window, L["+ New alert"], SIDE_W - 82, SIDE_X, listEnd, function() ns.commands.new("") end),
 		L["Creates your own alert for any buff, debuff or spell. Kind, name and looks are set on the right afterwards."])
 
+	view.newAlert:SetScript("OnReceiveDrag", view.receiveSpell)
+
 	-- Die übrigen Seiten stehen unter einer Überschrift, die wie die der Gruppen aussieht.
-	local pagesHeading = addRow(window, listEnd - 44, function() end)
+	local pagesHeading = addRow(window, listEnd - 26, function() end)
 	pagesHeading.heading:SetText(L["More pages"])
 	pagesHeading.heading:Show()
 	pagesHeading.rule:Show()
@@ -1868,7 +2175,7 @@ local function createFrame()
 	pagesHeading:EnableMouse(false)
 	view.pageRows = {}
 	for index, page in ipairs(PAGES) do
-		local row = addRow(window, listEnd - 64 - (index - 1) * ROW_H, function(self) showPage(self.page) end)
+		local row = addRow(window, listEnd - 46 - (index - 1) * ROW_H, function(self) showPage(self.page) end)
 		row.page = page.key
 		row.dot:Hide()
 		row.label:SetText(page.name)
@@ -2079,6 +2386,26 @@ local function createFrame()
 	iconBox.Refresh = function(self) self:SetText(tostring(cur().iconSpell or "")) end
 	widgets[#widgets + 1] = iconBox
 
+	do
+		addText(look, L["Short label on the picture (optional)"], nil, 0, -324, 292)
+		local caption = addEditBox(look, 284, 0, -346, function(_, text)
+			cur().caption = text
+			changed()
+		end)
+		caption:SetMaxLetters(32)
+		caption.field = "caption"
+		caption.Refresh = function(self)
+			if self.alert == selected and self.HasFocus and self:HasFocus() then return end
+			self.alert = selected
+			self:SetText(cur().caption or "")
+		end
+		caption:SetScript("OnEscapePressed", function(self)
+			self:SetText(cur().caption or "")
+			self:ClearFocus()
+		end)
+		widgets[#widgets + 1] = caption
+	end
+
 	-- Blendet je nach Darstellung die eine oder die andere Gruppe ein.
 	local displayToggle = {}
 	displayToggle.Refresh = function()
@@ -2268,7 +2595,13 @@ local function createFrame()
 	local rules = tabFrames.rules
 	local left = newFlow(rules, 0, 356)
 	local right = newFlow(rules, 390, 356)
-	view.flows = { left, right }
+	local rota = { tab = tabFrames.order }
+	rota.left = newFlow(rota.tab, 0, 356)
+	rota.right = newFlow(rota.tab, 390, 356)
+	rota.left:section(L["Priority"])
+	rota.right:section(L["Other spells and the fight"])
+	view.flows = { left, right, rota.left, rota.right }
+
 	local CHECK, SLIDER, RISE = 24, 46, 20 -- Zeilenhöhen; Regler tragen ihre Beschriftung darüber
 
 	-- Links oben: wann der Alarm überhaupt erscheint -----------------------------
@@ -2669,6 +3002,10 @@ local function createFrame()
 			return selected.def.kind == "missing" and (cur().refresh or 0) > 0
 		end
 	-- Vorrang: hinter welchem Alarm dieser zurücksteht
+	function rota.ruleLabel(field, key, title)
+		if key ~= "" and ns.rotationConflict(selected, field, key) then return "|cffffa237!|r " .. title end
+		return title
+	end
 	local function yieldChoices()
 		local list = { "" }
 		for _, alert in ipairs(ns.sortedAlerts()) do
@@ -2687,7 +3024,11 @@ local function createFrame()
 	end), L["While the chosen other alert wants to show something, this one stays invisible."], L["Priority"])
 	yieldButton.Refresh = function(self)
 		local partner = ns.alerts[cur().yieldTo or ""]
-		self:SetText(L["Stands behind: "] .. (partner and partner.def.title or L["(none)"]))
+		local key = cur().yieldTo or ""
+		local warning = key ~= "" and ns.rotationConflict(selected, "yieldTo", key)
+		self.tipBody = L["While the chosen other alert wants to show something, this one stays invisible."]
+			.. (warning and ("\n\n|cffffa237" .. warning .. "|r") or "")
+		self:SetText(rota.ruleLabel("yieldTo", key, L["Stands behind: "] .. (partner and partner.def.title or (key ~= "" and key or L["(none)"]))))
 	end
 	yieldButton.kind = "ready"
 	widgets[#widgets + 1] = yieldButton
@@ -2696,7 +3037,7 @@ local function createFrame()
 		local list = {}
 		for _, key in ipairs(yieldChoices()) do
 			local partner = ns.alerts[key]
-			list[#list + 1] = { key, partner and partner.def.title or L["(none)"] }
+			list[#list + 1] = { key, rota.ruleLabel("yieldTo", key, partner and partner.def.title or L["(none)"]) }
 		end
 		return list
 	end, function() return cur().yieldTo or "" end,
@@ -2712,31 +3053,134 @@ local function createFrame()
 			cur().castFirst = value
 			changed()
 		end, "ready"), L["While your target casts something that can be interrupted and this spell is ready, this alert is shown, and the alerts it otherwise stands behind stay hidden."]), CHECK)
-	-- Rangfolge: nur zum Nachlesen, geändert wird sie mit /sha set <alarm> behind ...
-	local function behindNames()
-		local names = {}
-		for key in tostring(cur().behind or ""):gmatch("[^,%s]+") do
-			local other = ns.alerts[key]
-			if other then names[#names + 1] = other.def.title end
+	local function keyList(field)
+		local keys = {}
+		for key in tostring(cur()[field] or ""):gmatch("[^,%s]+") do keys[#keys + 1] = key end
+		return keys
+	end
+	local function addAlertPicker(field, label, body, allowed)
+		local function choose(value)
+			cur()[field] = ns.referenceList(value)
+			ns.RefreshOptions()
+			changed()
 		end
-		return names
+		local function toggle(wanted)
+			local keys, found = {}, false
+			for _, key in ipairs(keyList(field)) do
+				if key == wanted then found = true else keys[#keys + 1] = key end
+			end
+			if not found then keys[#keys + 1] = wanted end
+			choose(table.concat(keys, ","))
+		end
+		local button = tip(addButton(rota.tab, "", 350, 0, 0, function(self)
+			pcall(skin.contextMenu, self, function(_, root)
+				if root.SetScrollMode then root:SetScrollMode(360) end
+				root:CreateRadio(L["(nothing chosen)"], function() return #keyList(field) == 0 end, function() choose("") end)
+				local preset = selected.def.defaults[field] or ""
+				if preset ~= "" then
+					root:CreateRadio(L["Preset"], function() return cur()[field] == preset end, function() choose(preset) end)
+				end
+				local listed = {}
+				for _, alert in ipairs(ns.sortedAlerts()) do
+					if alert ~= selected and allowed(alert) then
+						listed[alert.key] = true
+						root:CreateRadio(rota.ruleLabel(field, alert.key, alert.def.title), function()
+							for _, key in ipairs(keyList(field)) do
+								if key == alert.key then return true end
+							end
+							return false
+						end, function() toggle(alert.key) end)
+					end
+				end
+				-- Verwaiste Verweise aus älteren Profilen einzeln abwählbar halten.
+				for _, key in ipairs(keyList(field)) do
+					if not listed[key] then
+						listed[key] = true
+						root:CreateRadio("|cffffa237!|r " .. (ns.alertSpellName(key) or key), function() return true end, function() toggle(key) end)
+					end
+				end
+			end)
+		end), body, label)
+		button.Refresh = function(self)
+			local names, warnings = {}, {}
+			for _, key in ipairs(keyList(field)) do
+				names[#names + 1] = ns.alertSpellName(key) or key
+				local warning = ns.rotationConflict(selected, field, key)
+				if warning then warnings[#warnings + 1] = warning end
+			end
+			local text = #names == 0 and L["(nothing chosen)"] or table.concat(names, ", ")
+			self.tipBody = body .. (#names > 0 and ("\n\n" .. table.concat(names, "\n")) or "")
+			if #text > 30 then text = (L["%d alerts"]):format(#names) end
+			if #warnings > 0 then
+				self.tipBody = self.tipBody .. "\n\n|cffffa237" .. table.concat(warnings, "\n") .. "|r"
+			end
+			self:SetText((#warnings > 0 and "|cffffa237!|r " or "") .. label .. ": " .. text)
+		end
+		button.alertPicker = field
+		button.Toggle = function(_, key) toggle(key) end
+		widgets[#widgets + 1] = button
+		return button
 	end
-	local behindText = addText(rules, "", skin.font("GameFontHighlightSmall"), 0, 0, 350)
-	behindText.visibleIf = function() return selected.def.kind ~= "stacks" and #behindNames() > 0 end
-	behindText.Refresh = function(self)
-		self:SetText(L["Order: while one of these alerts shows something, this one steps back: "] .. table.concat(behindNames(), ", ") .. ".")
-	end
-	widgets[#widgets + 1] = behindText
-	right:add(behindText, 44, 0, 6)
+	local function ordered() return ns.canLead(selected) end
+	local function readyOnly() return selected.def.kind == "ready" end
+	-- Rangfolge: hinter diesen Alarmen tritt der Alarm zurück
+	local behindPicker = addAlertPicker("behind", L["Steps back behind"],
+		L["While one of the chosen alerts shows something, this one steps back: it fades or disappears, see the slider below. That gives a priority, for example Stormstrike before Earth Shock. Only alerts the addon switches itself can be chosen."], ns.canLead)
+	behindPicker.visibleIf = ordered
+	rota.left:add(behindPicker, 28, 0, 4)
 	-- wie deutlich ein zurückstehender Alarm noch zu sehen ist: ein Wert für alle Alarme
-	local behindSlider = tip(addSlider(rules, "BehindAlpha", L["Opacity while it steps back"], 0, 0, 0, 80, 5,
+	local behindSlider = tip(addSlider(rota.tab, "BehindAlpha", L["Opacity while it steps back"], 0, 0, 0, 80, 5,
 		function(value) return value == 0 and L["(invisible)"] or ("%d %%"):format(value) end,
 		function() return math.floor((ns.db.behindAlpha or 0) * 100 + 0.5) end,
 		function(value) ns.setBehindAlpha(value / 100) end),
 		L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."])
-	behindSlider.visibleIf = behindText.visibleIf
-	right:add(behindSlider, SLIDER, 4, RISE)
-
+	behindSlider.visibleIf = function() return ordered() and #keyList("behind") > 0 end
+	rota.left:add(behindSlider, SLIDER, 4, RISE)
+	do
+		local help = L["In combat with a hostile target, show up to three current choices in priority order. Gold marks the first. Rechecks after each action. Hidden procs and future resources cannot be predicted."]
+		-- Globale Regler: keinen Neuaufbau des gewählten Alarms auslösen.
+		local previous = sink.changed
+		sink.changed = function()
+			if InCombatLockdown() or ns.db.rotationCount == 0 then ns.updateConditions()
+			else ns.testRotation() end
+		end
+		local count = tip(addSlider(rota.tab, "RotationCount", L["Rotation preview"], 0, 0, 0, 3, 1,
+			function(n) return n == 0 and L["Off"] or tostring(n) end,
+			function() return ns.db.rotationCount end,
+			function(n) ns.db.rotationCount = n; if n == 0 then ns.state.rotationTest = nil end end), help)
+		local size = tip(addSlider(rota.tab, "RotationScale", L["Size"], 0, 0, 50, 200, 5,
+			function(n) return n .. " %" end, function() return ns.db.rotationScale end,
+			function(n) ns.db.rotationScale = n end), help)
+		local x = tip(addSlider(rota.tab, "RotationX", L["Left and right"], 0, 0, -600, 600, 5,
+			tostring, function() return ns.db.rotationX end,
+			function(n) ns.db.rotationX = n end), help)
+		local y = tip(addSlider(rota.tab, "RotationY", L["Preview height"], 0, 0, -450, 450, 5,
+			tostring, function() return ns.db.rotationY end,
+			function(n) ns.db.rotationY = n end), help)
+		sink.changed = previous
+		rota.left:row({ count, size }, SLIDER, { 4, 190 }, RISE)
+		rota.left:row({ x, y }, SLIDER, { 4, 190 }, RISE)
+		local test = tip(addButton(rota.tab, L["Test rotation"], 170, 0, 0, ns.testRotation),
+			L["Outside combat, show sample spells for the selected class for five seconds, even if the preview is off."])
+		local reset = tip(addButton(rota.tab, L["Reset layout"], 170, 0, 0, function()
+			ns.loadRotation({ rotationCount = ns.db.rotationCount })
+			ns.RefreshOptions()
+			if InCombatLockdown() then ns.updateConditions() else ns.testRotation() end
+		end), L["Restore the size and position of the rotation preview."])
+		test.rotationTest, reset.rotationReset = true, true
+		widgets[#widgets + 1] = test
+		widgets[#widgets + 1] = reset
+		rota.left:row({ test, reset }, 28, { 4, 190 }, 0)
+	end
+	-- Bedingungen an die Zauber anderer Alarme
+	local coolingPicker = addAlertPicker("whileCooling", L["Only while not ready"],
+		L["The alert only shows while none of the chosen spells is ready and usable: first those, then this one. The hunter's melee weave uses it: walk in only once Aimed Shot and Arcane Shot are on cooldown."], function(alert) return alert.def.kind == "ready" end)
+	coolingPicker.visibleIf = readyOnly
+	rota.right:add(coolingPicker, 28, 0, 4)
+	local readyPicker = addAlertPicker("whileReady", L["Only while ready"],
+		L["The alert only shows while all chosen spells are ready: for a spell you only use together with another, like Divine Favor right before Holy Shock."], function(alert) return alert.def.kind == "ready" end)
+	readyPicker.visibleIf = readyOnly
+	rota.right:add(readyPicker, 28, 0, 4)
 	-- Rechts unten: nur zeigen, solange einer der angehakten Talentbäume die meisten Punkte hat
 	right:section(L["Specialization"])
 	for index, key in ipairs(ns.SPECS) do
@@ -2856,12 +3300,12 @@ local function createFrame()
 	local function addID(box)
 		local text = (box:GetText() or ""):match("^%s*(.-)%s*$")
 		if text == "" then return end
-		ns.commands.id(selected.key .. " " .. text)
-		box:SetText("")
+		if ns.commands.id(selected.key .. " " .. text) then box:SetText("") end
 	end
-	local idBox = addEditBox(aura, 70, 286, -26, function(self) addID(self) end)
+	local idBox = tip(addEditBox(aura, 254, 286, -26, function(self) addID(self) end),
+		L["Enter one or more spell IDs separated by commas or spaces."], L["Spell IDs: "])
 	idBox.field = "id"
-	inAuraSection(addButton(aura, "+", 24, 370, -25, function() addID(idBox) end))
+	inAuraSection(addButton(aura, "+", 24, 554, -25, function() addID(idBox) end))
 	inAuraSection(tip(addButton(aura, L["List auras"], 130, CONTENT_W - 130, -25, function() ns.commands.scan() end),
 		L["Writes your buffs and your debuffs on the target with their IDs into the chat. This only works out of combat."]))
 
@@ -2869,6 +3313,17 @@ local function createFrame()
 	local ids = addText(aura, "", skin.font("GameFontDisableSmall"), 0, -60, 620)
 	local CHIP_W, CHIP_X, CHIPS_PER_ROW, CHIP_ROWS = 72, 96, 7, 2
 	local chips = {}
+	ids.page = 1
+	ids.previous = addButton(aura, "<", 26, 610, -64, function()
+		ids.page = ids.page - 1
+		ids:Refresh()
+	end)
+	ids.next = addButton(aura, ">", 26, 710, -64, function()
+		ids.page = ids.page + 1
+		ids:Refresh()
+	end)
+	ids.counter = addText(aura, "", nil, 646, -69, 60)
+	ids.next.idNext, ids.previous.idPrevious = true, true
 	local function spellName(id)
 		local lookup = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
 		if not lookup then return nil end
@@ -2894,27 +3349,32 @@ local function createFrame()
 		chips[index] = chip -- sichtbar macht sie ids.Refresh, nicht der Abschnitt
 	end
 	ids.Refresh = function(self)
+		if self.owner ~= selected then
+			self.owner, self.page = selected, 1
+			idBox:SetText("")
+			idBox:ClearFocus()
+		end
 		local list = ns.sortedSpellIDs(selected)
-		local shown = 0
+		local pages = math.max(1, math.ceil(#list / #chips))
+		self.page = math.min(math.max(1, self.page), pages)
+		self.previous:SetShown(pages > 1)
+		self.next:SetShown(pages > 1)
+		self.counter:SetShown(pages > 1)
+		self.previous:SetEnabled(self.page > 1)
+		self.next:SetEnabled(self.page < pages)
+		self.counter:SetText(self.page .. " / " .. pages)
 		if selected.def.kind == "ready" and #list == 0 then
 			self:SetText(L["Enter the name of the spell above. It must be in your spellbook."])
 		elseif #list == 0 then
 			self:SetText(L["No aura ID known yet. The alert only appears once you have had the aura out of combat or enter an ID."])
 		else
 			self:SetText(selected.def.kind == "ready" and L["Spell IDs: "] or L["Tracked IDs: "])
-			shown = math.min(#list, #chips)
 		end
-		local weapon = selected.def.kind == "weapon"
 		for index, chip in ipairs(chips) do
-			local id = index <= shown and list[index] or nil
-			if id and index == #chips and #list > #chips then
-				chip.spellID = nil
-				chip:SetText("+" .. (#list - #chips + 1))
-			else
-				chip.spellID = id
-				chip:SetText(id and (id .. " x") or "")
-			end
-			chip:SetShown(id ~= nil and not weapon)
+			local id = list[(self.page - 1) * #chips + index]
+			chip.spellID = id
+			chip:SetText(id and (id .. " x") or "")
+			chip:SetShown(id ~= nil)
 		end
 	end
 	widgets[#widgets + 1] = ids
@@ -2932,7 +3392,17 @@ local function createFrame()
 		ns.afterChange(selected)
 	end)
 	titleBox.field = "title"
-	titleBox.Refresh = function(self) self:SetText(selected.def.title) end
+	titleBox.Refresh = function(self)
+		if self.owner ~= selected then
+			self.owner = selected
+			self:ClearFocus()
+		elseif self.HasFocus and self:HasFocus() then return end
+		self:SetText(selected.def.title)
+	end
+	titleBox:SetScript("OnEscapePressed", function(self)
+		self:ClearFocus()
+		self:SetText(selected.def.title)
+	end)
 	widgets[#widgets + 1] = titleBox
 	local function nextOf(list, current)
 		for index, value in ipairs(list) do
@@ -2965,6 +3435,9 @@ local function createFrame()
 		return not spec.harmful and "buff" or (spec.mine and "mine" or "debuff")
 	end
 
+	view.newSpell = tip(addButton(page, L["New from spell"], 202, 216, -PAGE_H + 30, function() view.openQuick() end),
+		L["Drag a spell here or enter its name or ID."])
+	view.newSpell:SetScript("OnReceiveDrag", view.receiveSpell)
 	-- Fußzeile der Alarm-Seite
 	tip(addButton(page, L["Test"], 100, 0, -PAGE_H + 30, function() ns.commands.test(selected.key) end),
 		L["Shows the alert in its place for three seconds and plays its sound."])
@@ -2981,6 +3454,9 @@ local function createFrame()
 
 	local customGroup = {
 		customHeader, customHeader.line, titleLabel, titleBox, deleteButton,
+		tip(addButton(aura, L["Duplicate alert"], 190, 304, -142, function()
+			ns.duplicateAlert(selected)
+		end), L["Creates a disabled copy with its own position. Edit the copy before enabling it."]),
 		tip(customButton(0, 200, function() return L["Kind: "] .. ns.KIND_NAMES[selected.def.kind] end,
 			function() ns.FIELDS.kind(selected, nextOf(ns.CUSTOM_KINDS, selected.def.kind)) end,
 			choicesOf(ns.CUSTOM_KINDS, ns.KIND_NAMES),
@@ -3011,6 +3487,12 @@ local function createFrame()
 	auraToggle.Refresh = function()
 		local usesAura = selected.def.kind ~= "weapon" and selected.def.kind ~= "totem" and not selected.def.anyAura
 		for _, region in ipairs(auraSection) do region:SetShown(usesAura) end
+		if not usesAura then
+			for _, chip in ipairs(chips) do chip:Hide() end
+			ids.previous:Hide()
+			ids.next:Hide()
+			ids.counter:Hide()
+		end
 		auraNote:SetText(selected.def.anyAura and selected.def.unit ~= "target" and L["The game itself picks every poison and disease on you that you can cure. This alert needs no aura ID."]
 			or selected.def.kind == "totem" and L["This alert checks your totems directly and needs no aura."]
 			or selected.def.anyAura and L["The game itself shows every buff on the target that you can purge. This alert needs no aura ID."]
@@ -3905,6 +4387,11 @@ local function createFrame()
 		pickProfile:SetEnabled(#names > 0)
 		loadProfile:SetEnabled(chosenProfile ~= nil)
 		deleteProfile:SetEnabled(chosenProfile ~= nil)
+		if view.profileButtons then
+			local question = ns.Profiles.UndoInfo()
+			view.profileButtons.undo:SetEnabled(question ~= nil)
+			view.profileButtons.undo.tipBody = question or L["Nothing to undo."]
+		end
 	end
 	local function report(note, ok, message)
 		note:SetText(message or "")
@@ -3915,9 +4402,16 @@ local function createFrame()
 	local nameBox
 	local function saveProfile()
 		local name = (nameBox:GetText() or ""):match("^%s*(.-)%s*$")
-		local ok, message = ns.Profiles.Save(name)
-		if ok then chosenProfile = ns.Profiles.Current() end
-		report(profileNote, ok, message)
+		local function save()
+			local ok, message = ns.Profiles.Save(name)
+			if ok then
+				chosenProfile = ns.Profiles.Current()
+				nameBox:SetText(chosenProfile)
+			end
+			report(profileNote, ok, message)
+		end
+		local existing = ns.Profiles.ExistingName(name)
+		if existing then confirm(L["Overwrite profile %s?"]:format(existing), save) else save() end
 	end
 	nameBox = addEditBox(prof, 200, 44, -118, saveProfile)
 	view.profileName = nameBox
@@ -3932,8 +4426,9 @@ local function createFrame()
 		refreshProfiles()
 	end
 	pickProfile = tip(addButton(prof, "", 250, 0, -150, function(self)
-		if not (MenuUtil and MenuUtil.CreateContextMenu) then return stepProfile() end
+		if not skin.modern and not (MenuUtil and MenuUtil.CreateContextMenu) then return stepProfile() end
 		local ok = pcall(skin.contextMenu, self, function(_, root)
+			if root.SetScrollMode then root:SetScrollMode(360) end
 			for _, name in ipairs(ns.Profiles.List()) do
 				root:CreateRadio(name,
 					function() return chosenProfile == name end,
@@ -3958,6 +4453,15 @@ local function createFrame()
 		end)
 	end), L["Deletes the chosen profile. The current settings stay as they are."])
 	view.profileButtons = { pick = pickProfile, load = loadProfile, delete = deleteProfile }
+	view.profileButtons.undo = tip(addButton(prof, L["Undo"], 150, 494, -150, function()
+		local question, step = ns.Profiles.UndoInfo()
+		if not question then return end
+		confirm(question, function()
+			local ok, message = ns.Profiles.Undo(step)
+			if ok then chosenProfile = ns.Profiles.Current() or step.name end
+			report(profileNote, ok, message)
+		end)
+	end), L["Nothing to undo."])
 	skin.asDropdown(pickProfile)
 	view.profileNote = profileNote
 
@@ -3990,6 +4494,9 @@ local function createFrame()
 		exchange:SetText(text)
 		exchange:SetFocus()
 		if exchange.HighlightText then exchange:HighlightText() end
+		if #ns.db.custom > 40 then
+			return report(exchangeNote, false, L["Over 40 custom alerts. Save a local profile to keep them all."])
+		end
 		report(exchangeNote, true, (L["Export done, %d characters. The text is selected: Ctrl+C copies it."]):format(#text))
 	end
 	view.exportNow = exportNow
@@ -4015,6 +4522,7 @@ local function createFrame()
 		showPage()
 	end)
 	window:SetScript("OnHide", function()
+		if view.quick then view.quick:Hide() end
 		tour.stop()
 		if skin.menu then skin.menu:Hide() end
 		ns.setMoving(nil)
@@ -4078,6 +4586,7 @@ end
 
 -- Wählt einen Alarm im Fenster aus, zum Beispiel nach dem Anlegen oder Löschen.
 function ns.SelectAlert(alert, tab)
+	if view.resetSearch and (view.query ~= "" or view.enabledOnly ~= nil) then view.resetSearch() end
 	if tab then activeTab = tab end -- ein neuer eigener Alarm braucht zuerst seinen Zauber
 	if selected ~= nil or frame then selectAlert(alert) end
 end
@@ -4220,9 +4729,11 @@ function createTotemFrame(parent)
 	end
 	totemWidgets[#totemWidgets + 1] = position
 
-	addButton(window, L["Reset"], 120, 16, -492, function()
-		totems.Reset()
-		ns.RefreshTotemOptions()
+	local resetBar = addButton(window, L["Reset"], 120, 16, -492, function()
+		confirm(L["Reset the entire bar for %s, including its spells and position?"]:format(L["Totem bar"]), function()
+			totems.Reset()
+			ns.RefreshTotemOptions()
+		end)
 	end)
 
 	-- Rechte Spalte: Abklingzeiten wichtiger Totems als Symbole an der Leiste
@@ -4297,13 +4808,31 @@ function createTotemFrame(parent)
 	picker:SetPoint("TOPLEFT", window, "TOPLEFT", COLUMN + 4, -346)
 	picker:SetSize(316, PICK)
 	picker.buttons = {}
+	local perPage = PICK_COLUMNS * 3
+	picker.page = 1
+	local function turnPage(delta)
+		picker.page = picker.page + delta
+		picker:Refresh()
+	end
+	picker.previous = addButton(window, "<", 28, 0, 0, function() turnPage(-1) end)
+	picker.next = addButton(window, ">", 28, 0, 0, function() turnPage(1) end)
+	picker.counter = addText(window, "", nil, 0, 0)
+	picker.previous:ClearAllPoints()
+	picker.next:ClearAllPoints()
+	picker.counter:ClearAllPoints()
+	picker.previous:SetPoint("TOPLEFT", picker, "BOTTOMLEFT", 0, -6)
+	picker.next:SetPoint("TOPRIGHT", picker, "BOTTOMRIGHT", -4, -6)
+	picker.counter:SetPoint("TOP", picker, "BOTTOM", 0, -10)
 	local function showPick(self)
 		local entry = self.entry
-		if not (entry and GameTooltip) then return end
+		if not (entry and GameTooltip) then return hideTooltip() end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(entry.name, 1, 0.82, 0)
 		GameTooltip:AddLine(entry.active and L["In the bar. Left click removes it, right click moves it one place forward."]
 			or L["Not in the bar. Click to add it."], 1, 1, 1, true)
+		if entry.active then
+			GameTooltip:AddLine(L["Shift + right-click moves it one place back."], 0.8, 0.8, 0.8, true)
+		end
 		if entry.missing then
 			GameTooltip:AddLine(L["Not there right now. It appears in the bar as soon as you wear or carry it."], 0.7, 0.7, 0.7, true)
 		end
@@ -4330,7 +4859,14 @@ function createTotemFrame(parent)
 			local entry = self.entry
 			if not entry then return end
 			if mouse == "RightButton" then
-				if entry.active then totems.MoveSpell(entry.key, -1) end
+				if entry.active then
+					local delta = IsShiftKeyDown and IsShiftKeyDown() and 1 or -1
+					local target = (picker.page - 1) * perPage + index + delta
+					if target >= 1 and target <= picker.activeCount then
+						picker.page = math.ceil(target / perPage)
+						totems.MoveSpell(entry.key, delta)
+					end
+				end
 			else
 				totems.ToggleSpell(entry.key)
 			end
@@ -4343,8 +4879,29 @@ function createTotemFrame(parent)
 		return button
 	end
 	picker.Refresh = function(self)
-		local list = totems.SpellChoices and totems.SpellChoices() or {}
-		for index, entry in ipairs(list) do
+		if self.owner ~= t() then
+			self.owner, self.page = t(), 1
+			self.input:SetText("")
+			self.input:ClearFocus()
+		end
+		local list = totems.SpellChoices()
+		local pages = math.max(1, math.ceil(#list / perPage))
+		self.page = math.max(1, math.min(self.page, pages))
+		self.previous:SetShown(pages > 1)
+		self.next:SetShown(pages > 1)
+		self.counter:SetShown(pages > 1)
+		self.previous:SetEnabled(self.page > 1)
+		self.next:SetEnabled(self.page < pages)
+		self.counter:SetText(L["Page %d/%d"]:format(self.page, pages))
+		self.undo:SetEnabled(totems.CanUndoSpells())
+		self.activeCount = 0
+		for _, entry in ipairs(list) do
+			if entry.active then self.activeCount = self.activeCount + 1 end
+		end
+		local offset = (self.page - 1) * perPage
+		local visible = math.min(perPage, #list - offset)
+		for index = 1, visible do
+			local entry = list[offset + index]
 			local button = pickButton(index)
 			button.entry = entry
 			button.icon:SetTexture(entry.icon)
@@ -4359,17 +4916,21 @@ function createTotemFrame(parent)
 			end
 			button:Show()
 		end
-		for index = #list + 1, #self.buttons do self.buttons[index]:Hide() end
+		for index = visible + 1, #self.buttons do
+			self.buttons[index].entry = nil
+			self.buttons[index]:Hide()
+		end
 		self.count = #list
-		self:SetHeight(math.max(1, math.ceil(#list / PICK_COLUMNS)) * (PICK + PICK_GAP) - PICK_GAP)
+		self:SetHeight(math.max(1, math.ceil(visible / PICK_COLUMNS)) * (PICK + PICK_GAP) - PICK_GAP)
+		self.addLabel:ClearAllPoints()
+		self.addLabel:SetPoint("TOPLEFT", self, "BOTTOMLEFT", -2, pages > 1 and -36 or -12)
 	end
 	totemWidgets[#totemWidgets + 1] = picker
 	view.spellPicker = picker
 
 	-- Was nicht zur Auswahl steht, lässt sich weiter mit Namen oder ID ergänzen.
 	local addLabel = addText(window, L["Another spell (name or ID), Enter adds it:"], nil, 0, 0, 316)
-	addLabel:ClearAllPoints()
-	addLabel:SetPoint("TOPLEFT", picker, "BOTTOMLEFT", -2, -12)
+	picker.addLabel = addLabel
 	local spellBox = addEditBox(window, 196, 0, 0, function(self, text)
 		if text ~= "" then totems.AddSpells(text) end
 		self:SetText("")
@@ -4377,14 +4938,33 @@ function createTotemFrame(parent)
 	spellBox:ClearAllPoints()
 	spellBox:SetPoint("TOPLEFT", addLabel, "BOTTOMLEFT", 6, -4)
 	spellBox.spellAdd = true
-	local presetButton = tip(addButton(window, L["Preset"], 104, 0, 0, function() totems.PresetSpells() end),
+	picker.input = spellBox
+	spellBox:SetScript("OnReceiveDrag", function()
+		local id = view.cursorSpell()
+		if not id or not ns.quickSpell(id) then return end
+		totems.AddSpells(tostring(id))
+		if ClearCursor then ClearCursor() end
+	end)
+	picker.undo = tip(addButton(window, L["Undo"], 144, 0, 0, function()
+		totems.UndoSpells()
+	end), L["Undo the last change to spells or items on this bar. Keeps up to ten changes per class until reload."])
+	picker.undo:ClearAllPoints()
+	picker.undo:SetPoint("LEFT", resetBar, "RIGHT", 8, 0)
+	local presetButton = tip(addButton(window, L["Preset"], 104, 0, 0, function()
+		picker.page = 1
+		totems.PresetSpells()
+		picker:Refresh()
+	end),
 		L["Fills in the suggested cooldowns of this class. The bar starts empty."])
 	presetButton:ClearAllPoints()
 	presetButton:SetPoint("LEFT", spellBox, "RIGHT", 8, 0)
 	local known = addText(window, "", nil, 0, 0, 316)
 	known:ClearAllPoints()
 	known:SetPoint("TOPLEFT", addLabel, "BOTTOMLEFT", 0, -32)
-	known.Refresh = function(self) self:SetText(L["Found in your spellbook: "] .. totems.CooldownSummary() .. ".") end
+	known.Refresh = function(self)
+		if picker.activeCount > PICK_COLUMNS then self:SetText(L["Selected for the bar: %d"]:format(picker.activeCount))
+		else self:SetText(L["Found in your spellbook: "] .. totems.CooldownSummary() .. ".") end
+	end
 	totemWidgets[#totemWidgets + 1] = known
 	local info = addText(window, L["Only spells your character knows are shown. A bright icon means ready, a gray one with a number is still cooling down. The row hangs on the totem bar and moves with it."], skin.font("GameFontDisableSmall"), 0, 0, 316)
 	info:ClearAllPoints()
@@ -4395,7 +4975,7 @@ function createTotemFrame(parent)
 		ns.RefreshTotemOptions()
 		totems.SetUnlocked(true)
 	end)
-	window:SetScript("OnHide", function() totems.SetUnlocked(false) end)
+	window:SetScript("OnHide", function() spellBox:ClearFocus(); spellBox:SetText(""); totems.SetUnlocked(false) end)
 	return window
 end
 
@@ -4604,6 +5184,7 @@ do
 			if not button then
 				button = tip(addButton(window, "", 100, 0, 0, function(self)
 					shownSpec = self.spec
+					view.scroll:SetVerticalScroll(0)
 					ns.RefreshShopping()
 				end), L["Shows what this specialization needs, without changing anything else: for when you respec for a boss. Alerts, the bag warning and the buff bar keep following what you play."], "")
 				view.specs[index] = button
@@ -4623,9 +5204,16 @@ do
 		view.scroll:SetPoint("TOPLEFT", window, "TOPLEFT", 10, -32 - top)
 		for _, slider in ipairs(view.sliders) do slider:Refresh() end
 		local entries, total, unpriced, dropped, evening = S.Shopping(shownClass, chosen)
-		local buy, farm = {}, {}
+		local buy, farm, canBuy, missing = {}, {}, false, 0
 		for _, entry in ipairs(entries) do
-			if entry.bound or (not entry.price and entry.source) then farm[#farm + 1] = entry else buy[#buy + 1] = entry end
+			if entry.missing > 0 then
+				missing = missing + 1
+				if not entry.bound or entry.alt then canBuy = true end
+			end
+			if not view.hideStocked or entry.missing > 0 then
+				local list = (entry.bound or (not entry.price and entry.source)) and farm or buy
+				list[#list + 1] = entry
+			end
 		end
 		local y, used, heads = 0, 0, 0
 		local function header(text)
@@ -4669,6 +5257,7 @@ do
 			row:Show()
 			y = y + height
 		end
+		if #entries > 0 and missing == 0 and view.hideStocked then header(L["Everything is in your bags."]) end
 		if #buy > 0 then
 			header(L["Buy at the auction house"])
 			for _, entry in ipairs(buy) do place(entry, false) end
@@ -4690,16 +5279,23 @@ do
 		local specName = shownAs and specTitle(shownAs)
 		view.title:SetText(L["Raid shopping"] .. (specName and (": " .. specName) or ""))
 		view.manual:SetChecked(S.ShoppingManual())
+		view.onlyMissing:Refresh()
 		local sum = (L["For the raid night: %s"]):format(S.Coins(evening))
 		if unpriced > 0 then sum = sum .. "  |cff9d9d9d" .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced) .. "|r" end
-		local hasAH = Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.CreateShoppingList
+		local api = Auctionator and Auctionator.API and Auctionator.API.v1
+		local hasAH = api and api.CreateShoppingList and api.ConvertToSearchString
 		view.sum:SetText(hasAH and sum or "")
-		view.send:SetEnabled(hasAH and #entries > 0 and true or false)
+		view.send:SetEnabled(hasAH and canBuy or false)
 		view.missing:SetText(hasAH and "" or L["The shopping list needs the addon Auctionator: it is not installed or too old."])
 		view.content:SetHeight(math.max(y, 1))
-		local visible = math.min(y, window.host and VIEW - 50 or VIEW) -- als Seite im Optionsfenster ist weniger Platz
+		-- Beim Filtern soll das Fenster nicht unter dem Mauszeiger wegspringen.
+		local limit = VIEW - 26 - (window.host and 50 or 0)
+		if not view.hideStocked then view.fullHeight = y end
+		local visible = math.min(math.max(y, view.fullHeight or 0), limit)
 		view.scroll:SetHeight(math.max(visible, 1))
-		window:SetHeight(34 + top + visible + 140)
+		local offset = view.scroll:GetVerticalScroll() or 0
+		if offset > math.max(0, y - visible) then view.scroll:SetVerticalScroll(math.max(0, y - visible)) end
+		window:SetHeight(34 + top + visible + 166)
 		view.shownSpec, view.top = shownAs, top
 		view.count, view.buy, view.farm = used, #buy, #farm
 	end
@@ -4739,12 +5335,12 @@ do
 		end)
 		view.scroll, view.content = scroll, content
 		view.dropped = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
-		view.dropped:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 106)
+		view.dropped:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 132)
 		view.dropped:SetWidth(WIDTH - 24)
 		view.dropped:SetJustifyH("LEFT")
 		if view.dropped.SetWordWrap then view.dropped:SetWordWrap(true) end
 		view.sum = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlight"))
-		view.sum:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 84)
+		view.sum:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 110)
 		view.sum:SetWidth(WIDTH - 24)
 		view.sum:SetJustifyH("LEFT")
 		view.send = tip(addButton(window, L["Send to Auctionator"], 200, 12, 0, function()
@@ -4753,7 +5349,7 @@ do
 		view.send:ClearAllPoints()
 		view.send:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 10)
 		view.missing = window:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
-		view.missing:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 84) -- an der Stelle der Summe: ohne Auctionator gibt es keine
+		view.missing:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 110) -- an der Stelle der Summe: ohne Auctionator gibt es keine
 		view.missing:SetWidth(WIDTH - 24)
 		view.missing:SetJustifyH("LEFT")
 		-- Ab Werk geht die Liste nach der Sim; wer will, nimmt stattdessen die eigenen Haken der Taschenwarnung
@@ -4763,6 +5359,14 @@ do
 				ns.Supplies.SetShoppingManual(value)
 				ns.RefreshShopping()
 			end), L["Without the tick the list takes by itself what the sim uses for your specialization. With it, it takes what you ticked under Supplies, Raid consumables, the same items the bag warning counts."], L["Only what I ticked"])
+		view.onlyMissing = addCheck(window, L["Only missing items"], 0, 0,
+			function() return view.hideStocked end, function(value)
+				view.hideStocked = value
+				view.scroll:SetVerticalScroll(0)
+				refresh()
+			end)
+		view.onlyMissing:ClearAllPoints()
+		view.onlyMissing:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 78)
 		view.manual:ClearAllPoints()
 		view.manual:SetPoint("LEFT", view.send, "RIGHT", 14, 0)
 		-- 2.79.12: der Raidabend, nach dem sich die Mengen richten
@@ -4806,6 +5410,8 @@ do
 		if not window then create() end
 		skin.dock(window, host)
 		shownClass, shownSpec = class, spec
+		view.fullHeight = nil
+		view.scroll:SetVerticalScroll(0)
 		window:Show()
 		refresh()
 		return window
@@ -4991,17 +5597,15 @@ do
 	local NEWS_NAME = "ShamanAlertsNews"
 	local NEWS_W = 460
 	local NEWS = {
-		{ id = 3, title = L["Raid shopping"],
-			body = L["What the sim takes for your specialization, for the least gold: how many of each you need for a raid night, the prices from Auctionator, and where to get what is not sold. Under Supplies, or /sha shopping."] .. " " .. L["It has its own entry in the menu on the left."],
-			button = L["Open raid shopping"], run = function() if ns.ShowShopping then ns.ShowShopping() end end },
-		{ id = 2, title = L["Buff bar"],
-			body = L["A row of icons shows which raid consumables are missing on you and how long the others still last. A click takes what is missing. It is off from the start: /sha buffs."] .. " " .. L["It has its own entry in the menu on the left."],
-			button = L["Switch on the buff bar"], run = function()
-				if ns.Buffs then ns.Buffs.SetEnabled(true) end
-				if ns.ShowBuffOptions then ns.ShowBuffOptions() end
+		{ id = 6, title = L["Rotation preview"], body = L["Choose up to three current spell suggestions in Rotation. Set their size and position and try them outside combat."],
+			button = L["Rotation"], run = function()
+				ns.ShowOptionsPage("alerts")
+				if selected then ns.SelectAlert(selected, "order") end
 			end },
-		{ id = 1, title = L["Mixed build"],
-			body = L["With a mixed talent build a window asks once what you play, so that alerts and lists fit. /sha spec ask opens it again."] },
+		{ id = 5, title = L["New from spell"], body = L["Drag a spell from your spellbook onto New alert, or duplicate a custom alert in Spell & aura."],
+			button = L["New from spell"], run = function() ns.ShowOptionsPage("alerts"); view.openQuick() end },
+		{ id = 4, title = L["Profiles & sharing"], body = L["Undo the last save, load, deletion or import before reloading the UI."],
+			button = L["Profiles & sharing"], run = function() ns.ShowOptionsPage("profiles") end },
 	}
 	ns.NEWS = NEWS
 	local newsWindow

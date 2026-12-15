@@ -1501,7 +1501,7 @@ function Supplies.Shopping(class, spec)
 			total = total + entry.price
 			evening = evening + entry.price * entry.missing
 		else
-			unpriced = unpriced + 1
+			if entry.missing > 0 then unpriced = unpriced + 1 end
 			if RAID_SUBSTITUTES[entry.buy] then entry.alt = boughtInstead(entry.buy) end
 		end
 		entries[#entries + 1] = entry
@@ -1597,11 +1597,14 @@ function Supplies.CreateShoppingList(class, quiet, spec)
 		return 0
 	end
 	local terms, listed, lines, farm = {}, {}, {}, {}
+	local incomplete = false
 	local function list(id, quantity)
 		local name = itemName(id)
-		if not name or listed[id] then return name ~= nil end
+		if not name then incomplete = true return false end
+		if listed[id] then return true end
 		local ok, term = pcall(api.ConvertToSearchString, "ShamanAlerts", { searchString = name, isExact = true, quantity = quantity })
-		if ok and type(term) == "string" then terms[#terms + 1], listed[id] = term, true end
+		if not ok or type(term) ~= "string" or term == "" then incomplete = true return false end
+		terms[#terms + 1], listed[id] = term, true
 		return true
 	end
 	for _, entry in ipairs(entries) do
@@ -1623,8 +1626,17 @@ function Supplies.CreateShoppingList(class, quiet, spec)
 	for _, entry in ipairs(farm) do
 		if entry.alt and entry.missing > 0 and not listed[entry.alt.id] then list(entry.alt.id, entry.missing) end
 	end
-	local ok = pcall(api.CreateShoppingList, "ShamanAlerts", Supplies.SHOPPING_LIST, terms)
-	if not ok then
+	-- Die gleichnamige Liste erst ersetzen, wenn alle Suchbegriffe bereit sind.
+	if incomplete then
+		msg(L["Could not prepare every item. The Auctionator list is unchanged. Try again."])
+		return nil
+	end
+	if #terms == 0 then
+		msg(L["Nothing to buy. The Auctionator list is unchanged."])
+		return 0
+	end
+	local ok, result = pcall(api.CreateShoppingList, "ShamanAlerts", Supplies.SHOPPING_LIST, terms)
+	if not ok or result == false then
 		msg(L["The shopping list needs the addon Auctionator: it is not installed or too old."])
 		return nil
 	end
