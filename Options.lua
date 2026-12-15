@@ -3059,8 +3059,11 @@ local function createFrame()
 		return keys
 	end
 	local function addAlertPicker(field, label, body, allowed)
-		local function choose(value)
+		local function choose(value, preset)
 			cur()[field] = ns.referenceList(value)
+			if field == "behind" and selected.def.behindHistory then
+				cur().manualBehind = not preset and value ~= ""
+			end
 			ns.RefreshOptions()
 			changed()
 		end
@@ -3078,7 +3081,9 @@ local function createFrame()
 				root:CreateRadio(L["(nothing chosen)"], function() return #keyList(field) == 0 end, function() choose("") end)
 				local preset = selected.def.defaults[field] or ""
 				if preset ~= "" then
-					root:CreateRadio(L["Preset"], function() return cur()[field] == preset end, function() choose(preset) end)
+					root:CreateRadio(L["Preset"], function()
+						return cur()[field] == preset and not (field == "behind" and cur().manualBehind)
+					end, function() choose(preset, true) end)
 				end
 				local listed = {}
 				for _, alert in ipairs(ns.sortedAlerts()) do
@@ -3161,7 +3166,7 @@ local function createFrame()
 		rota.left:row({ count, size }, SLIDER, { 4, 190 }, RISE)
 		rota.left:row({ x, y }, SLIDER, { 4, 190 }, RISE)
 		local test = tip(addButton(rota.tab, L["Test rotation"], 170, 0, 0, ns.testRotation),
-			L["Outside combat, show sample spells for the selected class for five seconds, even if the preview is off."])
+			L["Test for five seconds outside combat. Your class uses enabled, learned spells for your specialization."])
 		local reset = tip(addButton(rota.tab, L["Reset layout"], 170, 0, 0, function()
 			ns.loadRotation({ rotationCount = ns.db.rotationCount })
 			ns.RefreshOptions()

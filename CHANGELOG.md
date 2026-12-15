@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.81.0
+- Select rotation priorities for Elemental, Enhancement and Restoration.
+  Recheck learned spells when talents or the spellbook change. Keep custom priority rules.
+- Test the rotation with enabled spells learned by your character, even outside combat.
+  Show fewer icons when fewer spells qualify.
+- Add an optional Lightning Bolt alert for Elemental with three artwork styles.
+
 ## 2.80.0
 - Edit priority and cooldown dependencies on the new Rotation tab.
 - Undo the last profile save, overwrite, deletion, load or import until reload.

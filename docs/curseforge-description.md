@@ -79,6 +79,12 @@ ready, Lightning Shield is gone. You keep your eyes on the fight instead of on t
   Broker displays (LibDataBroker) such as Titan Panel or ChocolateBar show the addon as a launcher.
 - **10 languages**: English, Deutsch, Français, Español, Italiano, Português, Русский, 한국어, 简体中文, 繁體中文
 
+### New in 2.81.0
+
+Elemental, Enhancement and Restoration have separate rotation priorities.
+Elemental also gets an optional Lightning Bolt alert in three styles.
+The preview follows your learned spells and enabled alerts. Custom priorities still apply.
+
 ### New in 2.80.0
 
 - **Rotation** shows up to three current spell suggestions in combat with a hostile target.
@@ -164,6 +170,7 @@ were computed for ShamanAlerts.
 ## Deutsch
 
 - Im Reiter **Rotation** kannst du bis zu drei aktuelle Zaubervorschläge einschalten.
+  Test und Kampf berücksichtigen Spezialisierung, gelernte Zauber und aktivierte Alarme.
   Gold markiert die erste Wahl. Größe und Position lassen sich außerhalb des Kampfes testen.
 - Zieh einen Zauber aus dem Zauberbuch auf **+ Neuer Alarm** oder dupliziere einen
   eigenen Alarm unter **Zauber & Aura**. Die Kopie ist zunächst ausgeschaltet.
