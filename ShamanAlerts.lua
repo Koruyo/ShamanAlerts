@@ -4760,6 +4760,9 @@ local function updateAlert(alert)
 			local hidden, by, ahead = standsBehind(alert)
 			if hidden and not (first and not (by and by.s.needCasting)) then
 				local dim = tonumber(db and db.behindAlpha) or 0
+				-- "Ziel wechseln" steht an derselben Stelle wie die Schocks. Blass dahinter hieße hier: zwei Bilder
+				-- genau übereinander, und der Hinweis sähe durchsichtig aus. Die Schocks weichen deshalb ganz.
+				if by and by.def.spreadOf then dim = 0 end
 				-- je Alarm, der davor steht, einmal blasser: mit 50 % also 50, 25, 12 %
 				if dim > 0 then behindDim = math.max(0.1, dim ^ math.max(1, ahead or 1)) else show = false end
 				first = false

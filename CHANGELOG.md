@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.81.2
+- "Flame Shock: switch target" no longer looks transparent: Earth Shock and Frost Shock at the same place now give
+  way entirely while the hint is up, instead of staying pale on top of it.
+
 ## 2.81.1
 - The buff bar has a place for each weapon hand: the oil or stone the sim takes for your specialization. It shows
   whether one is on the weapon and for how long; a click applies it to that weapon. Can be switched off in the
