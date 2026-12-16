@@ -5472,7 +5472,7 @@ do
 	local function createBar()
 		local B = ns.Buffs
 		local function cfg() return B.Settings() end
-		barWindow = newWindow(BAR_NAME, BAR_W, 372)
+		barWindow = newWindow(BAR_NAME, BAR_W, 398)
 		barWindow.widgets = barWidgets
 		addText(barWindow, L["Buff bar"], skin.font("GameFontNormal"), 10, -6)
 		addText(barWindow, L["A row of icons, one for each kind of raid consumable the sim takes for your specialization. Red: the buff is missing, a click takes it. Green: it is on you, with the time left. Grey: none in your bags. Under the mouse an icon unfolds what else fits its place."],
@@ -5518,11 +5518,12 @@ do
 		check(L["Hide in combat"], -214, "combatHide", L["Hides the bar while you fight. The game does not tell addons your buffs in combat anyway."])
 		check(L["Top to bottom"], -240, "vertical", L["Stacks the icons in a column instead of a row."])
 		check(L["Lock the bar"], -266, "locked", L["Hides the blue handle, so the bar can no longer be dragged."])
-		barWindow.size = tip(addSlider(barWindow, "BuffBarSize", L["Icon size"], 14, -318, 20, 56, 2,
+		check(L["Weapon buffs too"], -292, "weapons", L["Adds an icon for each weapon hand: the oil or stone the sim takes for your specialization, or the kinds you chose for the weapon buff supply. It shows whether one is on the weapon and for how long; a click applies it."])
+		barWindow.size = tip(addSlider(barWindow, "BuffBarSize", L["Icon size"], 14, -344, 20, 56, 2,
 			function(value) return tostring(value) end,
 			function() return cfg().size end,
 			function(value) cfg().size = value end), L["How large the icons of the bar are."], L["Icon size"])
-		barWindow.shopping = addButton(barWindow, L["Raid shopping"], 150, BAR_W - 162, -340, function()
+		barWindow.shopping = addButton(barWindow, L["Raid shopping"], 150, BAR_W - 162, -366, function()
 			if ns.ShowShopping then ns.ShowShopping() end
 		end)
 		sink = keep

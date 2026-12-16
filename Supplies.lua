@@ -121,7 +121,7 @@ local TOTEMS = {
 -- Fläschchen, Essen, Elixiere, Juju und Ähnliches, Tränke, Runen, Sprengstoff. Öle und Wetzsteine zählt der Waffenvorrat.
 local RAID_LISTS = {
 	SHAMAN = {
-		elemental = { 13512, 13935, 250343, 6373, 13454, 250338, 250341, 250335, 8423, 13444, 12662 },
+		elemental = { 13512, 13935, 250343, 6373, 13454, 250338, 250341, 250335, 8423, 13444, 250937, 12662 },
 		enhancement = { 13512, 250067, 250341, 250343, 13454, 9264, 13452, 9088, 250329, 6373, 10646, 12217, 12460, 8410, 12451, 13444, 12662, 260814 },
 		restoration = { 13511, 249870, 250333, 250337, 250341, 250329, 13444, 12662 },
 	},
@@ -150,6 +150,8 @@ local RAID_NAMES = {
 	[250343] = "Elixir of Nature Power", [260814] = "SAF-T Clever Dynamite",
 	[13510] = "Flask of the Titans", [13513] = "Flask of Chromatic Resistance", [274273] = "Flask of Natural Accuracy",
 	[274274] = "Flask of Natural Aggression", [274275] = "Flask of Natural Precision", [274276] = "Flask of Natural Swiftness",
+	[12450] = "Juju Flurry", [250951] = "Caustic Smog Potion", [250954] = "Potion of Elemental Purging",
+	[250955] = "Potion of Beast Slaying", [282011] = "Restored Healing Potion", [282013] = "Restored Mana Potion",
 	[250351] = "Elixir of the Grizzly", [250348] = "Elixir of the Whale", [9206] = "Elixir of Greater Strength",
 	[9187] = "Elixir of Greater Agility", [250350] = "Elixir of Ferocity", [250328] = "Elixir of Cunning",
 	[13453] = "Elixir of Brute Force", [12820] = "Winterfall Firewater", [246948] = "Distilled Firewater",
@@ -177,7 +179,8 @@ local RAID_NAMES = {
 local RAID_EXTRA = {
 	-- Fläschchen
 	{ 13510, "T" }, { 13511, "H" }, { 13512, "C" }, { 13513, "PCHT" },
-	{ 274273, "P" }, { 274274, "P" }, { 274275, "P" }, { 274276, "P" },
+	-- Fläschchen der Natur: Treffer, Krit und Tempo gelten für Nahkampf, Fernkampf und Zauber gleich
+	{ 274273, "PC" }, { 274274, "PCH" }, { 274275, "PT" }, { 274276, "PCH" },
 	-- Elixiere mit 2 % kritischem Treffer (nur eines wirkt)
 	{ 13452, "P" }, { 250351, "P" }, { 250337, "CH" }, { 250338, "CH" }, { 250348, "CH" },
 	-- Kampfelixiere
@@ -189,7 +192,7 @@ local RAID_EXTRA = {
 	{ 250329, "PT" }, { 250335, "PCHT" }, { 13445, "T" }, { 20004, "PT" }, { 250336, "CH" }, { 20007, "CH" },
 	{ 250341, "CH" }, { 13447, "CH" }, { 9179, "CH" }, { 250347, "H" }, { 9088, "PT" },
 	-- Juju, Zanza, Rum und Ähnliches
-	{ 12451, "P" }, { 12460, "P" }, { 5206, "P" }, { 20079, "PCHT" }, { 8410, "P" }, { 8411, "T" }, { 8412, "P" },
+	{ 12451, "P" }, { 12460, "P" }, { 12450, "P" }, { 5206, "P" }, { 20079, "PCHT" }, { 8410, "P" }, { 8411, "T" }, { 8412, "P" },
 	{ 8423, "CH" }, { 8424, "H" }, { 18269, "PCHT" }, { 21151, "PCHT" }, -- Rum wirkt neben allem anderen: für jede Rolle zur Wahl
 	-- Essen
 	{ 20452, "P" }, { 250070, "P" }, { 250071, "P" }, { 250069, "P" }, { 250072, "P" }, { 13934, "P" },
@@ -198,7 +201,8 @@ local RAID_EXTRA = {
 	-- Tränke
 	{ 13444, "CH" }, { 13446, "PCHT" }, { 18253, "PCHT" }, { 13442, "PT", only = "WARRIOR,DRUID" }, { 13455, "T" },
 	{ 13456, "PCHT" }, { 13457, "PCHT" }, { 13458, "PCHT" }, { 13459, "PCHT" }, { 13460, "PCHT" }, { 13461, "PCHT" },
-	{ 9224, "P" }, { 250937, "C" }, { 250943, "P" }, { 250949, "H" },
+	{ 9224, "P" }, { 250955, "P" }, { 250954, "C" }, { 250937, "C" }, { 250943, "P" }, { 250949, "H" }, { 250951, "PC" },
+	{ 282011, "PCHT" }, { 282013, "CH" },
 	-- Runen
 	{ 12662, "CH" }, { 20520, "CH" },
 	-- Sprengstoff
@@ -1101,10 +1105,10 @@ local RAID_FX = {
 	[250350] = { c = "e", g = "29/0", s = { agi = 18, str = 18 }, b = 1250985, n = "Elixir of Ferocity" },
 	[250351] = { c = "e", g = "290/0", s = { crit = 2, str = 25 }, b = 1250986, n = "Elixir of the Grizzly" },
 	[250354] = { c = "e", g = "29/3", s = { int = 10 }, b = 1250989, n = "Elixir of Intellect" },
-	[274273] = { c = "flask", g = "flask", s = { sta = 30 }, b = 1293740, n = "Flask of Natural Accuracy" },
-	[274274] = { c = "flask", g = "flask", s = { sta = 30 }, b = 1293741, n = "Flask of Natural Aggression" },
-	[274275] = { c = "flask", g = "flask", s = { sta = 30 }, b = 1293742, n = "Flask of Natural Precision" },
-	[274276] = { c = "flask", g = "flask", s = { sta = 30 }, b = 1293743, n = "Flask of Natural Swiftness" },
+	[274273] = { c = "flask", g = "flask", s = { hit = 20, sta = 30 }, b = 1293740, n = "Flask of Natural Accuracy" },
+	[274274] = { c = "flask", g = "flask", s = { critr = 28, sta = 30 }, b = 1293741, n = "Flask of Natural Aggression" },
+	[274275] = { c = "flask", g = "flask", s = { exp = 20, sta = 30 }, b = 1293742, n = "Flask of Natural Precision" },
+	[274276] = { c = "flask", g = "flask", s = { haste = 20, sta = 30 }, b = 1293743, n = "Flask of Natural Swiftness" },
 	[286152] = { c = "food", g = "food", s = { armor = 150 }, n = "Plated Armorfish" },
 }
 -- END RAID_FX
@@ -1136,6 +1140,7 @@ local EKO = L["E'ko only drops while you carry the Cache of Mau'ari from his que
 local RAID_SOURCES = {
 	[12451] = { bound = true, text = L["Winterfall E'ko from the Winterfall furbolgs in Winterspring, east of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] .. " " .. EKO },
 	[12460] = { bound = true, text = L["Frostmaul E'ko from the Frostmaul giants in the south of Winterspring. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] .. " " .. EKO },
+	[12450] = { bound = true, text = L["Frostsaber E'ko from the Frostsaber cats in Winterspring, north of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] .. " " .. EKO },
 	[8410] = { bound = true, text = BLASTED, parts = { { JOWL, 3 }, { LUNG, 2 }, { PINCER, 1 } } },
 	[8411] = { bound = true, text = BLASTED, parts = { { LUNG, 3 }, { PINCER, 2 }, { BRAIN, 1 } } },
 	[8412] = { bound = true, text = BLASTED, parts = { { PINCER, 3 }, { GIZZARD, 2 }, { LUNG, 1 } } },
@@ -1223,8 +1228,9 @@ local RAID_WEAPON = {
 	DRUID = { balance = { 20750 }, feral = { 12643 }, restoration = { 20747 } },
 }
 local WEAPON_FAMILY_ITEM = { sharp = 12404, blunt = 12643, wizard = 20750, mana = 20747, shadow = 3824 }
-local WEAPON_ITEMS = { [12404] = true, [12643] = true, [20750] = true, [20747] = true, [3824] = true, [277502] = true, [18262] = true, [3829] = true }
-Supplies.WEAPON_NAMES = { [12404] = "Dense Sharpening Stone", [12643] = "Dense Weightstone", [20750] = "Wizard Oil", [20747] = "Lesser Mana Oil", [3824] = "Shadow Oil", [277502] = "Scroll of Imbue Precision" }
+local WEAPON_ITEMS = { [12404] = true, [12643] = true, [20750] = true, [20747] = true, [3824] = true, [277502] = true, [18262] = true, [3829] = true, [8928] = true, [8985] = true }
+Supplies.WEAPON_NAMES = { [12404] = "Dense Sharpening Stone", [12643] = "Dense Weightstone", [20750] = "Wizard Oil", [20747] = "Lesser Mana Oil", [3824] = "Shadow Oil", [277502] = "Scroll of Imbue Precision",
+	[8928] = "Instant Poison VI", [8985] = "Deadly Poison IV" }
 function Supplies.RaidWeapon(class, spec)
 	local own = "SHAMAN"
 	local list = {}
@@ -1248,6 +1254,60 @@ function Supplies.RaidWeapon(class, spec)
 		end
 	end
 	return list
+end
+
+-- 2.81.1: Was auf die Waffe in dieser Hand passt, für die Buff-Leiste. wanted: was die Sim (oder die eigene
+-- Wahl beim Waffenvorrat) vorgibt; items: dazu die übrigen Stufen derselben Sorten, die stärkste zuerst.
+-- Steine nach der Art der Waffe, Zauber- und Manaöl nur auf die Waffenhand, Schattenöl auf jede.
+-- nil: keine Waffe in der Hand, oder es gehört nichts darauf.
+local WEAPON_FAMILY_OF = {}
+for family, id in pairs(WEAPON_FAMILY_ITEM) do WEAPON_FAMILY_OF[id] = family end
+local function weaponShape(invSlot)
+	local link = GetInventoryItemLink and GetInventoryItemLink("player", invSlot)
+	if not link or (issecretvalue and issecretvalue(link)) then return nil end
+	local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+	if not instant then return nil end
+	local ok, _, _, _, _, _, classID, subclassID = pcall(instant, link)
+	if not ok or classID ~= 2 or subclassID == 20 then return nil end
+	return BLADES[subclassID] and "sharp" or BLUNT[subclassID] and "blunt" or "other"
+end
+function Supplies.WeaponChoices(invSlot, class, spec)
+	local shape = weaponShape(invSlot)
+	if not shape then return nil end
+	local function fits(family)
+		if family == "sharp" or family == "blunt" then return family == shape end
+		if family == "wizard" or family == "mana" then return invSlot == 16 end
+		return family == "shadow"
+	end
+	local wanted, families, seen, stone = {}, {}, {}, false
+	for _, id in ipairs(Supplies.RaidWeapon(class, spec)) do
+		local family = WEAPON_FAMILY_OF[id]
+		if family == "sharp" or family == "blunt" then stone = true end
+		if family and fits(family) and not seen[id] then
+			seen[id], families[family] = true, true
+			wanted[#wanted + 1] = id
+		end
+	end
+	-- die Sim nennt den Stein zu ihrer Waffe; zur eigenen gehört der, der auf sie passt
+	if #wanted == 0 and stone and WEAPON_FAMILY_ITEM[shape] then
+		local id = WEAPON_FAMILY_ITEM[shape]
+		seen[id], families[shape] = true, true
+		wanted[1] = id
+	end
+	if #wanted == 0 then return nil end
+	local items = {}
+	for _, id in ipairs(wanted) do items[#items + 1] = id end
+	for _, family in ipairs(Supplies.WEAPON_ORDER) do
+		local list = families[family] and WEAPON_SUPPLIES[family] and WEAPON_SUPPLIES[family].items
+		for index = list and #list or 0, 1, -1 do
+			local id = list[index][1]
+			if not seen[id] then
+				seen[id] = true
+				items[#items + 1] = id
+			end
+		end
+	end
+	return wanted, items
 end
 
 -- Gegenstände, die einen Beruf verlangen (laut Datenbank der Sim): { Fertigkeit des Spiels, nötiger Wert }.
@@ -1309,6 +1369,9 @@ end
 local RAID_USES = {
 	[12662] = 2, [20520] = 2, [13442] = 2, [13444] = 2, [13446] = 2, [18253] = 2, [13455] = 2,
 	[13456] = 2, [13457] = 2, [13458] = 2, [13459] = 2, [13460] = 2, [13461] = 2,
+	-- 2.81.1: auch die Kampftränke von WoW Forever teilen die Abklingzeit der Tränke (2 Minuten)
+	[250937] = 2, [250943] = 2, [250949] = 2, [250951] = 2, [250954] = 2, [250955] = 2, [9224] = 2, [282011] = 2, [282013] = 2,
+	[12450] = 3, -- Juju-Schlaghagel: 1 Minute Abklingzeit
 	[15993] = 3, [16005] = 3, [18588] = 3, [18641] = 3, [260805] = 3, [260809] = 3, [260814] = 3, [260816] = 3, [260817] = 3, [284868] = 3,
 }
 -- Dauer der Buffs in Sekunden, wie in Classic. Was das Addon auf dem Charakter gesehen hat, geht vor

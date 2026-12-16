@@ -1538,3 +1538,13 @@ L["Overwrite profile %s?"] = "%s 프로필을 덮어쓸까요?"
 L["Choose up to three current spell suggestions in Rotation. Set their size and position and try them outside combat."] = "딜 순서에서 추천 주문을 최대 세 개까지 표시하고 크기와 위치를 조절한 뒤 전투 밖에서 시험해 보세요."
 L["Drag a spell from your spellbook onto New alert, or duplicate a custom alert in Spell & aura."] = "주문책의 주문을 새 알림으로 끌어오거나 주문 및 효과에서 사용자 알림을 복제하세요."
 L["Undo the last save, load, deletion or import before reloading the UI."] = "UI를 다시 불러오기 전에 마지막 저장, 불러오기, 삭제 또는 가져오기를 취소할 수 있습니다."
+
+-- 2.81.1: Juju Flurry
+L["Frostsaber E'ko from the Frostsaber cats in Winterspring, north of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "여명의 설원 눈망루 마을 북쪽의 서리표범(Frostsaber)에게서 에코를 얻습니다. 눈망루 마을의 의술사 마우아리에게 가져가면 에코 3개로 주주 3개를 받습니다."
+
+-- 2.81.1: weapon buffs on the buff bar
+L["Weapon buffs too"] = "무기 강화도 표시"
+L["Adds an icon for each weapon hand: the oil or stone the sim takes for your specialization, or the kinds you chose for the weapon buff supply. It shows whether one is on the weapon and for how long; a click applies it."] = "무기를 든 손마다 아이콘을 추가합니다: 시뮬레이터가 전문화에 쓰는 오일이나 숫돌, 또는 무기 강화 비축에서 고른 종류입니다. 무기에 발라져 있는지와 남은 시간을 보여 주며, 클릭하면 바릅니다."
+L["Missing. A click applies it."] = "없음. 클릭하면 바릅니다."
+L["Shift-click applies it again."] = "Shift-클릭하면 다시 바릅니다."
+L["A click applies it."] = "클릭하면 바릅니다."

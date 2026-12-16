@@ -1525,3 +1525,13 @@ L["Overwrite profile %s?"] = "Substituir o perfil “%s”?"
 L["Choose up to three current spell suggestions in Rotation. Set their size and position and try them outside combat."] = "Em Rotação, veja até três sugestões de feitiços. Ajuste tamanho e posição e teste fora de combate."
 L["Drag a spell from your spellbook onto New alert, or duplicate a custom alert in Spell & aura."] = "Arraste um feitiço do grimório até Novo alerta ou duplique um alerta em Feitiço e aura."
 L["Undo the last save, load, deletion or import before reloading the UI."] = "Antes de recarregar a interface, desfaça a última ação de salvar, carregar, excluir ou importar."
+
+-- 2.81.1: Juju Flurry
+L["Frostsaber E'ko from the Frostsaber cats in Winterspring, north of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "E'ko dos felinos Frostsaber em Hibérnia, ao norte de Visteterna. Entregue ao Curandeiro Mau'ari em Visteterna: 3 E'ko dão 3 Juju."
+
+-- 2.81.1: weapon buffs on the buff bar
+L["Weapon buffs too"] = "Também bônus de arma"
+L["Adds an icon for each weapon hand: the oil or stone the sim takes for your specialization, or the kinds you chose for the weapon buff supply. It shows whether one is on the weapon and for how long; a click applies it."] = "Adiciona um ícone para cada mão com arma: o óleo ou a pedra que a sim usa para a sua especialização, ou os tipos escolhidos no estoque de bônus de arma. Mostra se há um na arma e por quanto tempo; um clique aplica."
+L["Missing. A click applies it."] = "Faltando. Um clique aplica."
+L["Shift-click applies it again."] = "Shift-clique aplica de novo."
+L["A click applies it."] = "Um clique aplica."

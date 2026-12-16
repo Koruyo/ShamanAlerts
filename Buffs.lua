@@ -6,6 +6,9 @@
 -- wie viel davon in den Taschen ist. Ein Klick nimmt ein, was fehlt; liegt der Buff schon, nimmt erst
 -- Umschalt-Klick nach. Unter der Maus klappt aus, was sonst noch auf den Platz passt.
 --
+-- Dahinter je Waffenhand ein Platz für Öl oder Stein: Er zeigt, ob etwas auf der Waffe liegt (der
+-- Waffenzauber des Schamanen zählt nicht, er liegt in WoW Forever daneben), und ein Klick trägt es auf.
+--
 -- Die Knöpfe sind sichere Knöpfe: Was sie einnehmen und wo sie stehen, lässt sich nur außerhalb des
 -- Kampfes ändern. Im Kampf hält das Spiel die Auren zudem geheim; dann gilt der Stand von vorher.
 
@@ -19,11 +22,12 @@ ns.Buffs = Buffs
 local DEFAULTS = {
 	enabled = false, show = "always", onlyMissing = false, hideEmpty = false, combatHide = false,
 	size = 32, vertical = false, locked = false, x = 0, y = -200,
+	weapons = true, -- auch Öl und Stein je Waffenhand
 }
 Buffs.DEFAULTS = DEFAULTS
 Buffs.SHOW_ORDER = { "always", "missing", "mouseover" }
 Buffs.SHOW_NAMES = { always = L["always"], missing = L["only while something is missing"], mouseover = L["only under the mouse"] }
-local CAT_ORDER = { flask = 1, food = 2, hitfood = 3, zanza = 4, rum = 5, e = 6 }
+local CAT_ORDER = { flask = 1, food = 2, hitfood = 3, zanza = 4, rum = 5, e = 6, weapon = 7 }
 local CAT_NAMES = { flask = L["Flask"], food = L["Food"], hitfood = L["Food"], zanza = L["Blasted Lands"], rum = L["Rum"] }
 local SPACING, HANDLE = 3, 12
 local NEAR_END = 300 -- Sekunden: darunter nimmt ein einfacher Klick schon nach
@@ -117,6 +121,24 @@ local function covers(fx, slot)
 	return any
 end
 
+-- Die Plätze für die Waffen: je Hand mit einer Waffe, auf die laut Sim (oder eigener Wahl beim Waffenvorrat)
+-- ein Öl oder Stein gehört. Nur für den eigenen Charakter; mit "nur was ich angehakt habe" im Raid-Einkauf
+-- nur, wenn beim Waffenvorrat selbst Sorten gewählt sind (wie auf der Einkaufsliste).
+function Buffs.WeaponSlots(class)
+	local list = {}
+	local s = settings()
+	if not (s and s.weapons and Supplies.WeaponChoices) then return list end
+	if class ~= nil and UnitClass and class ~= select(2, UnitClass("player")) then return list end
+	if Supplies.ShoppingManual and Supplies.ShoppingManual() and not (Supplies.StockChosen and Supplies.StockChosen()) then return list end
+	for _, hand in ipairs({ 16, 17 }) do
+		local wanted, items = Supplies.WeaponChoices(hand)
+		if wanted then
+			list[#list + 1] = { key = "w" .. hand, cat = "weapon", hand = hand, wanted = wanted, items = items, has = {} }
+		end
+	end
+	return list
+end
+
 -- Die Plätze der Leiste: { key, cat, wanted = { IDs }, items = { IDs zur Wahl, die gewünschten zuerst } }
 function Buffs.Slots(class)
 	local FX = Supplies.RAID_FX
@@ -162,6 +184,10 @@ function Buffs.Slots(class)
 	for _, id in ipairs(Supplies.RaidItems(class)) do
 		local fx = FX[id]
 		if fx then offer(byKey[slotKey(fx)], id) end
+	end
+	for _, slot in ipairs(Buffs.WeaponSlots(class)) do
+		slot.order = #list + 1
+		list[#list + 1] = slot
 	end
 	table.sort(list, function(a, b)
 		local left, right = CAT_ORDER[a.cat] or 9, CAT_ORDER[b.cat] or 9
@@ -243,7 +269,16 @@ function Buffs.Fill(list)
 			end
 		end
 		local state, item, expires
-		if slot.cat == "food" or slot.cat == "hitfood" then
+		if slot.cat == "weapon" then
+			-- Öl oder Stein auf der Waffe: Das sagt das Spiel auch im Kampf
+			local stone, left
+			if ns.weaponStone then stone, left = ns.weaponStone(slot.hand) end
+			if stone == true then
+				state, expires = "active", left and (now() + left) or nil
+			elseif stone == false then
+				state = "missing"
+			end
+		elseif slot.cat == "food" or slot.cat == "hitfood" then
 			if fed ~= nil then state, expires = fed and "active" or "missing", fedExpires end
 		elseif active then
 			local found = byKey[slot.key]
@@ -317,14 +352,16 @@ end
 -- Die Zeilen unter dem Gegenstand: wie es um den Platz steht und was ein Klick tut
 local function slotLines(slot)
 	local lines = {}
+	local weapon = slot.cat == "weapon"
+	local again = weapon and L["Shift-click applies it again."] or L["Shift-click takes another one."]
 	if slot.state == "active" then
 		local left = slot.expires and (slot.expires - now()) or nil
 		lines[#lines + 1] = { left and (L["Active, %s left."]):format(timeText(left)) or L["Active."], 0.4, 1, 0.4 }
 		if slot.active == nil and slot.cat == "e" then lines[#lines + 1] = { L["Other buffs on you already give as much."], 0.7, 0.9, 1 } end
-		if slot.use then lines[#lines + 1] = { L["Shift-click takes another one."], 0.8, 0.8, 0.8 } end
+		if slot.use then lines[#lines + 1] = { again, 0.8, 0.8, 0.8 } end
 	elseif slot.state == "missing" then
 		if slot.use then
-			lines[#lines + 1] = { L["Missing. A click takes it."], 1, 0.3, 0.3 }
+			lines[#lines + 1] = { weapon and L["Missing. A click applies it."] or L["Missing. A click takes it."], 1, 0.3, 0.3 }
 		else
 			lines[#lines + 1] = { L["Missing, and none in your bags."], 1, 0.3, 0.3 }
 			local source = slot.shown and Supplies.RaidSource(slot.shown)
@@ -332,7 +369,7 @@ local function slotLines(slot)
 		end
 	else
 		lines[#lines + 1] = { L["The game keeps your buffs secret in combat."], 0.8, 0.8, 0.8 }
-		if slot.use then lines[#lines + 1] = { L["Shift-click takes another one."], 0.8, 0.8, 0.8 } end
+		if slot.use then lines[#lines + 1] = { again, 0.8, 0.8, 0.8 } end
 	end
 	if slot.count > 0 then lines[#lines + 1] = { (L["(in your bags: %d)"]):format(slot.count), 0.8, 0.8, 0.8 } end
 	return lines
@@ -344,7 +381,11 @@ local function slotTip(button)
 	if not (slot and slot.shown and GameTooltip) then return end
 	showItem(button, slot.shown)
 	GameTooltip:AddLine(" ")
-	if CAT_NAMES[slot.cat] then GameTooltip:AddLine(CAT_NAMES[slot.cat], 1, 0.82, 0) end
+	if slot.cat == "weapon" then
+		GameTooltip:AddLine(L["Weapon buff"] .. ": " .. (slot.hand == 16 and L["main hand"] or L["off hand"]), 1, 0.82, 0)
+	elseif CAT_NAMES[slot.cat] then
+		GameTooltip:AddLine(CAT_NAMES[slot.cat], 1, 0.82, 0)
+	end
 	for _, line in ipairs(slotLines(slot)) do GameTooltip:AddLine(line[1], line[2], line[3], line[4], true) end
 	GameTooltip:Show()
 end
@@ -355,7 +396,7 @@ local function flyTip(button)
 	GameTooltip:AddLine(" ")
 	local count = Supplies.itemCount(button.item)
 	if count > 0 then
-		GameTooltip:AddLine(L["A click takes it."], 0.4, 1, 0.4)
+		GameTooltip:AddLine(button.hand and L["A click applies it."] or L["A click takes it."], 0.4, 1, 0.4)
 		GameTooltip:AddLine((L["(in your bags: %d)"]):format(count), 0.8, 0.8, 0.8)
 	else
 		GameTooltip:AddLine(L["None in your bags."], 1, 0.3, 0.3)
@@ -396,9 +437,11 @@ local function setEdge(button, r, g, b, a)
 end
 
 -- Was der Knopf einnimmt. plain: schon mit einfachem Klick; sonst nur mit Umschalt.
-local function setUse(button, item, plain)
+-- hand: der Platz der Waffe (16, 17), auf die der Gegenstand aufgetragen wird.
+local function setUse(button, item, plain, hand)
 	if not button.SetAttribute then return end
-	button.use, button.plain = item, item and plain or false
+	button.use, button.plain, button.hand = item, item and plain or false, item and hand or nil
+	button:SetAttribute("target-slot", item and hand or nil)
 	local text = item and ("item:" .. item) or nil
 	button:SetAttribute("type1", (item and plain) and "item" or nil)
 	button:SetAttribute("item1", (item and plain) and text or nil)
@@ -447,7 +490,7 @@ local function openFlyout(button)
 			flyButtons[index] = fly
 		end
 		local count = Supplies.itemCount(id)
-		fly.item = id
+		fly.item, fly.hand = id, slot.hand
 		fly:SetSize(size, size)
 		fly:ClearAllPoints()
 		local offset = (index - 1) * (size + SPACING)
@@ -462,7 +505,7 @@ local function openFlyout(button)
 		fly.count:SetText(count > 0 and count or "")
 		fly.time:SetText("")
 		setEdge(fly, 0, 0, 0, 0.8)
-		setUse(fly, count > 0 and id or nil, true)
+		setUse(fly, count > 0 and id or nil, true, slot.hand)
 		fly:Show()
 	end
 	for index = #others + 1, #flyButtons do flyButtons[index]:Hide() end
@@ -561,7 +604,7 @@ local function layout()
 			else
 				button:SetPoint("LEFT", bar, "LEFT", offset, 0)
 			end
-			setUse(button, slot.use, plainUse(slot))
+			setUse(button, slot.use, plainUse(slot), slot.hand)
 			button:Show()
 		end
 	end
@@ -708,7 +751,8 @@ function Buffs.Init()
 	remembered = {}
 	if not driver then
 		driver = CreateFrame("Frame", nil, UIParent)
-		for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "GET_ITEM_INFO_RECEIVED" }) do
+		for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "GET_ITEM_INFO_RECEIVED",
+			"PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED" }) do
 			pcall(driver.RegisterEvent, driver, event)
 		end
 		if driver.RegisterUnitEvent then pcall(driver.RegisterUnitEvent, driver, "UNIT_AURA", "player") end
@@ -721,7 +765,7 @@ function Buffs.Init()
 				end
 				return
 			end
-			Buffs.Refresh(event ~= "UNIT_AURA")
+			Buffs.Refresh(event ~= "UNIT_AURA" and event ~= "WEAPON_ENCHANT_CHANGED")
 		end)
 		local sinceFade, sinceTick, sinceUpdate = 0, 0, 1
 		driver:SetScript("OnUpdate", function(_, elapsed)
@@ -748,6 +792,8 @@ function Buffs.Init()
 				if bar and bar:IsShown() then
 					-- läuft ein Buff ab oder kommt er dem Ende nah, ändert sich, was ein Klick tut
 					for _, slot in ipairs(shown) do
+						-- ein Stein meldet sich nicht immer: die Waffe jede Sekunde neu lesen
+						if slot.cat == "weapon" then dirty = true end
 						if slot.state == "active" and slot.expires then
 							local left = slot.expires - now()
 							if left <= 0 or (left < NEAR_END and not slot.near) then

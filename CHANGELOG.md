@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.81.1
+- The buff bar has a place for each weapon hand: the oil or stone the sim takes for your specialization. It shows
+  whether one is on the weapon and for how long; a click applies it to that weapon. Can be switched off in the
+  bar's settings.
+- Raid consumables follow the sim's current presets again: Elemental takes the Major Spellblasting Potion.
+- The Flasks of Natural Accuracy, Aggression and Swiftness can be ticked by Elemental and Restoration too: hit, crit
+  and haste count for spells as well. The buff bar tells the four flasks apart.
+- New to tick: Juju Flurry, Caustic Smog Potion, Potion of Elemental Purging, Potion of Beast Slaying, Restored
+  Healing and Mana Potion. The combat potions count twice per try in the raid shopping.
+
 ## 2.81.0
 - Select rotation priorities for Elemental, Enhancement and Restoration.
   Recheck learned spells when talents or the spellbook change. Keep custom priority rules.

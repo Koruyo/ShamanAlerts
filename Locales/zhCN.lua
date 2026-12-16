@@ -1537,3 +1537,13 @@ L["Overwrite profile %s?"] = "覆盖配置“%s”？"
 L["Choose up to three current spell suggestions in Rotation. Set their size and position and try them outside combat."] = "在循环中显示最多三个当前推荐技能。可调整大小和位置并在战斗外测试。"
 L["Drag a spell from your spellbook onto New alert, or duplicate a custom alert in Spell & aura."] = "从法术书拖动技能到新建提醒，或在法术与光环中复制自定义提醒。"
 L["Undo the last save, load, deletion or import before reloading the UI."] = "重载界面前，可以撤销上次保存、加载、删除或导入。"
+
+-- 2.81.1: Juju Flurry
+L["Frostsaber E'ko from the Frostsaber cats in Winterspring, north of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "冬泉谷永望镇以北的霜刃豹（Frostsaber）掉落 E'ko。交给永望镇的巫医毛阿里：3 个 E'ko 换 3 个魔精。"
+
+-- 2.81.1: weapon buffs on the buff bar
+L["Weapon buffs too"] = "也显示武器增益"
+L["Adds an icon for each weapon hand: the oil or stone the sim takes for your specialization, or the kinds you chose for the weapon buff supply. It shows whether one is on the weapon and for how long; a click applies it."] = "为每只持武器的手添加一个图标：模拟器为你的专精选用的油或磨刀石，或你在武器增益储备中选择的种类。显示武器上是否已有以及剩余时间；点击即可涂上。"
+L["Missing. A click applies it."] = "缺少。点击即可涂上。"
+L["Shift-click applies it again."] = "Shift 点击可重新涂上。"
+L["A click applies it."] = "点击即可涂上。"

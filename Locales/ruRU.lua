@@ -1537,3 +1537,13 @@ L["Overwrite profile %s?"] = "Перезаписать профиль «%s»?"
 L["Choose up to three current spell suggestions in Rotation. Set their size and position and try them outside combat."] = "На вкладке «Ротация» можно включить до трёх подсказок, настроить размер и положение и проверить их вне боя."
 L["Drag a spell from your spellbook onto New alert, or duplicate a custom alert in Spell & aura."] = "Перетащите заклинание из книги на «Новое оповещение» или создайте копию своего оповещения на вкладке заклинаний и аур."
 L["Undo the last save, load, deletion or import before reloading the UI."] = "До перезагрузки интерфейса можно отменить последнее сохранение, загрузку, удаление или импорт."
+
+-- 2.81.1: Juju Flurry
+L["Frostsaber E'ko from the Frostsaber cats in Winterspring, north of Everlook. Hand them in to Witch Doctor Mau'ari in Everlook: 3 E'ko give 3 Juju."] = "Э'ко ледопардов (Frostsaber) в Зимних Ключах, к северу от Круговзора. Сдайте знахарю Мау'ари в Круговзоре: 3 э'ко дают 3 джуджу."
+
+-- 2.81.1: weapon buffs on the buff bar
+L["Weapon buffs too"] = "Также усиления оружия"
+L["Adds an icon for each weapon hand: the oil or stone the sim takes for your specialization, or the kinds you chose for the weapon buff supply. It shows whether one is on the weapon and for how long; a click applies it."] = "Добавляет значок для каждой руки с оружием: масло или камень, которые сим берёт для вашей специализации, либо виды, выбранные для запаса усилений оружия. Показывает, есть ли усиление на оружии и сколько осталось; щелчок наносит его."
+L["Missing. A click applies it."] = "Отсутствует. Щелчок наносит его."
+L["Shift-click applies it again."] = "Shift-щелчок наносит его заново."
+L["A click applies it."] = "Щелчок наносит его."

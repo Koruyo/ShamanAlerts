@@ -2942,7 +2942,8 @@ end
 -- Liegt ein Wetzstein, Gewichtsstein oder ein Öl auf der Waffe? Das zählt als jede
 -- zeitlich begrenzte Verzauberung, die keine Verzauberung des Schamanen ist; in
 -- WoW Forever liegen beide nebeneinander. true/false, nil wenn es sich nicht
--- erkennen lässt, "none" ohne Waffe in diesem Platz.
+-- erkennen lässt, "none" ohne Waffe in diesem Platz. Bei true dazu, wie viele Sekunden
+-- es noch hält (nil, wenn das Spiel es nicht sagt).
 function ns.weaponStone(invSlot)
 	if not slotHasWeapon(invSlot) then return "none" end
 	local slots, kinds = Enum and Enum.WeaponSlot, Enum and Enum.ItemEnchantType
@@ -2958,7 +2959,12 @@ function ns.weaponStone(invSlot)
 				if isSecret(active) or isSecret(kind) or active == nil then
 					unknown = true
 				elseif active == true and kind == kinds.Temporary then
-					if id == nil or isSecret(id) then unknown = true elseif not ns.IMBUE_IDS[id] then return true end
+					if id == nil or isSecret(id) then
+						unknown = true
+					elseif not ns.IMBUE_IDS[id] then
+						local left = enchant.timeLeft -- Millisekunden
+						return true, (type(left) == "number" and not isSecret(left) and left > 0) and left / 1000 or nil
+					end
 				end
 			end
 		end
@@ -2966,12 +2972,14 @@ function ns.weaponStone(invSlot)
 		return false
 	end
 	if GetWeaponEnchantInfo then -- ältere Schnittstelle: nur eine Verzauberung je Hand
-		local ok, hasMain, _, _, mainID, hasOff, _, _, offID = pcall(GetWeaponEnchantInfo)
+		local ok, hasMain, mainLeft, _, mainID, hasOff, offLeft, _, offID = pcall(GetWeaponEnchantInfo)
 		local has, id = invSlot == 16 and hasMain or hasOff, invSlot == 16 and mainID or offID
 		if not ok or isSecret(has) then return nil end
 		if not has then return false end
 		if id == nil or isSecret(id) then return nil end
-		return not ns.IMBUE_IDS[id]
+		if ns.IMBUE_IDS[id] then return false end
+		local left = invSlot == 16 and mainLeft or offLeft -- Millisekunden
+		return true, (type(left) == "number" and not isSecret(left) and left > 0) and left / 1000 or nil
 	end
 	return nil
 end
