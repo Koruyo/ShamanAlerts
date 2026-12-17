@@ -3047,6 +3047,12 @@ end
 --            dessen Zauber nicht mehr)
 local function buildReady(alert)
 	local partner = partnerOf(alert)
+	-- "Ziel wechseln": Die Kopie "Aura ist da" hängt am Debuff, um den es geht (ns.spreadWanted, "unsure").
+	local spread = alert.def.spreadOf and alerts[alert.def.spreadOf]
+	if alert.def.spreadOf then
+		partner = nil
+		if spread and spread ~= alert and spread.s.enabled and classOK(spread) and not ns.inverted(alert) and not ns.inverted(spread) then partner = spread end
+	end
 	if not (partner and partner.def.kind == "missing" and next(partner.s.spellIDs) ~= nil and ensureContainerSupport()) then
 		return buildPlain(alert)
 	end
@@ -3054,9 +3060,10 @@ local function buildReady(alert)
 	local size = settings.size
 	local axis = AnchorUtil and AnchorUtil.FlowLayoutAxis and AnchorUtil.FlowLayoutAxis.Horizontal
 	if axis == nil then return buildPlain(alert) end
-	local withLow = partner.def.unit == "target" and partner.s.minHealth > 0
+	local withLow = partner.def.unit == "target" and partner.s.minHealth > 0 and not alert.def.spreadOf
 
-	alert.current = { containers = {}, frames = {}, visuals = {}, leads = {}, gated = { present = {}, low = {} }, unit = partner.def.unit, partner = partner }
+	alert.current = { containers = {}, frames = {}, visuals = {}, leads = {}, gated = { present = {}, low = {} }, unit = partner.def.unit, partner = partner,
+		spreadGate = alert.def.spreadOf and true or nil }
 	local function clippedVisual(container, host, offset, spot)
 		local clip = createLayoutFrame(UIParent)
 		clip:SetClipsChildren(true)
@@ -3545,16 +3552,44 @@ end
 -- Soll der Hinweis "Ziel wechseln" erscheinen? Das eigene Ziel trägt den Debuff noch länger, als das frühe
 -- Auffrischen verlangt, und mindestens ein anderer Gegner im Umkreis trägt ihn nicht. Solange er auf dem
 -- eigenen Ziel fehlt oder gleich ausläuft, zeigt sich stattdessen der Fehlt-Alarm selbst.
+--
+-- 2.81.3: Dritte Antwort "unsure". Verrät das Spiel nicht, wer das Ziel ist, erkennt das Addon ein Ziel nicht
+-- wieder, zu dem man zurückkehrt: Bis dahin schwieg der Hinweis dort, und ein dritter Gegner wurde nie
+-- vorgeschlagen, solange man auf einem der ersten beiden stand. Jetzt gilt: Läuft der Debuff nach der Uhr auf
+-- einem anderen Besuch und steht noch ein Gegner offen, darf der Hinweis erscheinen. Ob das jetzige Ziel den
+-- Debuff trägt, entscheidet dann das Spiel selbst über die Kopie im Ausschnitt "Aura ist da" (buildReady).
 function ns.spreadWanted(alert)
 	local source = alerts[alert.def.spreadOf or ""]
 	if not source then return false end
 	local castAt = ns.dotOnTarget(source)
-	if not castAt then return false end
-	local remaining = castAt + (source.s.auraDuration or 0) - (GetTime and GetTime() or 0)
-	if remaining <= math.max(source.s.refresh or 0, 0) then return false end
+	local unsure = false
+	if not castAt then
+		if targetGUID() ~= nil or not (alert.current and alert.current.spreadGate) then return false end
+		if not (UnitExists and plain(UnitExists("target"), false)) then return false end
+		unsure = true
+	else
+		local remaining = castAt + (source.s.auraDuration or 0) - (GetTime and GetTime() or 0)
+		if remaining <= math.max(source.s.refresh or 0, 0) then return false end
+	end
 	if ns.targetsFull(source, false) then return false end -- schon auf so vielen Zielen, wie der Fehlt-Alarm erlaubt
-	local open = ns.undottedEnemies(source, alert.s.enemyRange)
-	return open ~= nil and open >= 1, open
+	local open, carrying = ns.undottedEnemies(source, alert.s.enemyRange)
+	if unsure and not (carrying ~= nil and carrying >= 1) then return false end
+	if not (open ~= nil and open >= 1) then return false, open end
+	return true, open, unsure
+end
+
+-- Zeigt ein Hinweis "Ziel wechseln" an der Stelle dieses Alarms gerade nur über die Kopie, die am Debuff des
+-- Ziels hängt? Dann weiß das Addon nicht, ob er zu sehen ist: Wer an derselben Aura hängt, versteckt seine
+-- eigene Kopie "Aura ist da" (sonst lägen dort wieder zwei Bilder übereinander), alles andere bleibt, wie es ist.
+function ns.spreadUnsureAt(alert)
+	for _, other in ipairs(alerts) do
+		local place = other.def.spreadOf and other.s.placeLike or ""
+		if place ~= "" and other ~= alert and (alert.key == place or alert.s.placeLike == place)
+			and other.s.enabled and classOK(other) and other.current and other.current.spreadGate
+			and not ns.inverted(other) and not ns.displayExpired(other) and ns.conditionMet(other) and select(3, ns.spreadWanted(other)) then
+			return other
+		end
+	end
 end
 
 -- Für die Diagnose (/sha debug): was das Spiel über die Namensplaketten und
@@ -4431,7 +4466,8 @@ function standsBehind(alert, depth)
 		for _, other in ipairs(alerts) do
 			local place = other.def.spreadOf and other.s.placeLike or ""
 			if place ~= "" and other ~= alert and (alert.key == place or alert.s.placeLike == place)
-				and other.s.enabled and classOK(other) and other.current and not ns.inverted(other) and not ns.displayExpired(other) and conditionMet(other) then
+				and other.s.enabled and classOK(other) and other.current and not ns.inverted(other) and not ns.displayExpired(other) and conditionMet(other)
+				and not select(3, ns.spreadWanted(other)) then
 				return true, other, 1
 			end
 		end
@@ -4745,7 +4781,9 @@ local function updateAlert(alert)
 			-- Verrät das Spiel die Abklingzeit nicht, warnt der Alarm wie bisher.
 			own = own and (ready ~= false or cooling)
 		end
-		if db.rotationCount > 0 and met and own and not cooling and (kind == "ready" or kind == "missing") then
+		-- "Ziel wechseln" ohne Kennung des Ziels: nur die Kopie am Debuff des Ziels (ns.spreadWanted)
+		local unsure = met and alert.def.spreadOf ~= nil and select(3, ns.spreadWanted(alert)) == true
+		if db.rotationCount > 0 and met and own and not cooling and not unsure and (kind == "ready" or kind == "missing") then
 			alert.rotationReady = true
 		end
 		local show = met and own
@@ -4803,6 +4841,7 @@ local function updateAlert(alert)
 			local partner = partnerOf(alert)
 			wants = partner ~= nil and partnerWants(partner)
 		end
+		if alert.def.spreadOf then wants = show and unsure and alert.current.gated ~= nil end
 		-- Die Kopien zum frühen Auffrischen erscheinen nur in den letzten Sekunden der Aura.
 		local early = alert.current.early
 		local due = early ~= nil and refreshDue(alert)
@@ -4818,13 +4857,16 @@ local function updateAlert(alert)
 		if gated then
 			-- Soll der andere Alarm gerade früh auffrischen, steht dieser auch dann zurück.
 			local partnerDue = wants and refreshDue(alert.current.partner)
-			for _, visual in ipairs(gated.present) do visual:SetShown(show and wants and not partnerDue) end
+			-- Liegt hier ein Hinweis "Ziel wechseln" an derselben Aura, gehört ihm der Ausschnitt "Aura ist da".
+			local taken = show and wants and not alert.def.spreadOf and ns.spreadUnsureAt(alert)
+			if taken and taken.current.partner ~= alert.current.partner then taken = nil end
+			for _, visual in ipairs(gated.present) do visual:SetShown(show and wants and not partnerDue and not taken) end
 			for _, visual in ipairs(gated.low) do visual:SetShown(show and wants) end
 			if show and wants then applyLowGate(alert) end
 		end
 		if kind == "ready" then
 			-- Sound in dem Moment, in dem der Zauber wirklich bereit ist
-			local isReady = met and ready == true
+			local isReady = met and ready == true and not unsure
 			local now = GetTime and GetTime() or 0
 			if isReady and alert.readyShown == false and alert.s.sound == "added" and now - (alert.readySoundAt or 0) > 1 then
 				alert.readySoundAt = now
@@ -5214,7 +5256,7 @@ local function rebuildDependents(alert)
 	if state.rebuildingDependents then return end
 	state.rebuildingDependents = true
 	for _, other in ipairs(alerts) do
-		if other ~= alert and other.def.kind == "ready" and other.s.yieldTo == alert.key and other.s.enabled then Build(other) end
+		if other ~= alert and other.def.kind == "ready" and (other.s.yieldTo == alert.key or other.def.spreadOf == alert.key) and other.s.enabled then Build(other) end
 	end
 	state.rebuildingDependents = false
 end
@@ -5334,7 +5376,9 @@ function ns.knownShowing(alert)
 	if not OVERLAP_KINDS[alert.def.kind] or alert.cooling then return false end
 	local current = alert.current
 	if not (current and current.visuals) then return false end
-	for _, visual in ipairs(ns.allVisuals(current)) do
+	-- Nur die Grafiken ohne Ausschnitt: Ob eine Kopie zu sehen ist, die an einer Aura des Ziels hängt, weiß
+	-- das Addon nicht (2.81.3; vorher verblasste dahinter etwa der Hinweis "Ziel wechseln" ohne Grund).
+	for _, visual in ipairs(current.visuals) do
 		if visual:IsShown() then return true end
 	end
 	for _, hint in ipairs(current.hints or {}) do

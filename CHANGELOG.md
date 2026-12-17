@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.81.3
+- "Flame Shock: switch target" asks for the third enemy too. Back on a target that already carried Flame Shock the
+  hint went silent, so it stopped after two targets; now it stays while another enemy nearby is without it.
+- An alert no longer fades behind a picture that may not be visible at all.
+
 ## 2.81.2
 - "Flame Shock: switch target" no longer looks transparent: Earth Shock and Frost Shock at the same place now give
   way entirely while the hint is up, instead of staying pale on top of it.
