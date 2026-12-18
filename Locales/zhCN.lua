@@ -1547,3 +1547,11 @@ L["Adds an icon for each weapon hand: the oil or stone the sim takes for your sp
 L["Missing. A click applies it."] = "缺少。点击即可涂上。"
 L["Shift-click applies it again."] = "Shift 点击可重新涂上。"
 L["A click applies it."] = "点击即可涂上。"
+
+-- 2.82.0: mana potion and rune on bosses
+L["Mana potion: drink now"] = "法力药水：现在喝"
+L["Rune: use now"] = "符文：现在使用"
+L["Shows on a boss as soon as your mana is low enough for a mana potion, while one is in your bags and it is not cooling down. As in the sim: below 75 % mana, for Elemental and Balance below 80 %. A value you set under Conditions holds for every specialization."] = "对首领战斗时，法力低到适合喝法力药水就会显示，前提是背包里有药水且不在冷却中。与模拟器一致：法力低于 75 %，元素和平衡低于 80 %。在“条件”中设置的数值对所有专精生效。"
+L["Shows on a boss as soon as your mana is low enough for a Demonic Rune or Dark Rune, while one is in your bags and it is not cooling down. As in the sim: below 70 % mana. Change the value under Conditions."] = "对首领战斗时，法力低到适合使用恶魔符文或黑暗符文就会显示，前提是背包里有符文且不在冷却中。与模拟器一致：法力低于 70 %。数值可在“条件”中修改。"
+L["Mana potion and rune"] = "法力药水和符文"
+L["On a boss two new alerts tell you to drink a mana potion or use a rune once your mana is low enough, as long as one is in your bags. Change the percentage under Conditions."] = "对首领战斗时，两个新提醒会告诉你何时喝法力药水或使用符文：法力足够低且背包里有时显示。百分比可在“条件”中修改。"

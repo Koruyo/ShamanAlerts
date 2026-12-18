@@ -1548,3 +1548,11 @@ L["Adds an icon for each weapon hand: the oil or stone the sim takes for your sp
 L["Missing. A click applies it."] = "없음. 클릭하면 바릅니다."
 L["Shift-click applies it again."] = "Shift-클릭하면 다시 바릅니다."
 L["A click applies it."] = "클릭하면 바릅니다."
+
+-- 2.82.0: mana potion and rune on bosses
+L["Mana potion: drink now"] = "마나 물약: 지금 마시기"
+L["Rune: use now"] = "룬: 지금 사용"
+L["Shows on a boss as soon as your mana is low enough for a mana potion, while one is in your bags and it is not cooling down. As in the sim: below 75 % mana, for Elemental and Balance below 80 %. A value you set under Conditions holds for every specialization."] = "우두머리와 싸울 때 마나가 마나 물약을 마실 만큼 낮아지면 표시됩니다. 가방에 물약이 있고 재사용 대기 중이 아닐 때만 나타납니다. 시뮬레이터와 같이 마나 75 % 미만, 정기와 조화는 80 % 미만입니다. 조건에서 정한 값은 모든 전문화에 적용됩니다."
+L["Shows on a boss as soon as your mana is low enough for a Demonic Rune or Dark Rune, while one is in your bags and it is not cooling down. As in the sim: below 70 % mana. Change the value under Conditions."] = "우두머리와 싸울 때 마나가 악마의 룬이나 어둠의 룬을 쓸 만큼 낮아지면 표시됩니다. 가방에 룬이 있고 재사용 대기 중이 아닐 때만 나타납니다. 시뮬레이터와 같이 마나 70 % 미만입니다. 값은 조건에서 바꿉니다."
+L["Mana potion and rune"] = "마나 물약과 룬"
+L["On a boss two new alerts tell you to drink a mana potion or use a rune once your mana is low enough, as long as one is in your bags. Change the percentage under Conditions."] = "우두머리와 싸울 때 새 알림 두 개가 마나 물약을 마시거나 룬을 쓸 때를 알려 줍니다. 마나가 충분히 낮고 가방에 하나 있을 때 나타납니다. 비율은 조건에서 바꿉니다."

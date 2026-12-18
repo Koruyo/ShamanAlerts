@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.82.0
+- Two new alerts for boss fights: "Mana potion: drink now" and "Rune: use now". They show once your mana is low
+  enough, as in the sim: the potion below 75 % mana, the rune below 70 %. Elemental below 80 %. Only while a mana potion or a
+  Demonic or Dark Rune is in your bags and not cooling down. Change the percentage under Conditions.
+- With "Show key bindings" the alerts show the key of the potion or rune on your action bars.
+
 ## 2.81.3
 - "Flame Shock: switch target" asks for the third enemy too. Back on a target that already carried Flame Shock the
   hint went silent, so it stopped after two targets; now it stays while another enemy nearby is without it.

@@ -119,6 +119,7 @@ local function slotSpell(slot)
 	local ok, kind, id, subType = pcall(GetActionInfo, slot)
 	if not ok or isSecret(kind) or isSecret(id) or type(id) ~= "number" then return nil end
 	if kind == "spell" then return id end
+	if kind == "item" then return nil, nil, id end -- ein Gegenstand (Manatrank, Rune)
 	if kind == "macro" then
 		local spell
 		if subType == "spell" then
@@ -133,7 +134,7 @@ local function slotSpell(slot)
 end
 
 local function scan()
-	cache = { names = {}, ids = {} }
+	cache = { names = {}, ids = {}, items = {} }
 	if type(GetActionInfo) ~= "function" or type(GetBindingKey) ~= "function" then return end
 	for _, bar in ipairs(BARS) do
 		local first = bar.main and mainOffset() or bar[2]
@@ -141,7 +142,8 @@ local function scan()
 			local ok, key = pcall(GetBindingKey, bar[1] .. index)
 			local text = ok and not isSecret(key) and H.Shorten(key) or nil
 			if text then
-				local id, names = slotSpell(first + index)
+				local id, names, item = slotSpell(first + index)
+				if item and cache.items[item] == nil then cache.items[item] = text end
 				if id then
 					if cache.ids[id] == nil then cache.ids[id] = text end
 					local name = spellName(id)
@@ -170,6 +172,22 @@ function H.ForSpell(id, name)
 end
 
 -- Die Taste zu einer Menge von Namen und IDs (ein Alarm kennt oft mehrere Ränge).
+-- Die Taste eines Gegenstands aus der Liste (der erste, der auf einer Leiste liegt), auch über ein Makro mit
+-- seinem Namen. nil: liegt auf keiner Taste.
+function H.ForItems(items)
+	if not cache then scan() end
+	for _, id in ipairs(items or {}) do
+		if cache.items[id] then return cache.items[id] end
+	end
+	local lookup = (C_Item and C_Item.GetItemNameByID) or GetItemInfo
+	if type(lookup) ~= "function" then return nil end
+	for _, id in ipairs(items or {}) do
+		local ok, name = pcall(lookup, id)
+		if ok and type(name) == "string" and not isSecret(name) and cache.names[name] then return cache.names[name] end
+	end
+	return nil
+end
+
 function H.ForSpells(names, ids)
 	if not cache then scan() end
 	for id in pairs(ids or {}) do

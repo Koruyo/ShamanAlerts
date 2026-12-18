@@ -1535,3 +1535,11 @@ L["Adds an icon for each weapon hand: the oil or stone the sim takes for your sp
 L["Missing. A click applies it."] = "Faltando. Um clique aplica."
 L["Shift-click applies it again."] = "Shift-clique aplica de novo."
 L["A click applies it."] = "Um clique aplica."
+
+-- 2.82.0: mana potion and rune on bosses
+L["Mana potion: drink now"] = "Poção de mana: beba agora"
+L["Rune: use now"] = "Runa: use agora"
+L["Shows on a boss as soon as your mana is low enough for a mana potion, while one is in your bags and it is not cooling down. As in the sim: below 75 % mana, for Elemental and Balance below 80 %. A value you set under Conditions holds for every specialization."] = "Aparece contra um chefe assim que sua mana estiver baixa o bastante para uma poção de mana, enquanto houver uma nas bolsas e ela não estiver em recarga. Como no sim: abaixo de 75 % de mana, para Elemental e Equilíbrio abaixo de 80 %. Um valor definido em Condições vale para todas as especializações."
+L["Shows on a boss as soon as your mana is low enough for a Demonic Rune or Dark Rune, while one is in your bags and it is not cooling down. As in the sim: below 70 % mana. Change the value under Conditions."] = "Aparece contra um chefe assim que sua mana estiver baixa o bastante para uma runa demoníaca ou uma runa sombria, enquanto houver uma nas bolsas e ela não estiver em recarga. Como no sim: abaixo de 70 % de mana. Altere o valor em Condições."
+L["Mana potion and rune"] = "Poção de mana e runa"
+L["On a boss two new alerts tell you to drink a mana potion or use a rune once your mana is low enough, as long as one is in your bags. Change the percentage under Conditions."] = "Contra um chefe, dois novos alertas dizem quando beber uma poção de mana ou usar uma runa: assim que sua mana estiver baixa o bastante e houver uma nas bolsas. Altere a porcentagem em Condições."

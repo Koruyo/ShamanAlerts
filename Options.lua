@@ -1412,6 +1412,8 @@ local PAGES = {
 
 -- Ein Satz je eingebautem Alarm, er steht im Kopf der Seite.
 local DESCRIPTIONS = {
+	use_manapotion = L["Shows on a boss as soon as your mana is low enough for a mana potion, while one is in your bags and it is not cooling down. As in the sim: below 75 % mana, for Elemental and Balance below 80 %. A value you set under Conditions holds for every specialization."],
+	use_manarune = L["Shows on a boss as soon as your mana is low enough for a Demonic Rune or Dark Rune, while one is in your bags and it is not cooling down. As in the sim: below 70 % mana. Change the value under Conditions."],
 	maelstrom = L["Shows lightning around your character as soon as Maelstrom Weapon reaches the set number of stacks."],
 	flameshock = L["Reminds you to put Flame Shock on your target while it is missing there. Against players it stays off."],
 	shield = L["Warns while Lightning Shield is missing. By default only for Elemental and Enhancement."],
@@ -5603,6 +5605,13 @@ do
 	local NEWS_NAME = "ShamanAlertsNews"
 	local NEWS_W = 460
 	local NEWS = {
+		-- "mana": nur für Klassen mit Mana
+		{ id = 7, mana = true, title = L["Mana potion and rune"], body = L["On a boss two new alerts tell you to drink a mana potion or use a rune once your mana is low enough, as long as one is in your bags. Change the percentage under Conditions."],
+			button = L["Conditions"], run = function()
+				ns.ShowOptionsPage("alerts")
+				local alert = ns.alerts and ns.alerts.use_manapotion
+				if alert then ns.SelectAlert(alert, "rules") end
+			end },
 		{ id = 6, title = L["Rotation preview"], body = L["Choose up to three current spell suggestions in Rotation. Set their size and position and try them outside combat."],
 			button = L["Rotation"], run = function()
 				ns.ShowOptionsPage("alerts")
@@ -5623,8 +5632,17 @@ do
 		end
 		return top
 	end
+	-- Was nur Klassen mit Mana betrifft, sehen Krieger und Schurken nicht.
+	local function wanted(item)
+		return not (item.mana and ns.NO_MANA and ns.state and ns.NO_MANA[ns.state.class or ""])
+	end
 	function ns.NewsPending()
-		return ns.db ~= nil and (tonumber(ns.db.newsSeen) or 0) < latestNews()
+		if ns.db == nil then return false end
+		local seen = tonumber(ns.db.newsSeen) or 0
+		for _, item in ipairs(NEWS) do
+			if item.id > seen and wanted(item) then return true end
+		end
+		return false
 	end
 	function ns.MarkNewsSeen()
 		if ns.db then ns.db.newsSeen = latestNews() end
@@ -5636,7 +5654,7 @@ do
 		local seen = tonumber(ns.db.newsSeen) or 0
 		local list = {}
 		for _, item in ipairs(NEWS) do
-			if all or item.id > seen then list[#list + 1] = item end
+			if (all or item.id > seen) and wanted(item) then list[#list + 1] = item end
 		end
 		if #list == 0 then list = NEWS end
 		if not newsWindow then

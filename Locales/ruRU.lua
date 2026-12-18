@@ -1547,3 +1547,11 @@ L["Adds an icon for each weapon hand: the oil or stone the sim takes for your sp
 L["Missing. A click applies it."] = "Отсутствует. Щелчок наносит его."
 L["Shift-click applies it again."] = "Shift-щелчок наносит его заново."
 L["A click applies it."] = "Щелчок наносит его."
+
+-- 2.82.0: mana potion and rune on bosses
+L["Mana potion: drink now"] = "Зелье маны: выпить сейчас"
+L["Rune: use now"] = "Руна: использовать сейчас"
+L["Shows on a boss as soon as your mana is low enough for a mana potion, while one is in your bags and it is not cooling down. As in the sim: below 75 % mana, for Elemental and Balance below 80 %. A value you set under Conditions holds for every specialization."] = "Появляется на боссе, как только маны становится достаточно мало для зелья маны, пока оно есть в сумках и не восстанавливается. Как в симуляторе: ниже 75 % маны, для «Стихий» и «Баланса» ниже 80 %. Значение, заданное в «Условиях», действует для всех специализаций."
+L["Shows on a boss as soon as your mana is low enough for a Demonic Rune or Dark Rune, while one is in your bags and it is not cooling down. As in the sim: below 70 % mana. Change the value under Conditions."] = "Появляется на боссе, как только маны становится достаточно мало для демонической или темной руны, пока она есть в сумках и не восстанавливается. Как в симуляторе: ниже 70 % маны. Значение меняется в «Условиях»."
+L["Mana potion and rune"] = "Зелье маны и руна"
+L["On a boss two new alerts tell you to drink a mana potion or use a rune once your mana is low enough, as long as one is in your bags. Change the percentage under Conditions."] = "На боссе два новых оповещения подсказывают, когда выпить зелье маны или использовать руну: как только маны становится достаточно мало и предмет есть в сумках. Процент меняется в «Условиях»."
