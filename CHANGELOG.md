@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.82.1
+- "Mana potion: drink now" and "Rune: use now" go away again when you pass them over for ten seconds. The time
+  starts when your mana falls below the threshold; the alert returns when your mana has been above it in between
+  or the potion or rune is ready again after use. Change or switch off the time under Conditions ("Show for at
+  most"). Where the game keeps your mana secret, the alert stays up, because the moment cannot be told.
+- A display time no longer runs out while a mana threshold keeps the picture invisible.
+
 ## 2.82.0
 - Two new alerts for boss fights: "Mana potion: drink now" and "Rune: use now". They show once your mana is low
   enough, as in the sim: the potion below 75 % mana, the rune below 70 %. Elemental below 80 %. Only while a mana potion or a

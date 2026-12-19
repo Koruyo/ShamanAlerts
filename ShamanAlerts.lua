@@ -1640,7 +1640,8 @@ do
 			names = entry[1] == "use_manapotion" and { "Major Mana Potion", "Erheblicher Manatrank" } or { "Demonic Rune", "Dämonische Rune" },
 			def = { items = entry[5], itemCooldown = 120, specMana = entry[10], requireKnown = false, manaUser = true },
 			set = { layout = "bottom", distance = 230, x = entry[7], y = 0, size = 120, combatOnly = true, needUsable = false, needTarget = true, needBoss = true,
-				maxMana = entry[6], lead = 0, pulse = true, soundFile = MEDIA .. entry[9] } })
+				maxMana = entry[6], lead = 0, pulse = true, soundFile = MEDIA .. entry[9],
+				showFor = 10, showRevision = 1 } }) -- 2.82.1: wer den Alarm zehn Sekunden übergeht, sieht ihn nicht länger
 		def.defaults.simRevision = nil -- die Umstellung gespeicherter Einstellungen gilt dem Totem der Manaflut
 	end
 	-- Totem der Erdung, sobald das Ziel einen Zauber wirkt: Das Totem fängt ihn ab.
@@ -4362,6 +4363,20 @@ do
 	end
 end
 
+-- Lässt die Mana-Schwelle die Grafik gerade durch? true: ja (oder es gibt keine Schwelle), false: nein, das Spiel
+-- hält sie unsichtbar. nil: Das Spiel verrät es nicht (geheimes Mana) oder kann die Kurve nicht auswerten.
+function ns.manaPasses(alert)
+	if ns.inverted(alert) then return true end
+	local curve, restricted = ns.manaCurve(alert)
+	if not curve then
+		if restricted then return nil end
+		return true
+	end
+	local ok, pass = pcall(UnitPowerPercent, "player", 0, true, curve)
+	if not ok or pass == nil or isSecret(pass) or type(pass) ~= "number" then return nil end
+	return pass >= 0.5
+end
+
 local function applyHealthGate(alert)
 	local visuals = alert.current and alert.current.visuals
 	if not visuals or #visuals == 0 then return end
@@ -4903,7 +4918,15 @@ local function updateAlert(alert)
 		-- wieder, wenn ihr Anlass zwischendurch weg war (der Zauber gewirkt wurde und
 		-- erneut bereit ist). Das geht bei den Alarmen, die das Addon selbst schaltet.
 		local limit = ns.SHOW_FOR_KINDS[kind] and (tonumber(alert.s.showFor) or 0) or 0
-		if limit > 0 and show and not behindDim and (kind ~= "ready" or ready == true or inverted) then
+		-- 2.82.1: Hält die Mana-Schwelle die Grafik unsichtbar, läuft die Anzeigedauer nicht: Sie beginnt, sobald das
+		-- Mana unter der Schwelle liegt (Manatrank, Rune: zehn Sekunden, dann ausblenden). Verrät das Spiel das Mana
+		-- nicht, kennt das Addon diesen Moment nicht; bei Trank und Rune bleibt die Grafik dann stehen.
+		local unseen = false
+		if limit > 0 and show and ((alert.s.maxMana or 0) > 0 or (alert.s.minMana or 0) > 0) then
+			local passes = ns.manaPasses(alert)
+			unseen = passes == false or (passes == nil and alert.def.items ~= nil)
+		end
+		if limit > 0 and show and not unseen and not behindDim and (kind ~= "ready" or ready == true or inverted) then
 			local now = GetTime and GetTime() or 0
 			if not alert.shownAt then
 				alert.shownAt = now
@@ -5745,6 +5768,11 @@ local function upgradeSettings(def, stored)
 	-- seiner Ebene. Wer den Alarm schon eingeschaltet hatte, gilt als jemand, der Feuertotems stellt.
 	-- 2.79.8: Kettenblitz pausiert als Elementar während der Blitzbeherrschung, außer gegen mehrere Gegner. Die zählt
 	-- er im Umkreis von 20 Metern; wer den alten Umkreis nie für eine Gegnerzahl benutzt hat, bekommt den neuen.
+	-- 2.82.1: Manatrank und Rune blenden nach zehn Sekunden wieder aus. Wer die Anzeigedauer nie eingestellt hat, bekommt sie.
+	if def.defaults.showRevision and stored.showRevision == nil then
+		if (tonumber(stored.showFor) or 0) == 0 then stored.showFor = def.defaults.showFor end
+		stored.showRevision = 1
+	end
 	if def.defaults.pauseRevision and stored.pauseRevision == nil then
 		if stored.enemyRange == 10 and not stored.needEnemies then stored.enemyRange = def.defaults.enemyRange end
 		stored.pauseRevision = 1
@@ -6047,7 +6075,11 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 	elseif event == "UNIT_POWER_UPDATE" then
 		-- häufiges Ereignis: nur die Mana-Schwelle nachführen
 		for _, alert in ipairs(alerts) do
-			if ((alert.s.maxMana or 0) > 0 or (alert.s.minMana or 0) > 0) and alert.current then applyHealthGate(alert) end
+			if ((alert.s.maxMana or 0) > 0 or (alert.s.minMana or 0) > 0) and alert.current then
+				applyHealthGate(alert)
+				-- die Anzeigedauer beginnt mit dem Unterschreiten der Schwelle (ns.manaPasses)
+				if alert.def.items and (tonumber(alert.s.showFor) or 0) > 0 then updateAlert(alert) end
+			end
 		end
 	elseif event == "GROUP_ROSTER_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
 		updateConditions()
