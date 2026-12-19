@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.82.2
+- New installations start with the author's current layout. Stored settings stay as they are.
+  - Maelstrom Weapon and Fire Nova no longer pulse; Fire Nova is a little smaller.
+  - Maelstrom Weapon lies in front, right behind "Fire totem missing"; the alerts added later have their place in
+    the order of layers.
+  - "Fire totem missing" shows the plain fire totem.
+  - Lightning Mastery, Elemental Devastation and the earth, water and air totem alerts stand in the middle below the
+    character; mana potion and rune high above it; Clearcasting at the place of Stormstrike.
+  - The totem bar is a little smaller and sits slightly lower.
+  - Lightning Shield and Clearcasting start switched on again. Water Shield starts for Enhancement and Restoration,
+    Flametongue for Elemental, Fire Nova for Elemental and Enhancement and without a mana threshold. The Grounding
+    Totem alert, still off, is set to combat only, when castable, with priority while the target casts.
+
 ## 2.82.1
 - "Mana potion: drink now" and "Rune: use now" go away again when you pass them over for ten seconds. The time
   starts when your mana falls below the threshold; the alert returns when your mana has been above it in between

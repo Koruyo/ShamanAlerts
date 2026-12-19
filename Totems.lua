@@ -31,10 +31,10 @@ local ELEMENTS = {
 
 local DEFAULTS = {
 	enabled = true,
-	x = 0, y = -364, -- Mitte der Leiste, Abstand von der Bildschirmmitte
+	x = 2, y = -379, -- Mitte der Leiste, Abstand von der Bildschirmmitte
 	style = "icons", -- "icons" = Symbole in einer Reihe, "bars" = Balken untereinander
 	growth = "RIGHT", -- Reihenfolge der Plätze: RIGHT, LEFT, DOWN, UP
-	iconSize = 36,
+	iconSize = 32,
 	fontSize = 12, -- wie die Abklingzeit-Zahlen der Aktionsleisten
 	spacing = 6,
 	barWidth = 120,
@@ -42,10 +42,10 @@ local DEFAULTS = {
 	showEmpty = false, -- leere Plätze als blasses, graues Totem des Elements zeigen
 	alpha = 1,
 	cooldowns = true, -- Abklingzeiten wichtiger Totems als kleine Symbole an der Leiste
-	cdSize = 32,
+	cdSize = 28,
 	cdSide = "TOP", -- wo die Symbole an der Leiste hängen: BOTTOM, TOP, LEFT, RIGHT
 	cdPerRow = 0, -- nach so vielen Symbolen beginnt eine neue Reihe (0 = alle in einer)
-	cdGap = 4, -- Abstand der Symbole untereinander
+	cdGap = 3, -- Abstand der Symbole untereinander
 	cdItemRow = false, -- Gegenstände beginnen hinter den Zaubern eine eigene Reihe
 	-- Namen aus dem Zauberbuch, durch Komma getrennt. Unbekannte Zauber bleiben weg.
 	itemRevision = 1, -- die Gegenstände stehen schon in der Liste (siehe Totems.Init); ein geladenes Profil behält seine Liste

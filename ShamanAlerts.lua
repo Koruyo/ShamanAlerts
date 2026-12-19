@@ -483,7 +483,7 @@ local ALERT_DEFS = {
 			textureRevision = 1,
 			color = { 0.45, 0.8, 1 },
 			additive = true,
-			pulse = true,
+			pulse = false, -- 2.82.2: ab Werk ohne Pulsieren, wie der Autor es spielt
 			sound = "off", -- "off" | "stack"
 			soundFile = MEDIA .. "zap2.ogg",
 			icon = false,
@@ -558,7 +558,7 @@ local ALERT_DEFS = {
 		unlessKnown = "watershield", -- wer das Wasserschild gelernt hat, trägt es (so auch die Sim): dann schweigt dieser Alarm
 		defaultIcon = "Interface\\Icons\\Spell_Nature_LightningShield",
 		defaults = {
-			enabled = false, -- seit 2.78 ab Werk aus: Die Prioritätslisten der Sim wirken es nie
+			enabled = true, -- 2.82.2: wie der Autor es spielt (seit 0.8 bzw. 2.78 ab Werk aus, weil die Listen der Sim es nie wirken)
 			threshold = 1,
 			size = 120, x = 0, y = 0, alpha = 1,
 			layout = "top", count = 1, distance = 280, spread = 20, rotate = false, angle = 0, flip = false, perStack = false,
@@ -764,16 +764,17 @@ local ALERT_DEFS = {
 		defaults = {
 			reachDim = true, -- je weiter das Ziel weg ist, desto blasser
 			enabled = true,
+			specs = "elemental,enhancement", -- 2.82.2: wie der Autor es spielt (vorher in jeder Spezialisierung)
 			threshold = 1,
 			-- Groß über dem Charakter, über dem Schild
-			size = 120, x = 0, y = 0, alpha = 1,
+			size = 100, x = 0, y = 0, alpha = 1, -- 2.82.2: etwas kleiner und ohne Pulsieren
 			layout = "bottom", count = 1, distance = 230, spread = 26, rotate = false, angle = 0, flip = false, perStack = false,
 			display = "texture", iconZoom = 8, iconBorder = 1, iconBorderColor = { 0, 0, 0 }, iconSpell = "",
 			texture = "wow_firenova_totem",
 			textureRevision = 2,
 			color = { 1, 1, 1 },
 			additive = true,
-			pulse = true,
+			pulse = false,
 			sound = "off", -- "off" | "added"
 			soundFile = MEDIA .. "flame_ignite.ogg",
 			icon = false,
@@ -788,12 +789,12 @@ local ALERT_DEFS = {
 			-- Feuertotem-Hinweis nur noch, wenn das Mana für das Totem reicht und der Charakter überhaupt
 			-- Feuertotems stellt (ns.fireTotemAffordable, db.fireTotemUsed). Gespeicherte Einstellungen bleiben.
 			simRevision = 2,
-			needEnemies = false, minEnemies = 4, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
+			needEnemies = false, minEnemies = 2, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
 			-- Ab Werk nur ab 50 % Mana (gerechnet in der Sim am 09.12.2026): Je Mana ist die Feuernova der teuerste
 			-- Zauber; bei knappem Mana nimmt sie Schocks und Sturmschlag das Mana weg und kostet Schaden, mit der
 			-- Schwelle verliert sie nirgends mehr als 2 %. Gilt nur für neue Einstellungen, gespeicherte bleiben.
 			-- Der Feuertotem-Hinweis hängt nicht an der Schwelle: Das Magmatotem lohnt auch bei wenig Mana.
-			minMana = 50,
+			minMana = 0, -- 2.82.2: wie der Autor es spielt: ohne Mana-Schwelle (vorher 50, siehe oben)
 			-- Seit 2.79.3: Ab drei Gegnern gilt die Schwelle nicht. Dort bringt die Feuernova je Mana so viel wie
 			-- Erdschock und Sturmschlag (Sim, 09.12.2026: 1,5 Schaden je Mana und Ziel gegen 4,4 und 4,6); bei zwei
 			-- Gegnern noch nicht, in langen Kämpfen mit knappem Mana kostete sie dort Schaden.
@@ -827,11 +828,11 @@ local ALERT_DEFS = {
 		learnNames = { "Clearcasting", "Freizaubern" },
 		defaultIcon = "Interface\\Icons\\Spell_Shadow_ManaBurn",
 		defaults = {
-			enabled = false, -- seit 2.78 ab Werk aus: steht in keiner Prioritätsliste der Sim
+			enabled = true, -- 2.82.2: wie der Autor es spielt (vorher ab Werk aus, weil es in keiner Prioritätsliste der Sim steht)
 			threshold = 1,
 			-- Proc aus dem Talent Elementarfokus: unter dem Sturmschlag-Alarm
 			size = 120, x = 0, y = 0, alpha = 1,
-			layout = "bottom", count = 1, distance = 230, spread = 26, rotate = false, angle = 0, flip = false, perStack = false,
+			layout = "bottom", count = 1, distance = 135, spread = 26, rotate = false, angle = 0, flip = false, perStack = false,
 			display = "texture", iconZoom = 8, iconBorder = 1, iconBorderColor = { 0, 0, 0 }, iconSpell = "",
 			texture = "wow_clearcast_crystal",
 			textureRevision = 2,
@@ -1150,7 +1151,7 @@ local ALERT_DEFS = {
 		defaultIcon = "Interface\\Icons\\Ability_Shaman_WaterShield",
 		defaults = {
 			enabled = true,
-			specs = "", -- seit 2.78 in jeder Spezialisierung: Wer es geskillt hat, hält es oben (so die Sim)
+			specs = "enhancement,restoration", -- 2.82.2: wie der Autor es spielt (vorher in jeder Spezialisierung)
 			shieldSpecRevision = 1,
 			threshold = 1,
 			size = 104, x = 0, y = 0, alpha = 1,
@@ -1322,7 +1323,7 @@ local ALERT_DEFS = {
 		defaultIcon = "Interface\\Icons\\Spell_Fire_FlameTounge",
 		defaults = {
 			enabled = true,
-			specs = "restoration", -- Heiler tragen die Flammenzunge; für die übrigen gibt es den Alarm "weapon"
+			specs = "elemental", -- 2.82.2: wie der Autor es spielt (vorher für Wiederherstellung)
 			threshold = 1,
 			size = 140, x = 0, y = 0, alpha = 1,
 			layout = "top", count = 1, distance = 350, spread = 20, rotate = false, angle = 0, flip = false, perStack = false,
@@ -1350,12 +1351,16 @@ local ALERT_DEFS = {
 -- Voreinstellungen, die nicht in den einzelnen Einträgen stehen (2.69.0):
 -- die Reihenfolge der Ebenen (höher = weiter vorne) und Seele der Macht nur für Heiler und Elementare.
 do
+	-- 2.82.2: die Reihenfolge, auf die sich der Autor eingespielt hat. Die ergänzten Alarme (ab 2.77) bekommen
+	-- ihren Rang weiter unten (ns.ADDED_LAYERS); Volksfähigkeiten, Manatrank und Rune bleiben ohne Rang ganz hinten.
 	local LAYERS = {
-		maelstrom = 25, stormstrike = 24, firenova = 23, watershield = 22, weapon = 21, riptide = 20,
-		clearcast = 19, flametongue = 18, bloodfury = 17, berserking = 16, flurry = 15, earthshock = 14,
-		flameshock = 13, frostshock = 12, interrupt = 11, swiftness = 10, manatide = 9, shield = 8,
-		farseer = 7, purge = 6, totemrange = 5, innervate = 4, powerinfusion = 3, protection = 2, freedom = 1,
+		maelstrom = 41, stormstrike = 40, firenova = 39, watershield = 38, weapon = 37, riptide = 36,
+		flametongue = 35, flurry = 34, earthshock = 33, flameshock = 32, frostshock = 30,
+		interrupt = 29, swiftness = 28, manatide = 27, shield = 26, farseer = 25, bloodfury = 24, purge = 23,
+		berserking = 22, totemrange = 21, clearcast = 20, innervate = 19, powerinfusion = 18, protection = 17, freedom = 15,
 	}
+	ns.ADDED_LAYERS = { sha_flamespread = 31, sha_chainlightning = 16, sha_devastation = 13, sha_grounding = 11, sha_cleanse = 8,
+		sha_totemearth = 7, sha_totemwater = 6, sha_totemair = 5, sha_mastery = 4, sha_lightningbolt = 3 }
 	for _, def in ipairs(ALERT_DEFS) do
 		if LAYERS[def.key] then def.defaults.layer = LAYERS[def.key] end
 		if def.key == "powerinfusion" then def.defaults.specs = "elemental,restoration" end
@@ -1601,7 +1606,7 @@ do
 	derive("swiftness", "sha_mastery", { pattern = L["%s ready"], id = 16166, fallback = "Lightning Mastery", ids = { 16166 },
 		names = { "Lightning Mastery", "Elemental Mastery", "Elementarbeherrschung" }, icon = "Interface\\Icons\\Spell_Nature_WispHeal",
 		on = true, -- 2.79.6: als Elementar ab Werk an, wie in der Liste der Sim (vorher aus, in jeder Spezialisierung)
-		set = { layout = "bottom", distance = 230, x = -120, size = 110, soundFile = MEDIA .. "power_surge.ogg", specs = "elemental", eleRevision = 1 } })
+		set = { layout = "bottom", distance = 230, x = 0, size = 110, soundFile = MEDIA .. "power_surge.ogg", specs = "elemental", eleRevision = 1 } }) -- 2.82.2: in der Mitte
 	derive("stormstrike", "sha_lightningbolt", { pattern = L["%s ready"], id = 403, fallback = "Lightning Bolt",
 		ids = { 403, 529, 548, 915, 943, 6041, 10391, 10392, 15207, 15208 },
 		names = { "Lightning Bolt", "Blitzschlag" }, icon = "Interface\\Icons\\Spell_Nature_Lightning",
@@ -1633,13 +1638,13 @@ do
 	-- dass eines benutzt wurde (eigene Uhr, wenn das Spiel die Abklingzeit nicht verrät).
 	for _, entry in ipairs({
 		{ "use_manapotion", L["Mana potion: drink now"], "supply_usemana", { 17531, 1312702, 17530, 11903, 2023, 438, 437 }, { 13444, 282013, 13443, 18841, 6149, 3827, 3385, 2455 },
-			75, 120, "Interface\\Icons\\INV_Potion_76", "water_splash.ogg", { elemental = 80 } },
-		{ "use_manarune", L["Rune: use now"], "supply_userune", { 16666, 27869 }, { 12662, 20520 }, 70, -120, "Interface\\Icons\\INV_Misc_Rune_04", "power_surge.ogg" },
+			75, 0, "Interface\\Icons\\INV_Potion_76", "water_splash.ogg", { elemental = 80 } },
+		{ "use_manarune", L["Rune: use now"], "supply_userune", { 16666, 27869 }, { 12662, 20520 }, 70, 0, "Interface\\Icons\\INV_Misc_Rune_04", "power_surge.ogg" },
 	}) do
 		local def = derive("manatide", entry[1], { title = entry[2], artName = entry[2], art = entry[3], ids = entry[4], on = true, icon = entry[8],
 			names = entry[1] == "use_manapotion" and { "Major Mana Potion", "Erheblicher Manatrank" } or { "Demonic Rune", "Dämonische Rune" },
 			def = { items = entry[5], itemCooldown = 120, specMana = entry[10], requireKnown = false, manaUser = true },
-			set = { layout = "bottom", distance = 230, x = entry[7], y = 0, size = 120, combatOnly = true, needUsable = false, needTarget = true, needBoss = true,
+			set = { layout = "top", distance = 350, x = entry[7], y = 0, size = 120, combatOnly = true, needUsable = false, needTarget = true, needBoss = true, -- 2.82.2: hoch über dem Charakter
 				maxMana = entry[6], lead = 0, pulse = true, soundFile = MEDIA .. entry[9],
 				showFor = 10, showRevision = 1 } }) -- 2.82.1: wer den Alarm zehn Sekunden übergeht, sieht ihn nicht länger
 		def.defaults.simRevision = nil -- die Umstellung gespeicherter Einstellungen gilt dem Totem der Manaflut
@@ -1647,14 +1652,15 @@ do
 	-- Totem der Erdung, sobald das Ziel einen Zauber wirkt: Das Totem fängt ihn ab.
 	derive("interrupt", "sha_grounding", { pattern = L["Interrupt: %s"], id = 8177, fallback = "Grounding Totem", ids = { 8177 },
 		names = { "Grounding Totem", "Totem der Erdung" }, icon = "Interface\\Icons\\Spell_Nature_GroundingTotem",
-		set = { layout = "top", distance = 195, x = 0, size = 120, needUsable = false, needRange = false, soundFile = MEDIA .. "totem_drum.ogg" } })
+		-- 2.82.2: wie der Autor es spielt: nur im Kampf, nur wenn wirkbar, mit Vorrang, solange das Ziel zaubert
+		set = { layout = "top", distance = 195, x = 0, size = 120, needUsable = true, combatOnly = true, castFirst = true, needRange = false, soundFile = MEDIA .. "totem_drum.ogg" } })
 	-- Kriegsdonner der Tauren, sobald das Ziel etwas Unterbrechbares zaubert. Wer kein Taure ist, kennt ihn nicht.
 	derive("interrupt", "race_warstomp", { pattern = L["Interrupt: %s"], id = 20549, fallback = "War Stomp", ids = { 20549 }, on = true,
 		names = { "War Stomp", "Kriegsdonner" }, icon = "Interface\\Icons\\Ability_WarStomp",
 		set = { layout = "top", distance = 195, x = 0, size = 120, needUsable = false, needRange = false, soundFile = MEDIA .. "earth_thud.ogg" } })
 	derive("clearcast", "sha_devastation", { pattern = L["%s active"], id = 30165, fallback = "Elemental Devastation", ids = { 30165, 29177, 29178 },
 		names = { "Elemental Devastation", "Elementare Verwüstung" }, icon = "Interface\\Icons\\Spell_Fire_ElementalDevastation",
-		set = { layout = "bottom", distance = 230, x = 120, size = 110, timer = true, soundFile = MEDIA .. "fire_whoosh.ogg" } })
+		set = { layout = "bottom", distance = 230, x = 0, size = 110, timer = true, soundFile = MEDIA .. "fire_whoosh.ogg" } }) -- 2.82.2: in der Mitte
 	-- Gift oder Krankheit auf dem Schamanen, die er selbst heilen kann. Welche Debuffs
 	-- zählen, entscheidet das Spiel über den Filter, auch im Kampf (wie bei Reinigen).
 	derive("purge", "sha_cleanse", { title = L["Poison or disease on you"], names = { "Cure Poison", "Vergiftung heilen", "Cure Disease", "Krankheit heilen" },
@@ -1669,6 +1675,8 @@ do
 		{ "sha_totemair", L["Air totem"], "art_totem_air", 30 },
 	}) do
 		local set = { layout = "bottom", distance = 300, x = (element - 2.5) * 72, size = 64, combatOnly = true, needTarget = false, lead = 0, pulse = false }
+		-- 2.82.2: Erd-, Wasser- und Lufttotem stehen ab Werk unter dem Charakter, so groß wie die Feuernova
+		if element ~= 1 then set.x, set.distance, set.size = 0, 135, 100 end
 		-- 2.79.6: "Feuertotem fehlt" nur mit einem Gegner im Umkreis der Feuernova. Wer auf Abstand kämpft, braucht es nicht.
 		set.needEnemies, set.enemyRange = element == 1, 10
 		-- Seit 2.78.6 ist "Feuertotem fehlt" ab Werk an und ersetzt den Feuertotem-Hinweis der Feuernova: Das
@@ -1678,6 +1686,7 @@ do
 		local fire = element == 1
 		if fire then
 			set.needUsable, set.pulse, set.placeLike, set.layer = true, true, "firenova", 99 -- vor allen anderen
+			set.texture = "wow_totem_fire" -- 2.82.2: ab Werk das schlichte Feuertotem
 			set.splitRevision = 1 -- gespeicherte Einstellungen von vorher behalten ihren eigenen Platz (upgradeSettings)
 			for _, def in ipairs(ALERT_DEFS) do
 				if def.key == "firenova" then
@@ -1691,6 +1700,11 @@ do
 			artName = fire and L["Magma Totem"] or entry[2],
 			def = { kind = "totem", element = element, elementName = entry[2], minLevel = entry[4], requireKnown = false, useSpellbook = nil },
 			set = set })
+	end
+
+	for _, entry in ipairs(added) do
+		local layer = ns.ADDED_LAYERS[entry.def.key]
+		if layer then entry.def.defaults.layer = layer end
 	end
 
 	-- Beim Laden kennt das Spiel die Namen mancher Zauber noch nicht: bei der Anmeldung noch einmal lesen.
@@ -5822,7 +5836,7 @@ local function upgradeSettings(def, stored)
 	end
 	-- Seit 2.78 gilt der Wasserschild-Alarm in jeder Spezialisierung (vorher nur für Heiler).
 	if def.key == "watershield" and stored.shieldSpecRevision == nil then
-		if stored.specs == "restoration" then stored.specs = "" end
+		if stored.specs == "restoration" then stored.specs = def.defaults.specs end
 		stored.shieldSpecRevision = 1
 	end
 end
