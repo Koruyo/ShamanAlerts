@@ -1,0 +1,353 @@
+-- Run from the addon root with lua5.1 tests/options.lua.
+local ns, frames = dofile("tests/setup.lua")
+local profiles = ns.Profiles
+local function encoded(snapshot)
+	local parts = {}
+	profiles.internals.serialize(snapshot, parts)
+	return profiles.internals.PREFIX .. profiles.internals.encode64(table.concat(parts))
+end
+
+-- Reject damaged files before removing a single alert or changing undo state.
+local before, undo = profiles.Export(), select(2, profiles.UndoInfo())
+assert(profiles.Read(before))
+local key = ns.alerts[1].key
+local spec = { key = "custom1", kind = "active", unit = "player" }
+for _, broken in ipairs({
+	{alerts = {unrecognized = {}}},
+	{alerts = {[key] = false}},
+	{alerts = {[key] = {}}, custom = {spec, spec}},
+	{alerts = {[key] = {}}, custom = {false}},
+	{alerts = {[key] = {}}, custom = {{ key = "custom1", kind = "totem", unit = "player" }}},
+}) do
+	assert(not profiles.Import(encoded(broken)))
+	assert(before == profiles.Export() and undo == select(2, profiles.UndoInfo()))
+end
+
+-- A right click on another row must update that row and leave the preview alone.
+ns.ToggleOptions(true)
+ns.RefreshOptions(true)
+local rows, pictureSearch, search, window = {}
+for _, f in ipairs(frames) do
+	if f.label and f.alert and f.scripts.OnClick and f.count then rows[#rows + 1] = f end
+	if f.pictureSearch then pictureSearch = f end
+	if f.view and f.view.search then window, search = f, f.view.search end
+end
+assert(#rows >= 2 and pictureSearch)
+local row = rows[2]
+ns.SelectAlert(rows[1].alert)
+local target = row.alert
+local old = target.s.enabled
+local flush, preview = ns.flushBuild, ns.applyPreview
+local built
+ns.flushBuild = function(alert) built = alert end
+ns.applyPreview = function() error("Unexpected preview change") end
+row.scripts.OnClick(row, "RightButton")
+assert(built == target and target.s.enabled == not old)
+row.scripts.OnClick(row, "RightButton")
+ns.flushBuild, ns.applyPreview = flush, preview
+
+local function query(box,text)
+	box:SetText(text)
+	box.scripts.OnTextChanged(box)
+end
+assert(search, "Missing alert search")
+query(search, "13444")
+assert(rows[1].alert == ns.alerts.use_manapotion)
+query(search, "potion major")
+assert(rows[1].alert == ns.alerts.use_manapotion)
+search.scripts.OnEscapePressed(search)
+assert(search:GetText() == "")
+local thumb
+for _, f in ipairs(frames) do
+	if f.loadedPath and f.key then thumb = f break end
+end
+assert(thumb)
+local filename = thumb.loadedPath:match("[^\\]+$")
+query(pictureSearch,filename)
+assert(thumb.loadedPath and thumb.loadedPath:find(filename,1,true))
+local clicks = 0
+thumb.Click = function() clicks = clicks + 1 end
+pictureSearch.scripts.OnEnterPressed(pictureSearch)
+assert(clicks == 1)
+query(pictureSearch,"no-such-image-214735")
+pictureSearch.scripts.OnEnterPressed(pictureSearch)
+assert(clicks == 1)
+assert(not thumb.loadedPath)
+for _, button in ipairs(pictureSearch.alternatives) do assert(not button:IsShown()) end
+local other
+for index, style in ipairs(ns.TEXTURE_CATEGORIES) do
+	local item = ns.TEXTURES[style.keys[1]]
+	if item and not item.parts then
+		local file = item.path:match("[^/\\]+$")
+		query(pictureSearch, file)
+		local button = pictureSearch.alternatives[index]
+		if button:IsShown() then
+			assert(not thumb.loadedPath)
+			button.scripts.OnClick(button)
+			assert(thumb.loadedPath == item.path and pictureSearch:GetText() == file)
+			other = true
+			break
+		end
+	end
+end
+assert(other, "No alternative style found")
+pictureSearch.scripts.OnEscapePressed(pictureSearch)
+assert(pictureSearch:GetText() == "")
+
+-- Paging through images must not refresh the whole settings window.
+local prev, following
+for _, f in ipairs(frames) do
+	if f.pager == 1 then following = f elseif f.pager == -1 then prev = f end
+end
+local refresh = ns.RefreshOptions
+ns.RefreshOptions = function() error("Page switch refreshed unrelated controls") end
+local initial = thumb.loadedPath
+following.scripts.OnClick(following)
+assert(thumb.loadedPath and thumb.loadedPath ~= initial)
+prev.scripts.OnClick(prev)
+assert(thumb.loadedPath == initial)
+ns.RefreshOptions = refresh
+
+-- A color gesture updates only its preview. A late Cancel cannot undo a new setting.
+do
+	local swatch, path
+	for _, f in ipairs(frames) do
+		if f.colorField == "color" then swatch = f end
+		if f.field == "path" then path = f end
+	end
+	local a = assert(ns.state.moving)
+	local original = a.s.color
+	local picker, oldPicker, schedule = nil, ColorPickerFrame, ns.scheduleBuild
+	local builds = 0
+	ColorPickerFrame = {
+		SetupColorPickerAndShow = function(_, config) picker = config end,
+		GetColorRGB = function() return 0.123, 0.456, 0.789 end,
+	}
+	ns.scheduleBuild = function(owner) assert(owner == a) builds = builds + 1 end
+	ns.RefreshOptions = function() error("Color drag refreshed the entire window") end
+	swatch.scripts.OnClick(swatch)
+	picker.swatchFunc()
+	picker.swatchFunc()
+	assert(builds == 1 and a.s.color[1] == 0.123)
+	picker.cancelFunc()
+	assert(builds == 2 and a.s.color[1] == original[1])
+	picker.swatchFunc()
+	a.s.color = original
+	picker.cancelFunc()
+	assert(a.s.color == original and builds == 3)
+	ns.RefreshOptions, ns.scheduleBuild, ColorPickerFrame = refresh, schedule, oldPicker
+
+	local focus = true
+	path.HasFocus = function() return focus end
+	path.ClearFocus = function() focus = false end
+	local saved = path:GetText()
+	path:SetText("unfinished")
+	ns.RefreshOptions()
+	assert(path:GetText() == "unfinished")
+	path.scripts.OnEscapePressed(path)
+	assert(path:GetText() == saved and not focus)
+	focus = true
+	path:SetText("unfinished")
+	local x, y = a.s.x, a.s.y
+	local preview = a.preview
+	preview.scripts.OnDragStart(preview)
+	assert(preview.dragSettings == a.s)
+	ns.SelectAlert(target)
+	assert(target ~= a and not focus and path:GetText() ~= "unfinished")
+	assert(not preview.dragSettings)
+	preview.scripts.OnDragStop(preview)
+	assert(a.s.x == x and a.s.y == y)
+	ns.SelectAlert(a)
+end
+
+-- Only the visible sound list is read, once per refresh.
+do
+	local scans, before = 0, LibStub
+	local media = { List = function(_, kind)
+		if kind == "sound" then scans = scans + 1 end
+		return {}
+	end }
+	LibStub = function() return media end
+	local a = ns.state.moving
+	ns.RefreshOptions()
+	assert(scans == 0)
+	ns.SelectAlert(a, "sound")
+	assert(scans == 1, scans)
+	ns.ShowOptionsPage("supplies")
+	assert(scans == 2, scans)
+	ns.SelectAlert(a, "look")
+	LibStub = before
+end
+
+-- Exact values, mouse wheel, interrupted drafts and per-alert position undo.
+do
+	local fields = {}
+	for _, f in ipairs(frames) do
+		if f.field and f.scripts.OnMouseWheel then fields[f.field] = f end
+	end
+	local a = ns.state.moving
+	local s, savedShift, schedule = a.s, IsShiftKeyDown, ns.scheduleBuild
+	local x, y, size, alpha = s.x, s.y, s.size, s.alpha
+	local builds = 0
+	ns.scheduleBuild = function(owner) assert(owner == a) builds = builds + 1 end
+	local function enter(box, text)
+		box:SetText(text)
+		box.scripts.OnEnterPressed(box)
+	end
+	enter(fields.size, "137")
+	assert(s.size == 137)
+	enter(fields.size, "1001")
+	assert(s.size == 137 and fields.size:GetText() == "137" and builds == 1)
+	enter(fields.alpha, "5")
+	assert(s.alpha == 0.05)
+	IsShiftKeyDown = function() return false end
+	fields.alpha.scripts.OnMouseWheel(fields.alpha, -1)
+	assert(s.alpha == 0.05 and builds == 2)
+	fields.size.scripts.OnMouseWheel(fields.size, 1)
+	assert(s.size == 138)
+	IsShiftKeyDown = function() return true end
+	fields.size.scripts.OnMouseWheel(fields.size, -1)
+	assert(s.size == 128)
+	ns.SelectAlert(a, "layout")
+	enter(fields.x, "-101")
+	enter(fields.y, "203")
+	local undo = window.view.undoMove
+	fields.x.scripts.OnMouseWheel(fields.x, 1)
+	assert(s.x == -91 and s.y == 203)
+	undo.scripts.OnClick(undo)
+	assert(s.x == -101 and s.y == 203 and fields.x:GetText() == "-101")
+	local preview = a.preview
+	local originalCenter = preview.GetCenter
+	preview.GetCenter = function() return 500, 530 end
+	preview.scripts.OnDragStart(preview)
+	preview.scripts.OnDragStop(preview)
+	assert(a.lastMove and a.lastMove.x == -101 and a.lastMove.y == 203)
+	preview.GetCenter = originalCenter
+	ns.SelectAlert(target, "layout")
+	local otherX, otherY = target.s.x, target.s.y
+	undo.scripts.OnClick(undo)
+	assert(target.s.x == otherX and target.s.y == otherY)
+	ns.SelectAlert(a, "layout")
+	undo.scripts.OnClick(undo)
+	assert(s.x == -101 and s.y == 203 and not a.lastMove)
+	s.x, s.y, s.size, s.alpha = x, y, size, alpha
+	IsShiftKeyDown, ns.scheduleBuild = savedShift, schedule
+	ns.SelectAlert(a, "look")
+end
+
+-- Layer paging, out-of-bounds drops, first/last shortcuts and direct editing.
+do
+	local a = ns.state.moving
+	local view = window.view
+	local original, shift, cursor = ns.layerOrder, IsShiftKeyDown, GetCursorPosition
+	local order = original()
+	while #order < 64 do order[#order + 1] = order[1] end
+	ns.layerOrder = function() return order end
+	ns.ShowOptionsPage("layers")
+	local layers = view.layers
+	assert(#view.layerRows == 50)
+	layers.scripts.OnMouseWheel(layers, -1)
+	assert(view.layerRows[1].alert == order[51] and not view.layerRows[15]:IsShown())
+	layers.GetLeft = function() return 0 end
+	layers.GetTop = function() return 800 end
+	GetCursorPosition = function() return 20, 699 end
+	assert(view.layerGap() == 51)
+	GetCursorPosition = function() return -30, 699 end
+	assert(not view.layerGap())
+	ns.layerOrder, GetCursorPosition = original, cursor
+	view.refreshLayers()
+	local first = view.layerRows[1]
+	local top = first.alert
+	IsShiftKeyDown = function() return true end
+	first.down.scripts.OnClick(first.down)
+	assert(ns.layerPosition(top) == #original())
+	local last = view.layerRows[#original()]
+	last.up.scripts.OnClick(last.up)
+	assert(ns.layerPosition(top) == 1)
+	IsShiftKeyDown = shift
+	first.scripts.OnDoubleClick(first)
+	assert(ns.state.moving == top and not layers:IsShown())
+	ns.SelectAlert(a, "look")
+end
+
+-- Navigation should keep the selected alert, even when class changes rebuild it.
+local view = window.view
+local last = ns.sortedAlerts()[#ns.sortedAlerts()]
+ns.SelectAlert(last)
+local title = last.def.title
+assert(view.info.tipTitle == title and view.infoHint.tipBody == view.info.tipBody)
+query(search, "zzznomatch984235")
+assert(view.clearEmpty:IsShown())
+view.clearEmpty.scripts.OnClick(view.clearEmpty)
+assert(not view.clearEmpty:IsShown() and view.revealSelection())
+ns.ShowOptionsPage("profiles")
+assert(view.backToAlert:IsShown() and not view.pagesHeading:IsShown())
+local saveEnabled
+view.saveButton.SetEnabled = function(_, on) saveEnabled = on end
+query(view.profileName, " | ")
+assert(not saveEnabled)
+query(view.profileName, "Änderung")
+assert(saveEnabled and profiles.CleanName(string.rep("Ä", 34)) == string.rep("Ä", 32))
+local canImport, canClear
+view.importButton.SetEnabled = function(_, v) canImport = v end
+view.clearButton.SetEnabled = function(_, v) canClear = v end
+query(view.exchange, "  ")
+assert(not canImport and canClear)
+query(view.exchange, "test")
+assert(canImport and canClear)
+local popup, accept = StaticPopup_Show
+StaticPopup_Show = function(_, _, _, callback) accept = callback end
+view.exportNow()
+assert(accept and view.exchange:GetText() == "test")
+query(view.exchange, "changed")
+accept()
+assert(view.exchange:GetText() == "changed")
+accept = nil
+view.exportNow()
+assert(accept)()
+assert(profiles.Read(view.exchange:GetText()))
+StaticPopup_Show = popup
+query(view.exchange, "")
+assert(not canImport and not canClear)
+ns.ToggleOptions()
+assert(not window:IsShown())
+ns.ToggleOptions()
+window.scripts.OnShow(window)
+assert(view.backToAlert:IsShown())
+window:Hide()
+window.mini:Show()
+ns.ShowOptionsPage("profiles")
+assert(not window.mini:IsShown())
+query(search, "zzznomatch984235")
+view.backToAlert.scripts.OnClick(view.backToAlert)
+assert(search:GetText() == "" and view.title:GetText() == title and view.pagesHeading:IsShown())
+
+-- Exercise the cached order after moving a layer and across class changes.
+ns.db.overlapDim = 0.3
+ns.updateOverlap()
+local cached = assert(ns.state.overlapOrder)
+ns.updateOverlap()
+assert(ns.state.overlapOrder == cached)
+local order = ns.layerOrder()
+ns.moveLayer(order[#order], 1)
+ns.updateOverlap()
+assert(ns.state.overlapOrder ~= cached and ns.layerOrder()[1] == order[#order])
+local driver = ns.state.leadDriver
+for alert in pairs(ns.state.leadActive) do ns.state.leadActive[alert] = nil end
+driver:Show()
+driver.scripts.OnUpdate(driver, 0.04)
+assert(not driver:IsShown())
+
+local function check(path)
+	local file = assert(io.open(path:gsub("\\","/"):gsub("^Interface/AddOns/ShamanAlerts/",""),"rb"))
+	assert(file:read(8) == "\137PNG\r\n\26\n",path)
+	file:close()
+end
+for _, t in pairs(ns.TEXTURES) do
+	check(t.path)
+	if t.partPath then for i=1,t.parts do check(t.partPath:format(i)) end end
+end
+check(ns.picturePath("Interface/AddOns/ShamanAlerts/Media/Art/totem_fire.tga"))
+local external="Interface/AddOns/MyPictures/bolt.tga"
+assert(ns.picturePath(external) == external)
+io.write("Options, profile validation and media checks passed\n")

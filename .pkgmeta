@@ -5,6 +5,7 @@ enable-nolib-creation: no
 ignore:
   - assets
   - docs
+  - tests
   - README.md
   - .github
 

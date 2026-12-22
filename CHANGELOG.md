@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.83.0
+- Keep long layer lists inside the window with pages. Double-click to edit, or Shift-click an arrow to move an alert to the front or back.
+- Enter exact alert sizes (16–1000 px) and opacity (5–100%). Adjust size, opacity and coordinates with the wheel or hold Shift for steps of ten.
+- Undo the last position change per alert, including dragging and centering. Hover over Undo to see the previous coordinates.
+- Stop sound previews when switching pages or playing another sample. Use Stop on supported clients. Live warnings keep playing.
+- Restart the three-second timer on repeated alert tests. Scan shared sounds only for the open sound or supplies page.
+- Use the built-in modern dropdowns for sounds, layout and fonts even without the game menu API.
+- Keep focused edits through refreshes and restore saved values with Escape. Clear unfinished input when switching alerts or supplies.
+- Update color previews without refreshing all options. Ignore stale color and drag callbacks after changing settings.
+- Stop resizing when the window closes during a drag.
+- Jump to matching picture styles from an empty search without retyping the query.
+- Ask before exporting over pasted text. Limit profile names to 32 characters and disable Save for blank names.
+- Remember the last settings page during a session. Return directly to the alert or clear an empty search.
+- Keep long alert descriptions clear of the tabs. Hover over the heading or Details for the full text and alert status.
+- Fit dropdowns to their labels and open them upwards near the bottom of the screen. Disable import when the exchange field is blank.
+- Keep checking enabled food and weapon buffs while the warning is hidden. Skip disabled supply checks and avoid overlapping sounds during tests.
+- Share aura scans across alerts and update layers once at login and on full profile loads.
+- Refresh only the picture grid when paging through artwork.
+- Right-clicking an alert now updates the clicked alert even when another one is selected.
+- Search alerts by item ID or several words. Scroll three rows at a time or hold Shift to scroll a page.
+- See result counts in the picture browser. Search by filename and press Enter to use a single match.
+- Skip idle cooldown animations and reuse the alert layer order between changes.
+- Reject malformed text profiles before replacing existing alerts.
+- Reduced the addon size with lossless PNG compression. All artwork retains its original resolution, colors and transparency.
+
 ## 2.82.2
 - New installations start with the author's current layout. Stored settings stay as they are.
   - Maelstrom Weapon and Fire Nova no longer pulse; Fire Nova is a little smaller.

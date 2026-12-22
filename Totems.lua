@@ -23,10 +23,10 @@ local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Art\\"
 -- Reihenfolge der Totem-Plätze im klassischen Spiel. "art" ist das gemalte
 -- Totem, das einen leeren Platz und die Beispiele beim Platzieren darstellt.
 local ELEMENTS = {
-	{ name = L["Fire"], color = { 1, 0.42, 0.1 }, art = ART .. "totem_fire.tga" },
-	{ name = L["Earth"], color = { 0.62, 0.45, 0.25 }, art = ART .. "totem_earth.tga" },
-	{ name = L["Water"], color = { 0.25, 0.6, 1 }, art = ART .. "totem_water.tga" },
-	{ name = L["Air"], color = { 0.75, 0.9, 1 }, art = ART .. "totem_air.tga" },
+	{ name = L["Fire"], color = { 1, 0.42, 0.1 }, art = ART .. "totem_fire.png" },
+	{ name = L["Earth"], color = { 0.62, 0.45, 0.25 }, art = ART .. "totem_earth.png" },
+	{ name = L["Water"], color = { 0.25, 0.6, 1 }, art = ART .. "totem_water.png" },
+	{ name = L["Air"], color = { 0.75, 0.9, 1 }, art = ART .. "totem_air.png" },
 }
 
 local DEFAULTS = {

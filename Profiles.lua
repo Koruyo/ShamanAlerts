@@ -233,6 +233,16 @@ function P.Read(text)
 	if type(value) ~= "table" then return nil, L["The text is damaged ("] .. tostring(after) .. ")." end
 	if after ~= #raw + 1 then return nil, L["The text is damaged or was not copied completely."] end
 	if type(value.alerts) ~= "table" or not next(value.alerts) then return nil, L["There are no ShamanAlerts settings in it."] end
+	-- Erst prüfen, dann ersetzen. Ein fremder oder beschädigter Stand darf
+	-- bestehende Alarme nicht stillschweigend auf ihre Standardwerte setzen.
+	local damaged = L["The text is damaged or was not copied completely."]
+	for key, settings in pairs(value.alerts) do
+		if type(key) ~= "string" or type(settings) ~= "table" then return nil, damaged end
+	end
+	local known = false
+	for _, def in ipairs(ns.ALERT_DEFS) do
+		if value.alerts[def.key] then known = true break end
+	end
 	if value.custom ~= nil then
 		local count = 0
 		if type(value.custom) ~= "table" then return nil, L["The text is damaged or was not copied completely."] end
@@ -243,10 +253,18 @@ function P.Read(text)
 			count = count + 1
 		end
 		if count > 40 then return nil, L["Text import supports up to 40 custom alerts. Nothing changed."] end
+		local seen, allowed = {}, {}
+		for _, kind in ipairs(ns.CUSTOM_KINDS) do allowed[kind] = true end
 		for index = 1, count do
-			if value.custom[index] == nil then return nil, L["The text is damaged or was not copied completely."] end
+			local spec = value.custom[index]
+			if type(spec) ~= "table" or type(spec.key) ~= "string" or not spec.key:match("^custom%d+$")
+				or seen[spec.key] or not allowed[spec.kind]
+				or (spec.unit ~= "player" and spec.unit ~= "target") then return nil, damaged end
+			seen[spec.key] = true
+			if value.alerts[spec.key] then known = true end
 		end
 	end
+	if not known then return nil, L["There are no ShamanAlerts settings in it."] end
 	return value
 end
 
@@ -281,6 +299,8 @@ local function cleanName(name)
 	name = tostring(name or ""):gsub("[%c|]", ""):match("^%s*(.-)%s*$")
 	return ns.shortName(name, MAX_NAME)
 end
+
+P.CleanName, P.MAX_NAME = cleanName, MAX_NAME
 
 function P.ExistingName(name)
 	name = cleanName(name)

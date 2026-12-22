@@ -13,7 +13,7 @@ local M = {}
 ns.Minimap = M
 
 local NAME = "ShamanAlerts"
-local ICON = "Interface\\AddOns\\ShamanAlerts\\Media\\icon"
+local ICON = "Interface\\AddOns\\ShamanAlerts\\Media\\icon.png"
 ns.ICON = ICON
 local DEFAULT_ANGLE = 215 -- unten links an der Minimap
 

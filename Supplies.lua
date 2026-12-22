@@ -717,7 +717,7 @@ local lastAny -- wann zuletzt ein Klang kam, damit sich zwei nicht überlagern
 local warning = {} -- Vorräte, die gerade warnen
 local wasLow = {} -- je Vorrat: "low" (Warnung), "weak" (Hinweis) oder nil
 local played, lastPlayed = {}, {} -- je Vorrat: wie oft und wann zuletzt sein Klang kam
-local active = false -- steht gerade etwas an? Dann rechnet die Anzeige jede Sekunde nach.
+local pollDriver -- unabhängig vom Warnfenster, das ohne Warnung unsichtbar ist
 -- Beim Ladebildschirm stimmen Kampf und Instanz kurz nicht: Wer im Kampf in einen
 -- Dungeon geht, ist schon "außer Kampf", aber noch nicht "in der Instanz".
 -- So lange und ein paar Sekunden danach bleibt alles still.
@@ -1909,9 +1909,12 @@ local function playKind(kind)
 	lastAny = GetTime and GetTime() or 0
 	if PlaySoundFile then pcall(PlaySoundFile, Supplies.SoundFile(kind), "Master") end
 end
-Supplies.PlayKind = playKind
+function Supplies.PlayKind(kind)
+	lastAny = GetTime and GetTime() or 0
+	ns.playSample(Supplies.SoundFile(kind))
+end
 
--- Für diese Vorräte gibt es gemalte Bilder in drei Stilen: Media/<Stil>/supply_<Schlüssel>.tga.
+-- Für diese Vorräte gibt es gemalte Bilder in drei Stilen: Media/<Stil>/supply_<Schlüssel>.png.
 -- Eigene Vorräte haben keines und zeigen immer das Symbol ihres Gegenstands.
 local SUPPLY_ART = { water = true, food = true, healing = true, mana = true, bandage = true, ankh = true, totems = true, hearth = true,
 	repair = true, bags = true, stones = true, weaponstock = true, ammo = true, reagents = true, healthstone = true, shards = true }
@@ -1951,16 +1954,16 @@ function Supplies.Picture(kind, info)
 		local motif = chosen:match("^supply:(%a+)$")
 		if motif then
 			if not SUPPLY_ART[motif] then return nil end
-			return MEDIA .. (folder or "Wow") .. "\\supply_" .. motif .. ".tga"
+			return MEDIA .. (folder or "Wow") .. "\\supply_" .. motif .. ".png"
 		end
 		local asIcon = tonumber(chosen) ~= nil or chosen:lower():find("\\icons\\", 1, true) ~= nil
-		return tonumber(chosen) or chosen, asIcon
+		return tonumber(chosen) or ns.picturePath(chosen), asIcon
 	end
 	if not folder then return nil end
 	if info and info.art == false then return nil end -- Sorte ohne eigenes Bild: Symbol des Gegenstands
 	local motif = info and info.art and SUPPLY_ART[info.art] and info.art or kind.art or kind.key
 	if not SUPPLY_ART[motif] then return nil end
-	return MEDIA .. folder .. "\\supply_" .. motif .. ".tga"
+	return MEDIA .. folder .. "\\supply_" .. motif .. ".png"
 end
 
 -- Das Bild eines eigenen Vorrats: "" (Symbol des ersten Gegenstands), "supply:<Motiv>" oder ein Dateipfad.
@@ -2091,13 +2094,18 @@ function Supplies.Update()
 	local now = GetTime and GetTime() or 0
 	if (loading or now < quietUntil) and not (unlocked or (testUntil and now < testUntil)) then return end
 	local shown, due = {}, nil
-	local pulsing = false
+	local pulsing, poll = false, false
+	local testing = testUntil ~= nil and now < testUntil
+	local preview = unlocked or testing
+	local measured = preview and {} or nil
 	warning = {}
 	for _, kind in ipairs(Supplies.KINDS) do
-		local entry = Supplies.Check(kind)
-		local stored = kindSettings(kind)
-		local allowed = (entry.low or entry.weak) and Supplies.Allowed(kind)
-		local state = allowed and (entry.low and "low" or "weak") or nil
+		local stored = settings.kinds[kind.key] or kindSettings(kind)
+		local allowed = stored.enabled and Supplies.Allowed(kind)
+		if allowed and kind.poll then poll = true end
+		local entry = allowed and Supplies.Check(kind)
+		if measured then measured[kind] = entry end
+		local state = entry and (entry.low and "low" or entry.weak and "weak") or nil
 		if wasLow[kind.key] ~= state then
 			played[kind.key], lastPlayed[kind.key] = 0, nil -- neu aufgetaucht: Klänge zählen von vorn
 		end
@@ -2117,22 +2125,18 @@ function Supplies.Update()
 			if not done and not due and (last == nil or now - last >= stored.interval) then due = kind end
 		end
 	end
-	active = next(wasLow) ~= nil
-	local testing = testUntil ~= nil and now < testUntil
-	local preview = unlocked or testing
-	if testing then
-		-- Der Test zeigt alle eingeschalteten Warnungen in ihrer Reihenfolge, nicht nur
-		-- die, die gerade wirklich anstehen.
-		local real = {}
-		for _, entry in ipairs(shown) do real[entry.kind] = entry end
-		shown = {}
-		for _, kind in ipairs(Supplies.KINDS) do
-			if real[kind] or kindSettings(kind).enabled then shown[#shown + 1] = real[kind] or Supplies.Check(kind) end
-		end
+	-- Nur sichtbare Warnungen jede Sekunde prüfen. Buffs können auch ohne
+	-- Ereignis ablaufen, deshalb bei Bedarf alle fünf Sekunden nachsehen.
+	local interval = #shown > 0 and 1 or poll and 5 or nil
+	if pollDriver.interval ~= interval then
+		pollDriver.interval, pollDriver.elapsed = interval, 0
+		pollDriver:SetShown(interval ~= nil)
 	end
-	if preview and #shown == 0 then
-		for _, kind in ipairs(Supplies.KINDS) do
-			if kindSettings(kind).enabled then shown[#shown + 1] = Supplies.Check(kind) end
+	if testing or (unlocked and #shown == 0) then
+		local kinds = Supplies.KINDS
+		shown = {}
+		for _, kind in ipairs(kinds) do
+			if kindSettings(kind).enabled then shown[#shown + 1] = measured[kind] or Supplies.Check(kind) end
 		end
 		-- Nichts eingeschaltet: als Beispiel der Vorrat, der im Optionsfenster gewählt ist
 		local sample = (testKind and Supplies.KINDS[testKind.key] == testKind and testKind) or Supplies.KINDS[1]
@@ -2214,7 +2218,7 @@ function Supplies.Update()
 
 	-- Klang: sofort, wenn etwas neu knapp wird, danach im Abstand des Vorrats,
 	-- so oft wie eingestellt. Zwei Vorräte klingen nicht gleichzeitig.
-	if settings.sound and due and (lastAny == nil or now - lastAny >= SOUND_GAP) then
+	if not testing and settings.sound and due and (lastAny == nil or now - lastAny >= SOUND_GAP) then
 		played[due.key] = (played[due.key] or 0) + 1
 		lastPlayed[due.key] = now
 		playKind(due)
@@ -2242,12 +2246,12 @@ function Supplies.Test(sample)
 	local sounded = false
 	for _, kind in ipairs(Supplies.KINDS) do
 		if kindSettings(kind).enabled then
-			playKind(kind)
+			Supplies.PlayKind(kind)
 			sounded = true
 			break
 		end
 	end
-	if not sounded and testKind then playKind(testKind) end
+	if not sounded and testKind then Supplies.PlayKind(testKind) end
 	if C_Timer and C_Timer.After then C_Timer.After(6.1, Supplies.Update) end
 end
 
@@ -2270,6 +2274,7 @@ end
 -------------------------------------------------------------------------------
 
 function Supplies.Init(db)
+	wasLow, played, lastPlayed = {}, {}, {}
 	db.supplies = type(db.supplies) == "table" and db.supplies or {}
 	settings = db.supplies
 	for key, value in pairs(DEFAULTS) do
@@ -2327,24 +2332,17 @@ function Supplies.Init(db)
 				frame.pulse = pulse
 			end)
 		end
-		-- Solange gewarnt wird, kommt der Klang im eingestellten Abstand wieder.
-		-- Was still abläuft (ein Stein auf der Waffe), schaut sie alle paar Sekunden nach.
-		local elapsedSum, slowSum = 0, 0
-		frame:SetScript("OnUpdate", function(_, elapsed)
-			elapsedSum = elapsedSum + (elapsed or 0)
-			if elapsedSum < 1 then return end
-			slowSum = slowSum + elapsedSum
-			elapsedSum = 0
-			if active then return Supplies.Update() end
-			if slowSum >= 5 then
-				slowSum = 0
-				for _, kind in ipairs(Supplies.KINDS) do
-					if kind.poll and kindSettings(kind).enabled then return Supplies.Update() end
-				end
+		pollDriver = CreateFrame("Frame")
+		pollDriver:Hide()
+		pollDriver:SetScript("OnUpdate", function(self, elapsed)
+			self.elapsed = self.elapsed + elapsed
+			if self.elapsed >= self.interval then
+				self.elapsed = 0
+				Supplies.Update()
 			end
 		end)
 		local events = CreateFrame("Frame")
-		for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+		for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "GROUP_ROSTER_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 			"UPDATE_INVENTORY_DURABILITY", "SPELLS_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
 			"PLAYER_LEAVING_WORLD", "LOADING_SCREEN_ENABLED", "LOADING_SCREEN_DISABLED", "PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED" }) do
 			pcall(events.RegisterEvent, events, event)
