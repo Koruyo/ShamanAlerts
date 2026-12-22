@@ -1479,12 +1479,12 @@ end
 -- Für einen gebundenen Gegenstand: was das Auktionshaus stattdessen hergibt. Liefert { id, price, gives, of }
 -- (so viel statt so viel vom ersten Wert des Gegenstands), oder nil.
 local RAID_SUBSTITUTES = { [12662] = 20520 } -- Dämonenrune: die Dunkle Rune wirkt gleich
-local function boughtInstead(id)
+local function boughtInstead(id, priceFor)
 	local fx = RAID_FX[id]
 	local same = RAID_SUBSTITUTES[id]
 	if same then
 		-- auch ohne bekannten Preis: Die Dunkle Rune ist der Weg, eine Rune zu kaufen
-		return { id = same, price = Supplies.AuctionPrice(same) }
+		return { id = same, price = priceFor(same) }
 	end
 	if not fx then return nil end
 	local main
@@ -1495,8 +1495,8 @@ local function boughtInstead(id)
 	local found
 	for other, otherFX in pairs(RAID_FX) do
 		local fits = other ~= id and (otherFX.s[main] or 0) > 0 and (fx.c == "e" and pooled(other) ~= nil or (fx.c ~= "e" and otherFX.c == fx.c))
-		if fits and Supplies.RaidBound(other) ~= true then
-			local price = Supplies.AuctionPrice(other)
+		if fits and Supplies.RaidUsable(other) and Supplies.RaidBound(other) ~= true then
+			local price = priceFor(other)
 			if price and (not found or otherFX.s[main] > found.gives or (otherFX.s[main] == found.gives and price < found.price)) then
 				found = { id = other, price = price, gives = otherFX.s[main], of = fx.s[main] }
 			end
@@ -1548,6 +1548,21 @@ function Supplies.Shopping(class, spec)
 			if not weapon[id] then weapon[id] = true; items[#items + 1] = id end
 		end
 	end
+	-- Nur für diesen Durchlauf merken: Ein neuer Taschenstand oder Scan zählt sofort.
+	local prices, carried, needs = {}, {}, {}
+	local function priceFor(id)
+		if prices[id] == nil then prices[id] = Supplies.AuctionPrice(id) or false end
+		return prices[id] or nil
+	end
+	local function have(id)
+		local group = EQUAL_OF[id] or id
+		if carried[group] == nil then carried[group] = Supplies.RaidCarried(id) end
+		return carried[group]
+	end
+	local function need(id)
+		if not needs[id] then needs[id] = Supplies.RaidNeed(id) end
+		return needs[id]
+	end
 	local function counts(id)
 		return Supplies.RaidUsable(id) ~= false
 	end
@@ -1555,17 +1570,17 @@ function Supplies.Shopping(class, spec)
 		entry.bound = Supplies.RaidBound(entry.buy) == true
 		entry.source = Supplies.RaidSource(entry.buy)
 		-- 2.79.12: wie viele der Raidabend braucht und wie viele davon noch fehlen
-		entry.need = Supplies.RaidNeed(entry.buy)
+		entry.need = need(entry.buy)
 		entry.missing = math.max(0, entry.need - entry.have)
 		if entry.bound then
 			entry.price = nil
-			entry.alt = boughtInstead(entry.buy)
+			entry.alt = boughtInstead(entry.buy, priceFor)
 		elseif entry.price then
 			total = total + entry.price
 			evening = evening + entry.price * entry.missing
 		else
 			if entry.missing > 0 then unpriced = unpriced + 1 end
-			if RAID_SUBSTITUTES[entry.buy] then entry.alt = boughtInstead(entry.buy) end
+			if RAID_SUBSTITUTES[entry.buy] then entry.alt = boughtInstead(entry.buy, priceFor) end
 		end
 		entries[#entries + 1] = entry
 	end
@@ -1585,14 +1600,27 @@ function Supplies.Shopping(class, spec)
 		local candidates = {}
 		for id in pairs(RAID_FX) do
 			local fx = pooled(id)
+			-- Nur Kandidaten prüfen, die mindestens einen Zielwert erreichen.
+			local useful = false
 			if fx then
-				local price = Supplies.AuctionPrice(id)
-				local bound = Supplies.RaidBound(id) == true
-				if wanted[id] then
-					-- gebunden nur, wenn es anders nicht geht; ohne Preis lieber als etwas Fremdes ohne Preis
-					candidates[#candidates + 1] = { id = id, fx = fx, cost = bound and 1e9 or (price and price * Supplies.RaidNeed(id)) or 5e8 }
-				elseif price and not bound then
-					candidates[#candidates + 1] = { id = id, fx = fx, cost = price * Supplies.RaidNeed(id) + 0.5 } -- was der ganze Abend kostet
+				for stat, amount in pairs(fx.s) do
+					if target[stat] and amount >= target[stat] then useful = true break end
+				end
+			end
+			if useful and counts(id) then
+				local missing = math.max(0, need(id) - have(id))
+				local cost
+				if missing == 0 then
+					cost = 0
+				elseif Supplies.RaidBound(id) then
+					if wanted[id] then cost = 1e9 end
+				else
+					local price = priceFor(id)
+					if price then cost = price * missing elseif wanted[id] then cost = 5e8 end
+				end
+				if cost then
+					-- Bei Gleichstand die ursprünglich ausgewählten Gegenstände bevorzugen.
+					candidates[#candidates + 1] = { id = id, fx = fx, cost = cost + (wanted[id] and 0 or 0.001) }
 				end
 			end
 		end
@@ -1606,17 +1634,16 @@ function Supplies.Shopping(class, spec)
 				done[id] = true
 				if pool[id] then
 					pool[id] = nil
-					add({ id = id, buy = id, have = itemCount(id), price = Supplies.AuctionPrice(id) })
+					add({ id = id, buy = id, have = have(id), price = priceFor(id) })
 				else
 					dropped[#dropped + 1] = id
 				end
 			else
 				local group = EQUAL_OF[id] or { id }
-				local entry = { id = id, buy = id, have = 0 }
+				local entry = { id = id, buy = id, have = have(id) }
 				for _, member in ipairs(group) do
 					done[member] = true
-					entry.have = entry.have + itemCount(member)
-					local price = Supplies.AuctionPrice(member)
+					local price = counts(member) and not Supplies.RaidBound(member) and priceFor(member)
 					if price and (not entry.price or price < entry.price) then entry.price, entry.buy = price, member end
 				end
 				if entry.buy ~= id then entry.instead = id end
@@ -1628,7 +1655,7 @@ function Supplies.Shopping(class, spec)
 	for id in pairs(pool) do extra[#extra + 1] = id end
 	table.sort(extra)
 	for _, id in ipairs(extra) do
-		add({ id = id, buy = id, have = itemCount(id), price = Supplies.AuctionPrice(id), extra = true })
+		add({ id = id, buy = id, have = have(id), price = priceFor(id), extra = true })
 	end
 	return entries, total, unpriced, dropped, evening
 end
@@ -1639,7 +1666,7 @@ local function coins(copper)
 		local ok, result = pcall(text, copper)
 		if ok and type(result) == "string" then return result end
 	end
-	return ("%d g %d s"):format(math.floor(copper / 10000), math.floor(copper % 10000 / 100))
+	return ("%d g %d s %d %s"):format(math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100, ns.locale == "deDE" and "k" or "c")
 end
 
 -- Legt die Liste in Auctionator an (eine gleichnamige wird ersetzt) und nennt im Chat, was sie kostet und
@@ -1767,6 +1794,18 @@ end
 -- Erkannt wird er an seinem Zauber (FOOD_BUFFS), an dem Namen, den das Spiel
 -- dem Buff "Satt" (Well Fed) gibt, oder am Symbol des Essens.
 local FOOD_ICONS = { [133943] = true, [136000] = true } -- inv_misc_food_01 (Forever), spell_misc_food
+function Supplies.FoodBuffName()
+	if C_Spell and C_Spell.GetSpellName then
+		local ok, name = pcall(C_Spell.GetSpellName, WELL_FED_SPELL)
+		if ok and type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name ~= "" then return name end
+	end
+	return L["Well Fed"]
+end
+
+function Supplies.IsFoodBuff(id, name, icon, fedName)
+	return FOOD_BUFFS[id] or name == fedName or (not (issecretvalue and issecretvalue(icon)) and FOOD_ICONS[icon])
+end
+
 function Supplies.WellFed()
 	local secret = C_Secrets and C_Secrets.ShouldAurasBeSecret
 	if secret then
@@ -1775,8 +1814,7 @@ function Supplies.WellFed()
 	end
 	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 	if not get then return nil end
-	local fedName = C_Spell and C_Spell.GetSpellName and select(2, pcall(C_Spell.GetSpellName, WELL_FED_SPELL)) or nil
-	if type(fedName) ~= "string" or (issecretvalue and issecretvalue(fedName)) then fedName = L["Well Fed"] end
+	local fedName = Supplies.FoodBuffName()
 	local found, unknown, expires, lasts = false, false, nil, nil
 	local ok = pcall(function()
 		for index = 1, 80 do
@@ -1785,7 +1823,7 @@ function Supplies.WellFed()
 			local id, name, icon = aura.spellId, aura.name, aura.icon
 			if (issecretvalue and (issecretvalue(id) or issecretvalue(name))) then
 				unknown = true
-			elseif FOOD_BUFFS[id] or name == fedName or FOOD_ICONS[icon] then
+			elseif Supplies.IsFoodBuff(id, name, icon, fedName) then
 				found = true
 				local ends = aura.expirationTime -- für die Buff-Leiste: bis wann er hält
 				if type(ends) == "number" and not (issecretvalue and issecretvalue(ends)) and ends > 0 then expires = ends end

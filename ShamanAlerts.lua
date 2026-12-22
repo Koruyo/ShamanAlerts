@@ -3027,10 +3027,11 @@ local function slotImbued(invSlot)
 	end
 	if GetWeaponEnchantInfo then -- ältere Schnittstelle
 		local ok, hasMain, _, _, mainID, hasOff, _, _, offID = pcall(GetWeaponEnchantInfo)
-		local has = invSlot == 16 and hasMain or hasOff
+		local has, id = hasMain, mainID
+		if invSlot == 17 then has, id = hasOff, offID end
 		if not ok or isSecret(has) then return nil end
 		if not has then return false end
-		local id, families = invSlot == 16 and mainID or offID, {}
+		local families = {}
 		if id == nil or isSecret(id) then families.unknown = true else families[ns.IMBUE_IDS[id] or "other"] = true end
 		return true, families
 	end
@@ -3082,12 +3083,12 @@ function ns.weaponStone(invSlot)
 	end
 	if GetWeaponEnchantInfo then -- ältere Schnittstelle: nur eine Verzauberung je Hand
 		local ok, hasMain, mainLeft, _, mainID, hasOff, offLeft, _, offID = pcall(GetWeaponEnchantInfo)
-		local has, id = invSlot == 16 and hasMain or hasOff, invSlot == 16 and mainID or offID
+		local has, id, left = hasMain, mainID, mainLeft
+		if invSlot == 17 then has, id, left = hasOff, offID, offLeft end
 		if not ok or isSecret(has) then return nil end
 		if not has then return false end
 		if id == nil or isSecret(id) then return nil end
 		if ns.IMBUE_IDS[id] then return false end
-		local left = invSlot == 16 and mainLeft or offLeft -- Millisekunden
 		return true, (type(left) == "number" and not isSecret(left) and left > 0) and left / 1000 or nil
 	end
 	return nil

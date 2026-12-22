@@ -53,6 +53,51 @@ end
 assert(search, "Missing alert search")
 query(search, "13444")
 assert(rows[1].alert == ns.alerts.use_manapotion)
+do
+	local aBeforeSearch = ns.state.moving
+	local potion = ns.alerts.use_manapotion
+	query(search, "major item:13444")
+	assert(rows[1].alert == potion)
+	query(search, "|cffffffff|Hitem:13444:0:0:0|h[Major Mana Potion]|h|r")
+	assert(rows[1].alert == potion)
+	query(search, "|Hspell:17531:0|h[Test]|h")
+	assert(rows[1].alert == potion)
+	query(search, "spell:13444")
+	assert(rows[1].alert ~= potion)
+	local cursor, clear, shift = GetCursorInfo, ClearCursor, IsShiftKeyDown
+	local cleared = 0
+	ClearCursor = function() cleared = cleared + 1 end
+	GetCursorInfo = function() return "item", 13444 end
+	search.scripts.OnReceiveDrag(search)
+	assert(search:GetText() == "item:13444" and cleared == 1)
+	GetCursorInfo = function() return "spell", 27, "spell", 17531 end
+	search.scripts.OnReceiveDrag(search)
+	assert(search:GetText() == "spell:17531" and cleared == 2)
+	GetCursorInfo = function() return "macro", 124 end
+	search.scripts.OnReceiveDrag(search)
+	assert(search:GetText() == "spell:17531" and cleared == 2)
+	GetCursorInfo, ClearCursor = cursor, clear
+	local title = potion.def.title
+	potion.def.title = "Äther Öl Übermaß"
+	query(search, "uebermass oel aether")
+	assert(rows[1].alert == potion)
+	potion.def.title = title
+	query(search, "use_mana")
+	local first, second = rows[1].alert, rows[2].alert
+	assert(first and second)
+	ns.SelectAlert(first)
+	query(search, "use_mana")
+	IsShiftKeyDown = function() return false end
+	search.scripts.OnTabPressed(search)
+	assert(ns.state.moving == second)
+	search.scripts.OnEnterPressed(search)
+	assert(ns.state.moving == second)
+	IsShiftKeyDown = function() return true end
+	search.scripts.OnTabPressed(search)
+	assert(ns.state.moving == first)
+	IsShiftKeyDown = shift
+	ns.SelectAlert(aBeforeSearch)
+end
 query(search, "potion major")
 assert(rows[1].alert == ns.alerts.use_manapotion)
 search.scripts.OnEscapePressed(search)
@@ -252,6 +297,8 @@ do
 	layers.GetTop = function() return 800 end
 	GetCursorPosition = function() return 20, 699 end
 	assert(view.layerGap() == 51)
+	GetCursorPosition = function() return 20, 200 end
+	assert(not view.layerGap())
 	GetCursorPosition = function() return -30, 699 end
 	assert(not view.layerGap())
 	ns.layerOrder, GetCursorPosition = original, cursor
@@ -351,3 +398,17 @@ check(ns.picturePath("Interface/AddOns/ShamanAlerts/Media/Art/totem_fire.tga"))
 local external="Interface/AddOns/MyPictures/bolt.tga"
 assert(ns.picturePath(external) == external)
 io.write("Options, profile validation and media checks passed\n")
+
+assert(loadfile("Buffs.lua"))("ShamanAlerts", ns)
+ns.Buffs.Init()
+local bar = assert(ns.ShowBuffOptions())
+local window = assert(ns.ShowClassBuffOptions())
+window.scripts.OnShow(window)
+assert(window.spec and not ns.Buffs.Preferences(window.spec).auto)
+window.auto.GetChecked = function() return true end
+window.auto.scripts.OnClick(window.auto)
+assert(ns.Buffs.Preferences(window.spec).auto)
+local cycle = window.pick.step or window.pick.scripts.OnClick
+cycle(window.pick)
+assert(not ns.Buffs.Preferences(window.spec).auto)
+io.write("Class buff options passed\n")

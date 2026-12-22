@@ -22,7 +22,7 @@ ns.Buffs = Buffs
 local DEFAULTS = {
 	enabled = false, show = "always", onlyMissing = false, hideEmpty = false, combatHide = false,
 	size = 32, vertical = false, locked = false, x = 0, y = -200,
-	weapons = true, -- auch Öl und Stein je Waffenhand
+	classBuffs = true, weapons = true, -- auch Öl und Stein je Waffenhand
 }
 Buffs.DEFAULTS = DEFAULTS
 Buffs.SHOW_ORDER = { "always", "missing", "mouseover" }
@@ -208,6 +208,7 @@ function Buffs.Scan()
 	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 	if not get then return nil end
 	local byID, byName, unknown = {}, {}, false
+	local fedName, food = Supplies.FoodBuffName(), nil
 	local ok = pcall(function()
 		for index = 1, 80 do
 			local aura = get("player", index, "HELPFUL")
@@ -218,6 +219,7 @@ function Buffs.Scan()
 			else
 				local entry = { expires = (type(expires) == "number" and not secret(expires) and expires > 0) and expires or nil,
 					lasts = (type(lasts) == "number" and not secret(lasts) and lasts > 0) and lasts or nil }
+				if not food and Supplies.IsFoodBuff(id, name, aura.icon, fedName) then food = entry end
 				if id then byID[id] = entry end
 				if type(name) == "string" then byName[name] = byName[name] or entry end
 			end
@@ -236,16 +238,15 @@ function Buffs.Scan()
 			end
 		end
 	end
-	local fed, fedExpires, fedLasts = Supplies.WellFed()
-	if fed and fedLasts then Supplies.NoteDuration("food", fedLasts) end
-	return active, fed, fedExpires
+	if food and food.lasts then Supplies.NoteDuration("food", food.lasts) end
+	return active, food ~= nil, food and food.expires, byID, byName
 end
 
 -- Trägt den Stand in die Plätze ein: state ("active", "missing", "unknown"), active (der Gegenstand, dessen
 -- Buff liegt), expires, use (was ein Klick einnimmt) und count (wie viel davon in den Taschen ist).
 function Buffs.Fill(list)
 	local FX = Supplies.RAID_FX
-	local active, fed, fedExpires = Buffs.Scan()
+	local active, fed, fedExpires, ids, names = Buffs.Scan()
 	local byKey, strongest = {}, {}
 	if active then
 		for id, aura in pairs(active) do
@@ -310,12 +311,13 @@ function Buffs.Fill(list)
 		slot.near = (state == "active" and expires ~= nil and expires - now() < NEAR_END) or nil
 		slot.shown = item or slot.use or slot.wanted[1]
 	end
-	return list
+	return list, ids, names
 end
 
 -- Fehlt etwas von dem, was die Leiste zeigt? Zweite Rückgabe: fehlt etwas, das in den Taschen liegt?
+local requests, requestButtons = {}, {}
 function Buffs.Missing()
-	local any, carried = false, false
+	local any, carried = #requests > 0 and not inCombat(), false
 	for _, slot in ipairs(shown) do
 		if slot.state == "missing" then
 			any = true
@@ -333,7 +335,7 @@ local function timeText(seconds)
 	local minutes = math.floor(seconds / 60 + 0.5)
 	if minutes >= 100 then return ("%dh"):format(math.floor(seconds / 3600 + 0.5)) end -- bis 99 Minuten genau, darüber in Stunden
 	if seconds >= 60 then return ("%dm"):format(minutes) end
-	return ("%d"):format(math.max(0, math.floor(seconds)))
+	return ("%d"):format(math.max(0, math.ceil(seconds)))
 end
 Buffs.timeText = timeText
 
@@ -467,13 +469,19 @@ end
 local function openFlyout(button)
 	if inCombat() or not flyout then return end
 	local slot, s = button.slot, settings()
-	local others = {}
+	local others, empty, counts = {}, {}, {}
 	for _, id in ipairs(slot and slot.items or {}) do
-		if id ~= slot.use and Supplies.itemCount(id) > 0 then others[#others + 1] = id end
+		if id ~= slot.use then
+			local count = Supplies.itemCount(id)
+			counts[id] = count
+			if count > 0 then
+				others[#others + 1] = id
+			elseif id ~= slot.shown then
+				empty[#empty + 1] = id
+			end
+		end
 	end
-	for _, id in ipairs(slot and slot.items or {}) do
-		if id ~= slot.use and id ~= slot.shown and Supplies.itemCount(id) == 0 then others[#others + 1] = id end
-	end
+	for _, id in ipairs(empty) do others[#others + 1] = id end
 	if #others == 0 then return hideFlyout() end
 	local size = s.size
 	local _, barY = bar:GetCenter()
@@ -489,7 +497,7 @@ local function openFlyout(button)
 			fly:SetScript("OnLeave", hideTip)
 			flyButtons[index] = fly
 		end
-		local count = Supplies.itemCount(id)
+		local count = counts[id]
 		fly.item, fly.hand = id, slot.hand
 		fly:SetSize(size, size)
 		fly:ClearAllPoints()
@@ -575,14 +583,244 @@ local function create()
 end
 
 -- Stellt Knöpfe und Größe der Leiste. Nur außerhalb des Kampfes.
+-- Klassenbuffs teilen sich den Aurenscan mit den Verbrauchsgütern. Keine sicheren
+-- Gegenstandsknöpfe zum Chatten verwenden.
+local kings = { 20217, 25898, label = L["Blessing of Kings"] }
+local might = { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 25782, 25916, label = L["Blessing of Might"] }
+local wisdom = { 19742, 19850, 19852, 19853, 19854, 25290, 25894, 25918, label = L["Blessing of Wisdom"] }
+local mark = { 1126, 5232, 6756, 5234, 8907, 9884, 9885, 21849, 21850, label = L["Mark of the Wild"] }
+local intellect = { 1459, 1460, 1461, 10156, 10157, 23028, label = L["Arcane Intellect"] }
+local fort = { 1243, 1244, 1245, 2791, 10937, 10938, 21562, 21564, label = L["Power Word: Fortitude"] }
+local shout = { 6673, 5242, 6192, 11549, 11550, 11551, 25289, label = L["Battle Shout"] }
+local nextSend = 0
+
+-- WoWSims Forever 1.0.94, 180 s. DPS, HPS bzw. weniger erlittener Schaden.
+-- Wiederherstellungsdruiden haben kein eigenes Simprofil und folgen den Heilern.
+local priorities = {
+	SHAMAN = { elemental = "KW", enhancement = "KMW", restoration = "WK" },
+	WARRIOR = { arms = "KM", fury = "KM", protection = "K" },
+	PALADIN = { holy = "WK", protection = "K", retribution = "KMW" },
+	HUNTER = { beastmastery = "KW", marksmanship = "KW", survival = "KW" },
+	ROGUE = { assassination = "KM", combat = "MK", subtlety = "KM" },
+	PRIEST = { discipline = "WK", holy = "WK", shadow = "KW" },
+	MAGE = { arcane = "KW", fire = "KW", frost = "WK" },
+	WARLOCK = { affliction = "WK", demonology = "WK", destruction = "WK" },
+	DRUID = { balance = "KW", feral = "KMW", bear = "K", restoration = "WK" },
+}
+local spells = { K = kings, M = might, W = wisdom, D = mark, I = intellect, F = fort, S = shout }
+Buffs.classSpells = spells
+
+function Buffs.BuffSpec()
+	local spec = ns.currentSpec and ns.currentSpec()
+	if spec == "feral" and ns.currentForm and ns.currentForm() == "bear" then return "bear" end
+	return spec
+end
+
+-- Chat-Freigaben werden nie durch einen Profilimport übertragen.
+function Buffs.Preferences(spec, reset)
+	if not UnitClass then return end
+	local _, class = UnitClass("player")
+	local preset = priorities[class] and priorities[class][spec]
+	if not preset then return end
+	local name, key = ADDON .. "BuffChat", class .. ":" .. spec
+	if type(_G[name]) ~= "table" then _G[name] = {} end
+	local cfg = _G[name][key]
+	if reset or type(cfg) ~= "table" then
+		cfg = { order = preset, K = true, M = preset:find("M") ~= nil, W = preset:find("W") ~= nil,
+			D = true, I = class ~= "WARRIOR" and class ~= "ROGUE", F = true,
+			S = preset:find("M") ~= nil or spec == "protection" or spec == "bear", auto = false }
+		for _, k in ipairs({ "K", "M", "W" }) do
+			if not cfg.order:find(k) then cfg.order = cfg.order .. k end
+		end
+		_G[name][key] = cfg
+	end
+	return cfg
+end
+
+local function hasBuff(ids, names, buff)
+	for _, id in ipairs(buff) do
+		if ids[id] or names[spellName(id)] then return true end
+	end
+	return false
+end
+
+local function missingBuffs(ids, names)
+	local list = {}
+	if not ids or not UnitClass or not GetNumGroupMembers or inCombat() then return list end
+	local n = GetNumGroupMembers()
+	if n < 2 then return list end
+	local raid = IsInRaid and IsInRaid()
+	local index = raid and UnitInRaid and UnitInRaid("player")
+	local ownGroup = index and GetRaidRosterInfo and select(3, GetRaidRosterInfo(index))
+	local classes = {}
+	for i = 1, raid and n or n - 1 do
+		local unit = (raid and "raid" or "party") .. i
+		if not (UnitIsUnit and UnitIsUnit(unit, "player")) and (not UnitIsConnected or UnitIsConnected(unit))
+			and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)) then
+			local _, class = UnitClass(unit)
+			if class and (class ~= "WARRIOR" or not raid or (ownGroup and select(3, GetRaidRosterInfo(i)) == ownGroup)) then
+				classes[class] = (classes[class] or 0) + 1
+			end
+		end
+	end
+	local cfg = Buffs.Preferences(Buffs.BuffSpec())
+	if not cfg then return list end
+	local function add(buff)
+		if not hasBuff(ids, names, buff) then list[#list + 1] = buff end
+	end
+	local count, order = classes.PALADIN or 0, {}
+	for key in cfg.order:gmatch("[KMW]") do
+		if cfg[key] then
+			order[#order + 1] = spells[key]
+			if #order <= count then add(spells[key]) end
+		end
+	end
+	if classes.DRUID and cfg.D then add(mark) end
+	if classes.MAGE and cfg.I then add(intellect) end
+	if classes.WARRIOR and cfg.S then add(shout) end
+	if classes.PRIEST and cfg.F then add(fort) end
+	return list, cfg, order, count
+end
+
+local function requestTimer()
+	local left = math.ceil(nextSend - now())
+	for i = 1, #requests do
+		local button = requestButtons[i]
+		button.badge:SetText(left > 0 and left or "|cffffcc00?|r")
+		button.icon:SetAlpha(left > 0 and 0.5 or 1)
+	end
+	if left <= 0 then nextSend = 0 end
+end
+
+local function sendRequest(message)
+	local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+	if not send or inCombat() or now() < nextSend then return end
+	local channel = IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+		and "INSTANCE_CHAT" or (IsInRaid and IsInRaid() and "RAID" or "PARTY")
+	local ok, result = pcall(send, message, channel)
+	if ok and result ~= false then
+		nextSend = now() + 5
+		requestTimer()
+	end
+end
+
+-- Nur ein neu hinzugekommener, unpassender Segen löst die Bitte aus.
+-- Bereits vorhandene Auren nach Login, Kampf oder Gruppenwechsel ignorieren.
+local previous, auraChanged
+function Buffs.ResetRequests()
+	previous, auraChanged = nil, false
+	Buffs.Refresh(false)
+end
+local function checkBlessings(ids, names, cfg, order, count)
+	local old, changed = previous, auraChanged
+	previous, auraChanged = nil, false
+	if not cfg or cfg.auto ~= true or count < 1 or not ids or inCombat() then return end
+	local seen = { cfg = cfg, count = count }
+	previous = seen
+	for _, buff in ipairs({ kings, might, wisdom }) do
+		seen[buff] = hasBuff(ids, names, buff)
+	end
+	if not changed or not old or old.cfg ~= cfg or old.count ~= count then return end
+	local desired, preferred = nil, {}
+	for i = 1, math.min(count, #order) do
+		local buff = order[i]
+		preferred[buff] = true
+		if not desired and not seen[buff] then desired = buff end
+	end
+	if not desired or now() < nextSend then return end
+	for _, buff in ipairs({ kings, might, wisdom }) do
+		if seen[buff] and not old[buff] and not preferred[buff] then
+			-- Beide Addons können gleichzeitig laufen. Gemeinsam höchstens einmal je Minute.
+			if now() >= (_G.KoruyoBlessingRequestUntil or 0) then
+				_G.KoruyoBlessingRequestUntil = now() + 60
+				sendRequest(L["Please give me %s instead of %s."]:format(desired.label, buff.label))
+			end
+			return
+		end
+	end
+end
+
+local function requestClick(button)
+	local s = settings()
+	if inCombat() or not s or not s.enabled or not s.classBuffs or now() < nextSend then return end
+	if button.pressed and button.pressed ~= button.buff then return end
+	local _, _, _, ids, names = Buffs.Scan()
+	for _, buff in ipairs(missingBuffs(ids, names)) do
+		if buff == button.buff then
+			sendRequest(L["%s please!"]:format(buff.label))
+			return
+		end
+	end
+	Buffs.Refresh(false)
+end
+
+local function requestTip(button)
+	if not GameTooltip then return end
+	GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+	GameTooltip:SetText(button.buff.label)
+	GameTooltip:AddLine(L["Missing. Click to ask in group or raid chat."], 1, 0.8, 0.2, true)
+	GameTooltip:Show()
+end
+
+local function layoutRequests(count, s)
+	for i, buff in ipairs(requests) do
+		local button = requestButtons[i]
+		if not button then
+			button = CreateFrame("Button", ADDON .. "ClassBuffRequest" .. i, bar)
+			button:RegisterForClicks("LeftButtonUp")
+			button:SetScript("OnMouseDown", function(self) self.pressed = self.buff end)
+			button:SetScript("OnClick", requestClick)
+			button:SetScript("OnEnter", requestTip)
+			button:SetScript("OnLeave", hideTip)
+			button:SetScript("OnHide", function(self) if GameTooltip and GameTooltip:IsOwned(self) then hideTip() end end)
+			button.icon = button:CreateTexture(nil, "ARTWORK")
+			button.icon:SetAllPoints(button)
+			button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+			local text = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+			text:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+			button.badge = text
+			requestButtons[i] = button
+		end
+		button.buff = buff
+		if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(button) then requestTip(button) end
+		local texture = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
+		button.icon:SetTexture(texture and texture(buff[1]) or "Interface\\Icons\\INV_Misc_QuestionMark")
+		local offset = (count + i - 1) * (s.size + SPACING) + (s.locked and 0 or HANDLE + SPACING)
+		button:SetSize(s.size, s.size)
+		button:ClearAllPoints()
+		if s.vertical then button:SetPoint("TOP", bar, "TOP", 0, -offset)
+		else button:SetPoint("LEFT", bar, "LEFT", offset, 0) end
+		button:Show()
+	end
+	for i = #requests + 1, #requestButtons do requestButtons[i]:Hide() end
+	requestTimer()
+	return count + #requests
+end
+
+local function visible(slot, s)
+	return not (s.onlyMissing and slot.state == "active") and not (s.hideEmpty and slot.state ~= "active" and not slot.use)
+end
+
+-- Bei reinen Aura-Änderungen bleiben Position und aufgeklappte Auswahl erhalten.
+local function sameLayout(s)
+	if layoutPending or not bar:IsShown() then return false end
+	local index = 0
+	for _, slot in ipairs(slots) do
+		if visible(slot, s) then
+			index = index + 1
+			if shown[index] ~= slot then return false end
+		end
+	end
+	return index == #shown
+end
+
 local function layout()
 	local s = settings()
 	local size = s.size
 	local count = 0
 	shown = {}
 	for _, slot in ipairs(slots) do
-		local visible = not (s.onlyMissing and slot.state == "active") and not (s.hideEmpty and slot.state ~= "active" and not slot.use)
-		if visible then
+		if visible(slot, s) then
 			count = count + 1
 			shown[count] = slot
 			local button = buttons[count]
@@ -613,6 +851,7 @@ local function layout()
 		setUse(buttons[index], nil)
 		buttons[index]:Hide()
 	end
+	count = layoutRequests(count, s)
 	local long = math.max(count, 1) * (size + SPACING) - SPACING + (s.locked and 0 or HANDLE + SPACING)
 	bar:SetSize(s.vertical and size or long, s.vertical and long or size)
 	bar:ClearAllPoints()
@@ -641,8 +880,25 @@ local function layout()
 	layoutPending = false
 end
 
+local function paintTime(button, slot, at)
+	local left = slot.state == "active" and slot.expires and (slot.expires - at)
+	local text = left and timeText(left) or ""
+	local tone = left and (left < 60 and "red" or left < NEAR_END and "gold") or "white"
+	if button.timeText ~= text then
+		button.timeText = text
+		button.time:SetText(text)
+	end
+	if button.timeTone ~= tone then
+		button.timeTone = tone
+		if tone == "red" then button.time:SetTextColor(1, 0.35, 0.25)
+		elseif tone == "gold" then button.time:SetTextColor(1, 0.82, 0.2)
+		else button.time:SetTextColor(1, 1, 1) end
+	end
+end
+
 -- Bild, Rand, Zahl und Zeit je Knopf. Das geht auch im Kampf.
 local function paint()
+	local at = now()
 	for index, slot in ipairs(shown) do
 		local button = buttons[index]
 		if button and button.slot == slot then
@@ -658,8 +914,7 @@ local function paint()
 				setEdge(button, 0.6, 0.6, 0.6, 0.6)
 			end
 			button.count:SetText(slot.count > 0 and slot.count or "")
-			local left = slot.state == "active" and slot.expires and (slot.expires - now()) or nil
-			button.time:SetText(left and timeText(left) or "")
+			paintTime(button, slot, at)
 		end
 	end
 end
@@ -688,22 +943,33 @@ function Buffs.Update()
 	local s = settings()
 	if not s then return end
 	if not s.enabled then
-		if not inCombat() then pcall(Buffs.Scan) end -- auch ohne Leiste: die Dauer der Buffs lernen
+		requests = {}
+		if not inCombat() then
+			local _, _, _, ids, names = Buffs.Scan()
+			local cfg = s.classBuffs and Buffs.Preferences(Buffs.BuffSpec())
+			if cfg and cfg.auto then
+				local _, prefs, order, count = missingBuffs(ids, names)
+				checkBlessings(ids, names, prefs, order, count)
+			else
+				previous, auraChanged = nil, false
+			end
+		end
 		if bar and not inCombat() then
+			hideFlyout()
 			if bar.stateDriver and UnregisterStateDriver then
 				pcall(UnregisterStateDriver, bar, "visibility")
 				bar.stateDriver = nil
 			end
 			bar:Hide()
 			layoutPending = false
-		elseif bar then
-			layoutPending = true
+		else
+			layoutPending = bar ~= nil
 		end
 		return
 	end
 	if not bar then
 		if inCombat() then
-			dirty = true
+			layoutPending = true
 			return
 		end
 		create()
@@ -712,17 +978,36 @@ function Buffs.Update()
 		Buffs.Fill(slots)
 		layoutPending = true
 	else
+		local rebuild = slotsStale
 		if slotsStale then
 			slots = Buffs.Slots()
 			slotsStale = false
 		end
-		Buffs.Fill(slots)
-		if #slots == 0 then
+		local _, ids, names = Buffs.Fill(slots)
+		local wanted, cfg, order, count = {}
+		if s.classBuffs then wanted, cfg, order, count = missingBuffs(ids, names) end
+		checkBlessings(ids, names, cfg, order, count)
+		if #wanted ~= #requests then rebuild = true end
+		for i, buff in ipairs(wanted) do
+			if requests[i] ~= buff then rebuild = true end
+		end
+		requests = wanted
+		if #slots == 0 and #requests == 0 then
+			hideFlyout()
 			bar:Hide()
-			shown = {}
+			shown, layoutPending = {}, false
 			return
 		end
-		layout()
+		if rebuild or not sameLayout(s) then
+			layout()
+		else
+			for i, slot in ipairs(shown) do
+				local button, plain = buttons[i], plainUse(slot)
+				if button.use ~= slot.use or button.plain ~= plain then
+					setUse(button, slot.use, plain, slot.hand)
+				end
+			end
+		end
 	end
 	paint()
 	fade()
@@ -747,17 +1032,31 @@ function Buffs.Enabled()
 end
 
 function Buffs.Init()
+	previous, auraChanged = nil, false
 	if not settings() then return end
 	remembered = {}
 	if not driver then
 		driver = CreateFrame("Frame", nil, UIParent)
 		for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "GET_ITEM_INFO_RECEIVED",
-			"PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED" }) do
+			"PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED", "GROUP_ROSTER_UPDATE", "UNIT_CONNECTION", "UNIT_FLAGS", "UPDATE_SHAPESHIFT_FORM" }) do
 			pcall(driver.RegisterEvent, driver, event)
 		end
 		if driver.RegisterUnitEvent then pcall(driver.RegisterUnitEvent, driver, "UNIT_AURA", "player") end
 		driver:SetScript("OnEvent", function(_, event)
+			if event == "UNIT_AURA" then
+				auraChanged = not inCombat()
+			elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_ENTERING_WORLD" or event == "GROUP_ROSTER_UPDATE"
+				or event == "UPDATE_SHAPESHIFT_FORM" or event == "UNIT_CONNECTION" then
+				previous, auraChanged = nil, false
+			end
+			if event == "UNIT_FLAGS" or event == "UNIT_CONNECTION" or event == "GROUP_ROSTER_UPDATE" then
+				local s = settings()
+				if s and s.classBuffs and not inCombat() and (s.enabled or event ~= "UNIT_FLAGS") then Buffs.Refresh(false) end
+				return
+			end
 			if event == "PLAYER_REGEN_DISABLED" then
+				for _, button in ipairs(requestButtons) do button:Hide() end
+				layoutPending = true
 				-- der letzte Augenblick, in dem das Ausklappfeld noch zugehen darf
 				if flyout and flyout:IsShown() then
 					flyout:Hide()
@@ -789,20 +1088,28 @@ function Buffs.Init()
 			end
 			if sinceTick >= 1 then
 				sinceTick = 0
+				if nextSend > 0 then requestTimer() end
 				if bar and bar:IsShown() then
 					-- läuft ein Buff ab oder kommt er dem Ende nah, ändert sich, was ein Klick tut
-					for _, slot in ipairs(shown) do
+					-- Auch ausgeblendete Plätze müssen nach Ablauf wieder erscheinen.
+					local at = now()
+					for _, slot in ipairs(slots) do
 						-- ein Stein meldet sich nicht immer: die Waffe jede Sekunde neu lesen
-						if slot.cat == "weapon" then dirty = true end
+						if not dirty and slot.cat == "weapon" and ns.weaponStone then
+							local active, left = ns.weaponStone(slot.hand)
+							if active == false and slot.state ~= "missing" then dirty = true end
+							if active == true and (slot.state ~= "active" or
+								(left and (not slot.expires or math.abs(slot.expires - at - left) > 2))) then dirty = true end
+						end
 						if slot.state == "active" and slot.expires then
-							local left = slot.expires - now()
+							local left = slot.expires - at
 							if left <= 0 or (left < NEAR_END and not slot.near) then
 								slot.near = true
 								dirty = true
 							end
 						end
 					end
-					if not dirty then paint() end
+					for index, slot in ipairs(shown) do paintTime(buttons[index], slot, at) end
 				end
 			end
 		end)

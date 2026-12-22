@@ -1144,6 +1144,15 @@ local function textureEntry(key)
 end
 
 -- Suchbegriffe dürfen in beliebiger Reihenfolge stehen, auch bei Dateinamen.
+local function searchText(text)
+	text = (strlower or string.lower)(text)
+	if text:find("\195", 1, true) then
+		text = text:gsub("Ä", "ae"):gsub("Ö", "oe"):gsub("Ü", "ue")
+			:gsub("ä", "ae"):gsub("ö", "oe"):gsub("ü", "ue"):gsub("ß", "ss")
+	end
+	return text
+end
+
 function view.matchesWords(text, query)
 	if text:find(query, 1, true) then return true end
 	for word in query:gmatch("%S+") do
@@ -1161,13 +1170,15 @@ local function pictureKeys(category)
 		return category.results
 	end
 	local keys = {}
-	local lower = strlower or string.lower
 	for _, key in ipairs(category.keys) do
 		local item = textureEntry(key)
 		if item then
-			local name = lower((item.name or "") .. " " .. key:gsub("_", " "))
-			local file = type(item.path) == "string" and item.path:match("[^/\\]+$") or ""
-			if view.matchesWords(name .. " " .. lower(key) .. " " .. lower(file or ""), query) then
+			if not item.searchText then
+				local name = (item.name or "") .. " " .. key:gsub("_", " ")
+				local file = type(item.path) == "string" and item.path:match("[^/\\]+$") or ""
+				item.searchText = searchText(name .. " " .. key .. " " .. (file or ""))
+			end
+			if view.matchesWords(item.searchText, query) then
 				keys[#keys + 1] = key
 			end
 		end
@@ -1404,7 +1415,7 @@ local function addTextureBrowser(parent, x, y)
 	search:SetScript("OnTextChanged", function(self)
 		local text = self:GetText() or ""
 		hint:SetShown(text == "")
-		local query = (strlower or string.lower)(text:match("^%s*(.-)%s*$"))
+		local query = searchText(text:match("^%s*(.-)%s*$"))
 		if browser.query == query then return end
 		browser.query, browser.page = query, 1
 		hideZoom()
@@ -1748,18 +1759,44 @@ local function showPage(key)
 end
 
 -- Zeilen der Liste links: je Gruppe eine Überschrift, darunter ihre Alarme
+-- Bei Links unterscheiden sich die Nummernkreise für Zauber und Gegenstände.
+function view.linkQuery(link)
+	if type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then return end
+	local item = link:match("|Hitem:(%d+)")
+	if item then return "item:" .. item end
+	local spell = link:match("|Hspell:(%d+)")
+	if spell then return "spell:" .. spell end
+end
+
+function view.matchesID(alert, id, kind)
+	if kind ~= "item" then
+		if alert.s.spellIDs and alert.s.spellIDs[id] or alert.def.titleID == id then return true end
+		for _, cast in ipairs(alert.def.castIDs or {}) do if cast == id then return true end end
+	end
+	if kind ~= "spell" then
+		for _, item in ipairs(alert.def.items or {}) do if item == id then return true end end
+	end
+	return false
+end
+
 local function matchesAlert(alert, query)
 	if view.enabledOnly ~= nil and (not not alert.s.enabled) ~= view.enabledOnly then return false end
 	if query == "" then return true end
-	local id = tonumber(query)
-	if id then
-		if alert.s.spellIDs and alert.s.spellIDs[id] or alert.def.titleID == id then return true end
-		for _, cast in ipairs(alert.def.castIDs or {}) do if cast == id then return true end end
-		for _, item in ipairs(alert.def.items or {}) do if item == id then return true end end
+	local text
+	for word in query:gmatch("%S+") do
+		local kind, number = word:match("^(%a+):(%d+)$")
+		if kind == "item" or kind == "spell" then
+			if not view.matchesID(alert, tonumber(number), kind) then return false end
+		elseif not (tonumber(word) and view.matchesID(alert, tonumber(word))) then
+			if not text then
+				local words = { alert.def.title or "", alert.s.auraName or "", alert.key, (alert.key:gsub("_", " ")) }
+				for _, name in ipairs(alert.def.learnNames or {}) do words[#words + 1] = name end
+				text = searchText(table.concat(words, " "))
+			end
+			if not text:find(word, 1, true) then return false end
+		end
 	end
-	local words = { alert.def.title or "", alert.s.auraName or "", alert.key, (alert.key:gsub("_", " ")) }
-	for _, name in ipairs(alert.def.learnNames or {}) do words[#words + 1] = name end
-	return view.matchesWords((strlower or string.lower)(table.concat(words, " ")), query)
+	return true
 end
 
 local function sidebarEntries()
@@ -2097,17 +2134,50 @@ function view.createSearch(window, listEnd)
 	view.scrollHint:SetColorTexture(skin.accent(0.75))
 	view.emptyList = addText(window, L["No matching alerts"], nil, SIDE_X + 4, LIST_TOP - 6, SIDE_W - 8)
 	local box = tip(addEditBox(window, SIDE_W - 36, SIDE_X, -28, function()
+		local first
 		for _, entry in ipairs(sidebarEntries()) do
-			if entry.alert then selectAlert(entry.alert) break end
+			if entry.alert then
+				first = first or entry.alert
+				if entry.alert == view.tabMatch then return selectAlert(entry.alert) end
+			end
 		end
-	end), L["Search by name or spell ID. Enter opens the first match. Escape clears the filters."] .. "\n" .. L["Item IDs also work. Shift + mouse wheel scrolls a page."], L["Find alert"])
+		if first then selectAlert(first) end
+	end), L["Search by name or spell ID. Enter opens the first match. Escape clears the filters."] .. "\n" .. L["Item IDs also work. Shift + mouse wheel scrolls a page."] .. "\n" .. L["Drop an item or spell here. Tab cycles through matches, Shift + Tab goes back."], L["Find alert"])
 	view.search = box
 	box:SetMaxLetters(80)
+	box:SetScript("OnTabPressed", function(self)
+		local matches, current = {}, nil
+		for _, entry in ipairs(sidebarEntries()) do
+			if entry.alert then
+				matches[#matches + 1] = entry.alert
+				if entry.alert == selected and activePage == "alerts" then current = #matches end
+			end
+		end
+		if #matches == 0 then return end
+		local reverse = IsShiftKeyDown and IsShiftKeyDown()
+		local index = current and ((current - 1 + (reverse and -1 or 1)) % #matches + 1)
+			or (reverse and #matches or 1)
+		view.tabMatch = matches[index]
+		selectAlert(view.tabMatch)
+		self:SetFocus()
+	end)
+	box:SetScript("OnReceiveDrag", function(self)
+		if not GetCursorInfo then return end
+		local ok, kind, item, _, spell = pcall(GetCursorInfo)
+		if not ok or (kind ~= "spell" and kind ~= "item") then return end
+		local id = spell
+		if kind == "item" then id = item end
+		if type(id) ~= "number" or (issecretvalue and issecretvalue(id)) or id <= 0 then return end
+		self:SetText(kind .. ":" .. id)
+		self:SetFocus()
+		if ClearCursor then ClearCursor() end
+	end)
 	local hint = addText(box, L["Find alert"], skin.font("GameFontDisableSmall"), 6, -4)
 	local choices = { { 1, L["All"] }, { 2, L["On"] }, { 3, L["Off"] } }
 	local mode = 1
 	view.query = ""
 	local function filter(index)
+		view.tabMatch = nil
 		mode = index
 		view.enabledOnly = nil
 		if index ~= 1 then view.enabledOnly = index == 2 end
@@ -2133,8 +2203,10 @@ function view.createSearch(window, listEnd)
 	box:SetScript("OnTextChanged", function(self)
 		local text = self:GetText() or ""
 		hint:SetShown(text == "")
-		local query = (strlower or string.lower)(text:match("^%s*(.-)%s*$"))
+		local query = searchText(text:match("^%s*(.-)%s*$"))
+		query = view.linkQuery(text) or query
 		if view.query == query then return end
+		view.tabMatch = nil
 		view.query = query
 		view.offset = 0
 		if query == "" and mode == 1 then view.revealSelection() end
@@ -2342,7 +2414,8 @@ function view.buildLayers(window)
 		if count < 1 or x < 0 or x > 2 * LAYER_COL_W + LAYER_GAP or y < LAYER_TOP - 4
 			or y > LAYER_TOP + perColumn * LAYER_ROW_H + 4 then return end
 		local column = x >= LAYER_COL_W + LAYER_GAP / 2 and 1 or 0
-		if column * perColumn >= count then return end
+		local lines = math.min(perColumn, count - column * perColumn)
+		if lines <= 0 or y > LAYER_TOP + lines * LAYER_ROW_H + 4 then return end
 		local line = math.max(0, math.min(perColumn, math.floor((y - LAYER_TOP) / LAYER_ROW_H + 0.5)))
 		return offset + math.min(count + 1, column * perColumn + line + 1)
 	end
@@ -4384,6 +4457,12 @@ local function createFrame()
 	-- Umschalt-Klick auf einen Gegenstand fügt seinen Link ein, solange das Feld aktiv ist.
 	if hooksecurefunc and ChatEdit_InsertLink then
 		pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
+			if issecretvalue and issecretvalue(link) then return end
+			if view.search:IsVisible() and view.search:HasFocus() then
+				local query = view.linkQuery(link)
+				if query then view.search:SetText(query) end
+				return
+			end
 			if type(link) == "string" and link:find("item:", 1, true) and itemsBox:IsVisible() and itemsBox.HasFocus and itemsBox:HasFocus() then
 				local current = itemsBox:GetText() or ""
 				itemsBox:SetText((current:match("%S") and (current:gsub("[,%s]*$", "") .. ", ") or "") .. link)
@@ -5315,7 +5394,7 @@ function createTotemFrame(parent)
 end
 
 function ns.RefreshTotemOptions()
-	if not totemFrame then return end
+	if not totemFrame or not totemFrame:IsShown() then return end
 	for _, widget in ipairs(totemWidgets) do
 		if widget.Refresh then widget:Refresh() end
 	end
@@ -5457,6 +5536,10 @@ do
 			end
 		else
 			GameTooltip:AddLine((L["Auction house: %s"]):format(entry.price and S.Coins(entry.price) or L["no price known"]), 1, 1, 1)
+			if entry.price and entry.missing > 0 then
+				GameTooltip:AddLine(("%d × %s = %s"):format(entry.missing, S.Coins(entry.price),
+					S.Coins(entry.missing * entry.price)), 0.6, 1, 0.6, true)
+			end
 			if entry.instead then GameTooltip:AddLine((L["(cheaper than %s)"]):format(S.RaidName(entry.instead)), 0.6, 1, 0.6, true) end
 			if entry.extra then GameTooltip:AddLine(L["(covers the same for less)"], 0.6, 1, 0.6, true) end
 			if not entry.price and entry.source then GameTooltip:AddLine(entry.source, 1, 0.82, 0, true) end
@@ -5476,11 +5559,19 @@ do
 		row.name = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlight"))
 		row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 28, -5)
 		row.name:SetJustifyH("LEFT")
-		row.name:SetWidth(WIDTH - 36 - 28 - 130)
+		-- Der Bestand bleibt auch bei langen Namen vollständig sichtbar.
+		row.name:SetWidth(WIDTH - 36 - 28 - 212)
+		row.stock = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlightSmall"))
+		row.stock:SetPoint("TOPRIGHT", row, "TOPRIGHT", -146, -6)
+		row.stock:SetJustifyH("RIGHT")
+		row.stock:SetWidth(62)
+		row.stock:SetWordWrap(false)
 		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
 		row.price = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontHighlightSmall"))
 		row.price:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -6)
 		row.price:SetJustifyH("RIGHT")
+		row.price:SetWidth(136)
+		row.price:SetWordWrap(false)
 		row.note = row:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
 		row.note:SetPoint("TOPLEFT", row, "TOPLEFT", 28, -21)
 		row.note:SetJustifyH("LEFT")
@@ -5569,9 +5660,10 @@ do
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, -y)
 			row.icon:SetTexture(itemIcon(entry.buy))
-			local name = S.ShoppingName(entry.buy)
-			name = name .. " |cff9d9d9d" .. entry.have .. "/" .. entry.need .. "|r" -- in den Taschen / für den Raidabend
-			row.name:SetText(name)
+			row.name:SetText(S.ShoppingName(entry.buy))
+			row.stock:SetText(entry.have .. "/" .. entry.need)
+			if entry.missing == 0 then row.stock:SetTextColor(0.35, 1, 0.4)
+			else row.stock:SetTextColor(1, 0.82, 0.4) end
 			local note, height = "", ROW
 			if farmed then
 				row.price:SetText(entry.missing == 0 and ("|cff40ff40" .. L["enough"] .. "|r") or (entry.bound and ("|cffffd100" .. entry.missing .. " × " .. L["farm"] .. "|r") or ("|cff9d9d9d" .. entry.missing .. " × " .. L["no price known"] .. "|r")))
@@ -5592,6 +5684,7 @@ do
 			row.note:SetText(note)
 			row:SetHeight(height)
 			row:Show()
+			if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(row) then showTip(row) end
 			y = y + height
 		end
 		if #entries > 0 and missing == 0 and view.hideStocked then header(L["Everything is in your bags."]) end
@@ -5617,6 +5710,7 @@ do
 		view.title:SetText(L["Raid shopping"] .. (specName and (": " .. specName) or ""))
 		view.manual:SetChecked(S.ShoppingManual())
 		view.onlyMissing:Refresh()
+		view.onlyMissing.label:SetText(("%s  (%d/%d)"):format(L["Only missing items"], missing, #entries))
 		local sum = (L["For the raid night: %s"]):format(S.Coins(evening))
 		if unpriced > 0 then sum = sum .. "  |cff9d9d9d" .. (L["%d without a known price: scan the auction house with Auctionator."]):format(unpriced) .. "|r" end
 		local api = Auctionator and Auctionator.API and Auctionator.API.v1
@@ -5801,10 +5895,87 @@ do
 		end
 	end
 
+	local requestWindow
+	local function showRequests()
+		local B = ns.Buffs
+		if not requestWindow then
+			local w = newWindow(ADDON_NAME .. "ClassBuffOptions", 380, 462)
+			requestWindow = w
+			w:ClearAllPoints()
+			w:SetPoint("TOPLEFT", barWindow, "TOPRIGHT", 6, 0)
+			local keep, widgets = sink, {}
+			sink = { list = widgets }
+			addText(w, L["Class buffs"], skin.font("GameFontNormal"), 12, -6)
+			local function cfg() return B.Preferences(w.spec) end
+			local function specs()
+				local list = {}
+				for _, spec in ipairs(ns.SPECS) do
+					list[#list + 1] = { spec, ns.SPEC_NAMES[spec] }
+					if spec == "feral" then list[#list + 1] = { "bear", L["Bear"] } end
+				end
+				return list
+			end
+			local function refresh()
+				w.pick:SetText(ns.SPEC_NAMES[w.spec] or L["Bear"])
+				for _, widget in ipairs(widgets) do widget:Refresh() end
+			end
+			local function choose(spec)
+				w.spec = spec
+				refresh()
+			end
+			w.pick = addButton(w, "", 352, 12, -34, function()
+				local list = specs()
+				for i, entry in ipairs(list) do
+					if entry[1] == w.spec then choose(list[i % #list + 1][1]); break end
+				end
+			end)
+			addDropdown(w.pick, specs, function() return w.spec end, choose)
+			addText(w, L["Blessings in order of preference"], skin.font("GameFontNormal"), 12, -68)
+			local function changed()
+				B.ResetRequests()
+				refresh()
+			end
+			local function row(i, key)
+				local function current() return key or cfg().order:sub(i, i) end
+				local y = -88 - (i - 1) * 28
+				local box = addCheck(w, "", 12, y, function() return cfg()[current()] end,
+					function(on) cfg()[current()] = on; changed() end)
+				local update = box.Refresh
+				box.Refresh = function(self)
+					update(self)
+					self.label:SetText(B.classSpells[current()].label)
+				end
+				if not key then
+					local function swap(j)
+						local a = { cfg().order:sub(1, 1), cfg().order:sub(2, 2), cfg().order:sub(3, 3) }
+						a[i], a[j] = a[j], a[i]
+						cfg().order = table.concat(a)
+						changed()
+					end
+					if i > 1 then addButton(w, "|TInterface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up:22|t", 30, 300, y, function() swap(i - 1) end) end
+					if i < 3 then addButton(w, "|TInterface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up:22|t", 30, 334, y, function() swap(i + 1) end) end
+				end
+			end
+			for i = 1, 3 do row(i) end
+			for i, key in ipairs({ "D", "I", "S", "F" }) do row(i + 3, key) end
+			w.auto = addCheck(w, L["Automatically ask for a different blessing"], 12, -296,
+				function() return cfg().auto end, function(on) cfg().auto = on; changed() end)
+			addText(w, L["Only outside combat after a new, unwanted blessing. One message per minute. Requires class buffs, even if the bar is hidden."], nil, 14, -326, 350)
+			addButton(w, L["Reset"], 166, 12, -424, function() B.Preferences(w.spec, true); changed() end)
+			addButton(w, L["Close"], 166, 198, -424, function() w:Hide() end)
+			sink = keep
+			w:SetScript("OnShow", function() choose(B.BuffSpec() or ns.SPECS[1]) end)
+			barWindow:HookScript("OnHide", function() w:Hide() end)
+		end
+		requestWindow:Show()
+		return requestWindow
+	end
+	ns.ShowClassBuffOptions = showRequests
+
 	local function createBar()
 		local B = ns.Buffs
 		local function cfg() return B.Settings() end
-		barWindow = newWindow(BAR_NAME, BAR_W, 398)
+		barWindow = newWindow(BAR_NAME, BAR_W, 452)
 		barWindow.widgets = barWidgets
 		addText(barWindow, L["Buff bar"], skin.font("GameFontNormal"), 10, -6)
 		addText(barWindow, L["A row of icons, one for each kind of raid consumable the sim takes for your specialization. Red: the buff is missing, a click takes it. Green: it is on you, with the time left. Grey: none in your bags. Under the mouse an icon unfolds what else fits its place."],
@@ -5818,6 +5989,7 @@ do
 				function() return cfg()[key] end,
 				function(value)
 					if key == "enabled" then B.SetEnabled(value) else cfg()[key] = value end
+					if key == "classBuffs" then B.ResetRequests() end
 					B.Refresh()
 				end), body, text)
 			barWindow[key] = box
@@ -5851,11 +6023,13 @@ do
 		check(L["Top to bottom"], -240, "vertical", L["Stacks the icons in a column instead of a row."])
 		check(L["Lock the bar"], -266, "locked", L["Hides the blue handle, so the bar can no longer be dragged."])
 		check(L["Weapon buffs too"], -292, "weapons", L["Adds an icon for each weapon hand: the oil or stone the sim takes for your specialization, or the kinds you chose for the weapon buff supply. It shows whether one is on the weapon and for how long; a click applies it."])
-		barWindow.size = tip(addSlider(barWindow, "BuffBarSize", L["Icon size"], 14, -344, 20, 56, 2,
+		check(L["Request missing class buffs"], -318, "classBuffs", L["A question mark shows a missing buff when its class is in the group. Click to request it in chat outside combat."])
+		barWindow.classOptions = addButton(barWindow, L["Class buffs"] .. "...", 340, 12, -346, showRequests)
+		barWindow.size = tip(addSlider(barWindow, "BuffBarSize", L["Icon size"], 14, -398, 20, 56, 2,
 			function(value) return tostring(value) end,
 			function() return cfg().size end,
 			function(value) cfg().size = value end), L["How large the icons of the bar are."], L["Icon size"])
-		barWindow.shopping = addButton(barWindow, L["Raid shopping"], 150, BAR_W - 162, -366, function()
+		barWindow.shopping = addButton(barWindow, L["Raid shopping"], 150, BAR_W - 162, -420, function()
 			if ns.ShowShopping then ns.ShowShopping() end
 		end)
 		sink = keep

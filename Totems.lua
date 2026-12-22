@@ -399,7 +399,10 @@ local function refreshCooldownSpells()
 	local changed = #list ~= #cdSpells
 	for index, spell in ipairs(list) do
 		local old = cdSpells[index]
-		if not old or old.id ~= spell.id or old.sample ~= spell.sample or old.count ~= spell.count then changed = true end
+		if not old or old.id ~= spell.id or old.sample ~= spell.sample or old.count ~= spell.count
+			or old.name ~= spell.name or isSecret(old.icon) or isSecret(spell.icon) or old.icon ~= spell.icon then
+			changed = true
+		end
 	end
 	cdSpells = list
 	Totems.cdSpells = list
@@ -421,7 +424,9 @@ local function createCooldownIcon(index)
 	icon.cooldown:SetDrawEdge(false)
 	icon.cooldown:SetHideCountdownNumbers(false)
 	-- Läuft die Abklingzeit ab, wird das Symbol wieder hell.
-	icon.cooldown:SetScript("OnCooldownDone", function() Totems.UpdateCooldowns() end)
+	icon.cooldown:SetScript("OnCooldownDone", function()
+		if not icon.resetting and icon.binding then Totems.UpdateCooldowns(index) end
+	end)
 	-- Die Taste des Zaubers steht oben rechts, über der Abklingzeit-Anzeige.
 	icon.textLayer = CreateFrame("Frame", nil, icon)
 	icon.textLayer:SetAllPoints(icon)
@@ -437,6 +442,10 @@ local function createCooldownIcon(index)
 end
 
 -- Größe und Lage der Reihe: mittig an einer Seite der Leiste
+local function setHotkey(icon, spell)
+	icon.hotkey:SetText(settings.hotkeys and not spell.sample and not spell.extra and ns.Hotkeys and ns.Hotkeys.ForSpell(spell.id, spell.name) or "")
+end
+
 local function layoutCooldowns()
 	local size, count = settings.cdSize, #cdSpells
 	local side = settings.cdSide
@@ -450,6 +459,16 @@ local function layoutCooldowns()
 	local namesBelow = settings.showNames and settings.style ~= "bars"
 	for index = 1, math.max(count, #cdIcons) do
 		local icon = cdIcons[index] or createCooldownIcon(index)
+		-- Ein wiederverwendeter Platz darf keinen fremden Timer anzeigen.
+		local spell = cdSpells[index]
+		local binding = spell and (spell.id or ("sample:" .. spell.sample))
+		if icon.binding ~= binding or icon.ownerSettings ~= settings then
+			icon.binding, icon.running = nil, nil
+			icon.cooldown:Clear()
+			icon.icon:SetDesaturated(false)
+			icon.icon:SetAlpha(1)
+			icon.binding, icon.ownerSettings = binding, settings
+		end
 		if index > count then
 			icon:Hide()
 		else
@@ -468,7 +487,6 @@ local function layoutCooldowns()
 			else
 				icon:SetPoint("TOP", frame, "BOTTOM", along, -(CD_OFFSET + (namesBelow and 14 or 0) + out))
 			end
-			local spell = cdSpells[index]
 			icon.icon:SetTexture(spell.icon)
 			if spell.sample then icon.icon:SetTexCoord(0, 1, 0, 1) else icon.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 			icon.border:SetShown(not spell.sample)
@@ -477,7 +495,7 @@ local function layoutCooldowns()
 			local keySize = settings.hotkeySize or 0
 			ns.applyFont(icon.hotkey, keySize >= 6 and keySize or math.max(6, math.floor(size * 0.4 + 0.5)))
 			if icon.hotkey.SetTextColor then icon.hotkey:SetTextColor(1, 1, 1) end -- weiß wie auf den Aktionsleisten
-			icon.hotkey:SetText(settings.hotkeys and not spell.sample and not spell.extra and ns.Hotkeys and ns.Hotkeys.ForSpell(spell.id, spell.name) or "")
+			setHotkey(icon, spell)
 			ns.applyFont(icon.count, math.max(6, math.floor(size * 0.42 + 0.5)))
 			if icon.count.SetTextColor then icon.count:SetTextColor(1, 1, 1) end
 			icon.count:SetText(spell.count and spell.count > 1 and tostring(spell.count) or "")
@@ -539,11 +557,11 @@ local function itemCooldown(spell)
 	return false
 end
 
-function Totems.UpdateCooldowns()
-	if not frame then return end
+function Totems.UpdateCooldowns(only)
+	if not frame or not frame:IsShown() or not settings.cooldowns then return end
 	for index, spell in ipairs(cdSpells) do
 		local icon = cdIcons[index]
-		if icon then
+		if icon and (not only or only == index or (only == "items" and spell.extra)) then
 			local running, duration, start, length
 			if spell.sample then
 				-- Beispiel zum Platzieren: das mittlere Symbol läuft gerade ab
@@ -551,7 +569,10 @@ function Totems.UpdateCooldowns()
 			elseif spell.extra then
 				running, duration, start, length = itemCooldown(spell)
 				-- geheime Zahlen: ungelesen an die Anzeige, das Symbol bleibt, wie es ist
-				if running == nil and start ~= nil then pcall(icon.cooldown.SetCooldown, icon.cooldown, start, length) end
+				if running == nil and start ~= nil then
+					icon.running = nil
+					pcall(icon.cooldown.SetCooldown, icon.cooldown, start, length)
+				end
 			else
 				running, duration, start, length = cooldownState(spell.id)
 			end
@@ -560,11 +581,16 @@ function Totems.UpdateCooldowns()
 					icon.cooldown:SetCooldownFromDurationObject(duration)
 				elseif running and start then
 					icon.cooldown:SetCooldown(start, length)
-				else
+				elseif icon.running ~= false then
+					icon.resetting = true
 					icon.cooldown:Clear()
+					icon.resetting = nil
 				end
-				icon.icon:SetDesaturated(running and true or false)
-				icon.icon:SetAlpha(running and 0.6 or 1)
+				if icon.running ~= running then
+					icon.icon:SetDesaturated(running and true or false)
+					icon.icon:SetAlpha(running and 0.6 or 1)
+					icon.running = running
+				end
 			end
 		end
 	end
@@ -588,9 +614,27 @@ local function showSample(slot, index)
 	slot:SetAlpha(1)
 end
 
+-- Nur die ältere Schnittstelle liefert Zahlen statt eines selbst laufenden Timers.
+local function tickBar(bar, elapsed)
+	bar.elapsed = bar.elapsed + elapsed
+	if bar.elapsed < 0.1 then return end
+	bar.elapsed = 0
+	local left = bar.endsAt - GetTime()
+	bar:SetValue(math.max(0, left))
+	if left <= 0 then
+		bar:SetScript("OnUpdate", nil)
+		bar.endsAt = nil
+		Totems.Update()
+	end
+end
+
 local function updateSlot(index)
 	local slot = slots[index]
 	if not slot then return end
+	if slot.bar.endsAt then
+		slot.bar:SetScript("OnUpdate", nil)
+		slot.bar.endsAt = nil
+	end
 	if unlocked then return showSample(slot, index) end
 
 	local active, name, start, length, icon, duration = false
@@ -606,7 +650,7 @@ local function updateSlot(index)
 		-- Ältere Schnittstelle mit gewöhnlichen Zahlen
 		local ok, has, totemName, startTime, totalTime, totemIcon = pcall(GetTotemInfo, index)
 		if ok and not isSecret(has) and has and not isSecret(totalTime) and not isSecret(startTime)
-			and type(totalTime) == "number" and totalTime > 0 then
+			and type(totalTime) == "number" and type(startTime) == "number" and totalTime > 0 and startTime + totalTime > GetTime() then
 			active, name, start, length, icon = true, totemName, startTime, totalTime, totemIcon
 		end
 	end
@@ -626,6 +670,10 @@ local function updateSlot(index)
 			slot.cooldown:SetCooldown(start, length)
 			slot.bar:SetMinMaxValues(0, length)
 			slot.bar:SetValue(math.max(0, start + length - GetTime()))
+			if settings.style == "bars" then
+				slot.bar.endsAt, slot.bar.elapsed = start + length, 0
+				slot.bar:SetScript("OnUpdate", tickBar)
+			end
 		end
 		slot.name:SetText(name or "")
 		slot:SetAlpha(1)
@@ -713,10 +761,11 @@ function Totems.IsActive(index)
 		return object ~= nil
 	end
 	if GetTotemInfo then
-		local ok, has, _, _, totalTime = pcall(GetTotemInfo, index)
+		local ok, has, _, start, totalTime = pcall(GetTotemInfo, index)
 		if not ok or isSecret(has) then return nil end
 		if not has then return false end
 		if isSecret(totalTime) or type(totalTime) ~= "number" then return nil end
+		if type(start) == "number" and not isSecret(start) then return totalTime > 0 and start + totalTime > GetTime() end
 		return totalTime > 0
 	end
 	return nil
@@ -745,7 +794,10 @@ end
 
 -- Tastenbelegung oder Aktionsleisten haben sich geändert.
 function Totems.RefreshHotkeys()
-	if frame and settings then layoutCooldowns() end
+	if not frame or not frame:IsShown() or not settings.hotkeys then return end
+	for index, spell in ipairs(cdSpells) do
+		if cdIcons[index] then setHotkey(cdIcons[index], spell) end
+	end
 end
 
 -------------------------------------------------------------------------------
@@ -1028,21 +1080,18 @@ function Totems.Init(db)
 			end
 			if event == "PLAYER_TOTEM_UPDATE" and ns.updateConditions then pcall(ns.updateConditions) end
 			if event == "SPELL_UPDATE_COOLDOWN" or event == "BAG_UPDATE_COOLDOWN" then
-				Totems.UpdateCooldowns()
-			elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" or event == "GET_ITEM_INFO_RECEIVED" then
-				-- Ein Gegenstand ist dazugekommen, verbraucht oder gewechselt: Reihe und Zahlen nachführen.
+				Totems.UpdateCooldowns(event == "BAG_UPDATE_COOLDOWN" and "items" or nil)
+			elseif event == "SPELLS_CHANGED" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" or event == "GET_ITEM_INFO_RECEIVED" then
+				if not settings.cooldowns or not (settings.enabled or unlocked) then return end
+				local itemsOnly = event ~= "SPELLS_CHANGED"
+				if itemsOnly and not settings.cdSpells:find("#", 1, true) then return end
 				if refreshCooldownSpells() then
 					layoutCooldowns()
+					Totems.Update()
 					if ns.RefreshTotemOptions then ns.RefreshTotemOptions() end
+				else
+					Totems.UpdateCooldowns(itemsOnly and "items" or nil)
 				end
-				Totems.UpdateCooldowns()
-			elseif event == "SPELLS_CHANGED" then
-				-- neu gelernt oder verlernt: Die Reihe richtet sich nach dem Zauberbuch.
-				if refreshCooldownSpells() then
-					layoutCooldowns()
-					if ns.RefreshTotemOptions then ns.RefreshTotemOptions() end
-				end
-				Totems.UpdateCooldowns()
 			elseif event == "PLAYER_ENTERING_WORLD" then
 				Totems.Apply() -- beim Start ist das Zauberbuch manchmal noch leer
 			else

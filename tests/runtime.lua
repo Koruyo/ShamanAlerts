@@ -33,6 +33,67 @@ do
 end
 
 local S = ns.Supplies
+-- Equivalent consumables share one stock count. Prices only apply to missing units.
+do
+	local items, weapon, price, need = S.ShoppingItems, S.RaidWeapon, S.AuctionPrice, S.RaidNeed
+	local oldItems, oldAH = C_Item, Auctionator
+	local bag, prices, calls, requested = {}, {}, {}, {12820}
+	C_Item = {
+		GetItemCount = function(id) return bag[id] or 0 end,
+		GetItemNameByID = function(id) return "Sehr langer Gegenstandsname für den Raidabend " .. id end,
+	}
+	S.ShoppingItems = function() return requested end
+	S.RaidWeapon = function() return {} end
+	S.RaidNeed = function() return 5, "timed", 1200, true end
+	S.AuctionPrice = function(id)
+		calls[id] = (calls[id] or 0) + 1
+		return prices[id]
+	end
+	local function check(id, have, cost)
+		calls = {}
+		local entries, _, unpriced, _, evening = S.Shopping()
+		assert(#entries == 1 and entries[1].buy == id, entries[1] and entries[1].buy)
+		assert(entries[1].have == have and entries[1].missing == math.max(0, 5 - have))
+		assert(evening == cost and unpriced == 0)
+		for _, count in pairs(calls) do assert(count == 1) end
+	end
+	bag[12820], bag[246948] = 1, 2
+	prices[12820], prices[246948] = 100, 40
+	check(246948, 3, 80)
+	local quantity, written
+	Auctionator = { API = { v1 = {
+		ConvertToSearchString = function(_, term) quantity = term.quantity; return term.searchString end,
+		CreateShoppingList = function(_, _, terms) written = terms end,
+	} } }
+	assert(S.CreateShoppingList(nil, true) == 1 and quantity == 2 and written[1] == C_Item.GetItemNameByID(246948))
+	local shop = ns.ShowShopping()
+	local row = shop.view.rows[1]
+	assert(row.stock:GetText() == "3/5" and row.name:GetText() == C_Item.GetItemNameByID(246948))
+	assert(shop.view.onlyMissing.label:GetText():find("(1/1)", 1, true))
+	local line, addLine = nil, GameTooltip.AddLine
+	GameTooltip.AddLine = function(_, text) if text:find("2 × ", 1, true) then line = text end end
+	row.scripts.OnEnter(row)
+	assert(line == "2 × " .. S.Coins(40) .. " = " .. S.Coins(80) and S.Coins(40) ~= S.Coins(80))
+	GameTooltip.AddLine = addLine
+	bag[12820] = 3
+	ns.RefreshShopping()
+	assert(row.stock:GetText() == "5/5" and shop.view.onlyMissing.label:GetText():find("(0/1)", 1, true))
+	shop:Hide()
+	check(12820, 5, 0)
+	written = nil
+	assert(S.CreateShoppingList(nil, true) == 0 and not written)
+	requested, bag, prices = {9187}, {[9187] = 4}, {[9187] = 100, [13452] = 30}
+	check(9187, 4, 100)
+	bag[9187] = 0
+	check(13452, 0, 150)
+	bag[9187], prices[9187] = 5, nil
+	check(9187, 5, 0)
+	requested, bag, prices = {12662, 20520}, {[12662] = 2, [20520] = 1}, {[12662] = 1, [20520] = 80}
+	check(20520, 3, 160)
+	S.ShoppingItems, S.RaidWeapon, S.AuctionPrice, S.RaidNeed = items, weapon, price, need
+	C_Item, Auctionator = oldItems, oldAH
+end
+
 S.MarkReady()
 S.settings.sound = false
 local checks, expired = 0, false
@@ -104,4 +165,246 @@ assert(reads["player:HELPFUL"] == 4)
 C_Secrets = {ShouldAurasBeSecret = function() return true end}
 scan()
 assert(reads["player:HELPFUL"] == 4)
-io.write("Supply polling and aura checks passed\n")
+-- Buff bar: hidden timers and weapon buffs must return when they expire.
+assert(loadfile("Buffs.lua"))("ShamanAlerts", ns)
+local B = ns.Buffs
+local tm, reads, combat = 100, 0, false
+GetTime = function() return tm end
+InCombatLockdown = function() return combat end
+C_Secrets = nil
+C_UnitAuras.GetAuraDataByIndex = function(_, index)
+	reads = reads + 1
+	if index == 1 and tm < 510 then
+		return { spellId = 19705, icon = 133943, name = "Food", expirationTime = 510, duration = 1800 }
+	end
+end
+GetInventoryItemLink = function() return "weapon" end
+GetWeaponEnchantInfo = function() return false, nil, nil, nil, true, 60000, nil, 900000 end
+assert(ns.weaponStone(16) == false)
+assert(select(2, ns.weaponStone(17)) == 60)
+GetWeaponEnchantInfo = function() return true, nil, nil, nil, true, 60000, nil, 900000 end
+assert(ns.weaponStone(16) == nil)
+B.Init()
+local barDriver = B.internals.driver()
+local function tick(dt)
+	tm = tm + dt
+	barDriver.scripts.OnUpdate(barDriver, dt)
+end
+B.SetEnabled(false)
+tick(1)
+assert(reads == 2)
+tick(1)
+assert(reads == 2, "disabled bar scanned without an event")
+local stone = true
+ns.weaponStone = function() return stone end
+S.itemCount = function() return 2 end
+local weapon = {key="w16", cat="weapon", hand=16, wanted={3824}, items={3824,12404}}
+local food = {key="food",cat="food",wanted={13932},items={13932,13934}}
+B.Slots = function() return {food, weapon} end
+local barSettings = B.Settings()
+barSettings.onlyMissing = true
+B.SetEnabled(true)
+tick(1)
+assert(#B.internals.shown() == 0 and reads == 4)
+stone = false
+tick(1)
+tick(0.25)
+assert(B.internals.shown()[1] == weapon)
+local button = B.internals.buttons[1]
+B.openFlyout(button)
+assert(B.internals.flyout():IsShown())
+B.Refresh(false)
+B.Update()
+assert(B.internals.flyout():IsShown(), "unchanged layout closed choices")
+tm = 511
+tick(1)
+tick(0.25)
+assert(B.internals.shown()[1] == food and button.plain)
+barSettings.onlyMissing = false
+tm = 100
+B.Refresh()
+B.Update()
+assert(button.timeTone == "white" and not button.plain)
+tm = 260
+tick(1)
+tick(0.25)
+assert(button.timeTone == "gold" and button.plain)
+tm = 480
+tick(1)
+assert(button.timeTone == "red" and B.timeText(0.3) == "1")
+button.SetAttribute = function() error("protected action changed in combat") end
+combat = true
+B.Refresh(false)
+B.Update()
+button.SetAttribute = nil
+io.write("Supply polling, aura and buff bar checks passed\n")
+
+-- Cooldown icons must not inherit state from their previous occupant.
+do
+	local T = ns.Totems
+	local frame = assert(_G["ShamanAlertsTotemBar"])
+	local lookups, reads, learned, texture = 0, 0, true, 123
+	combat = false
+	C_Spell = {
+		GetSpellInfo = function(id)
+			lookups = lookups + 1
+			if learned then return {spellID = id, name = "Test", iconID = texture} end
+		end,
+		GetSpellCooldown = function(id)
+			reads = reads + 1
+			if id == 72 then return {} end
+			return {startTime = 20, duration = 180}
+		end,
+	}
+	local function event(name) frame.scripts.OnEvent(frame, name) end
+	T.settings.enabled, T.settings.cooldowns, T.settings.cdSpells = true, true, "71, 72"
+	T.Apply()
+	local first = T.cdIcons[1]
+	assert(first.running and first.binding == 71)
+	local cleared, alpha, art = 0
+	first.cooldown.Clear = function() cleared = cleared + 1 end
+	first.icon.SetAlpha = function(_, value) alpha = value end
+	first.icon.SetTexture = function(_, value) art = value end
+	T.settings.cdSpells = "72, 71"
+	T.Apply()
+	assert(cleared == 1 and alpha == 1 and first.binding == 72 and not first.running)
+	lookups, reads = 0, 0
+	event("BAG_UPDATE_DELAYED")
+	event("BAG_UPDATE_COOLDOWN")
+	event("GET_ITEM_INFO_RECEIVED")
+	assert(lookups == 0 and reads == 0)
+	first.cooldown.scripts.OnCooldownDone()
+	assert(reads == 1)
+	texture = 456
+	event("SPELLS_CHANGED")
+	assert(art == texture)
+	learned = false
+	event("SPELLS_CHANGED")
+	assert(#T.cdSpells == 0 and not first:IsShown())
+	if T.withTotems == false then assert(not frame:IsShown()) end
+	learned = true
+	event("SPELLS_CHANGED")
+	assert(first:IsShown() and frame:IsShown())
+	T.settings.enabled = false
+	T.Apply()
+	lookups, reads = 0, 0
+	event("SPELL_UPDATE_COOLDOWN")
+	event("SPELLS_CHANGED")
+	assert(reads == 0 and lookups == 0)
+
+	-- Legacy bars should count down without another event and stop at zero.
+	ns.state.class, ns.state.isShaman = "SHAMAN", true
+	T.Init(ns.db)
+	tm = 101
+	GetTotemInfo = function(i) return i == 1, "Fire", 100, 10, 123 end
+	T.settings.enabled, T.settings.style = true, "bars"
+	T.Apply()
+	local bar = T.slots[1].bar
+	local left
+	bar.SetValue = function(_, value) left = value end
+	assert(T.IsActive(1) and bar.scripts.OnUpdate)
+	tm = 105
+	bar.scripts.OnUpdate(bar, 0.2)
+	assert(left == 5)
+	tm = 111
+	bar.scripts.OnUpdate(bar, 0.2)
+	assert(left == 0 and not bar.scripts.OnUpdate and not T.IsActive(1))
+end
+io.write("Cooldown and totem checks passed\n")
+
+-- Only an explicit click may send a request. Recheck both the roster and auras.
+do
+	local members, auras, sent, raid = {}, {}, {}, false
+	ns.currentSpec = function() return "enhancement" end
+	UnitClass = function(unit) return "Test", unit == "player" and "SHAMAN" or members[tonumber(unit:match("%d+"))] end
+	GetNumGroupMembers = function() return #members + (raid and 0 or 1) end
+	IsInRaid = function() return raid end
+	C_ChatInfo = { SendChatMessage = function(msg, channel) sent[#sent+1] = {msg, channel} end }
+	C_UnitAuras.GetAuraDataByIndex = function(_, i)
+		if auras[i] then return { spellId = auras[i], name = "Test" .. auras[i] } end
+	end
+	local function request(i) return _G["ShamanAlertsClassBuffRequest" .. i] end
+	B.Settings().classBuffs = true
+	B.SetEnabled(true)
+	B.Update()
+	assert(not request(1))
+	members = {"PALADIN"}
+	B.Update()
+	local button = request(1)
+	assert(button:IsShown() and button.buff[1] == 20217 and not request(2) and #sent == 0)
+	button.scripts.OnClick(button)
+	button.scripts.OnClick(button)
+	assert(#sent == 1 and sent[1][2] == "PARTY" and button.badge.text == 5)
+	tm = tm + 6
+	auras = {25898}
+	button.scripts.OnClick(button)
+	B.Update()
+	assert(#sent == 1 and not button:IsShown())
+	button.scripts.OnMouseDown(button)
+	members, raid = {"PALADIN","PALADIN","PALADIN","DRUID","MAGE","PRIEST"}, true
+	B.Update()
+	assert(button.buff[1] == 19740 and request(2).buff[1] == 19742 and request(5).buff[1] == 1243)
+	button.scripts.OnClick(button)
+	assert(#sent == 1) -- Different buff under the cursor since mouse-down.
+	button.scripts.OnMouseDown(button)
+	button.scripts.OnClick(button)
+	assert(#sent == 2 and sent[2][2] == "RAID")
+	tm = tm + 6
+	combat = true
+	barDriver.scripts.OnEvent(barDriver,"PLAYER_REGEN_DISABLED")
+	button.scripts.OnClick(button)
+	assert(not button:IsShown() and #sent == 2)
+	combat = false
+	C_Secrets = {ShouldAurasBeSecret = function() return true end}
+	B.Update()
+	assert(not button:IsShown())
+	C_Secrets = nil
+	auras = {20217,25916,25918,21850,23028,21564}
+	B.Update()
+	assert(not button:IsShown())
+	auras = {}
+	local cfg = B.Preferences("enhancement")
+	assert(not cfg.auto and cfg.order == "KMW")
+	members, raid = {"PALADIN"}, false
+	local function aura(...)
+		auras = {...}
+		barDriver.scripts.OnEvent(barDriver, "UNIT_AURA", "player")
+		B.Update()
+	end
+	tm = tm + 65
+	aura()
+	aura(19742)
+	assert(#sent == 2)
+	cfg.auto = true
+	B.ResetRequests()
+	aura(19742) -- no message on enabling
+	assert(#sent == 2)
+	aura()
+	aura(25894)
+	assert(#sent == 3 and sent[3][2] == "PARTY")
+	assert(sent[3][1]:find(B.classSpells.K.label, 1, true) and sent[3][1]:find(B.classSpells.W.label, 1, true))
+	tm = tm + 6
+	aura()
+	aura(19740)
+	assert(#sent == 3)
+	tm = tm + 61
+	aura(19740)
+	assert(#sent == 3)
+	members, raid = {"PALADIN","PALADIN","MAGE"}, true
+	barDriver.scripts.OnEvent(barDriver,"GROUP_ROSTER_UPDATE")
+	aura(25898)
+	aura(25898,19742)
+	assert(#sent == 4 and sent[4][2] == "RAID" and sent[4][1]:find(B.classSpells.M.label,1,true))
+	tm = tm + 61
+	B.SetEnabled(false)
+	cfg.order = "WKM"
+	aura(25898,19742)
+	aura(25898,19740)
+	assert(#sent == 5 and sent[5][1]:find(B.classSpells.W.label,1,true))
+	cfg.auto = false
+	B.SetEnabled(true)
+	B.Settings().classBuffs = false
+	B.Update()
+	assert(not button:IsShown())
+end
+io.write("Class buff request checks passed\n")

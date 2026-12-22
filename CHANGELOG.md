@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.84.0
+- Choose blessing priority and individual class buffs per specialization. Automatic chat requests for a newly received unwanted blessing are off by default, stored separately from profiles and limited to once per minute outside combat.
+- Show missing class buffs on the buff bar when providers are present. Click a question mark outside combat to ask in group chat. Enhancement prefers Kings, Might, then Wisdom.
+- Reset reused cooldown icons when the spell or item changes and refresh newly learned spells. Keep legacy totem bars counting down between events.
+- Bring expired buffs back to the missing-only bar and keep choices open when auras change without moving buttons.
+- Highlight remaining time below five minutes in gold and below one minute in red. Keep main-hand and off-hand enchant checks separate on older clients.
+- Share the food check with the buff scan and skip repeated idle scans when the bar is disabled.
+- Compare raid consumables by the cost of the missing quantity. Count equivalent elixirs and firewater together and reuse price lookups within each refresh.
+- Show stock in a dedicated column, add a missing-item count and show the cost of each missing quantity on hover.
+- Drop items or spells into the alert search, paste links, or combine names and IDs. Use Tab and Shift + Tab to browse results.
+- Match German umlauts and their ae, oe and ue spellings. Reuse picture search terms while typing.
+- Cancel layer drops below the last row of a short column.
+
 ## 2.83.0
 - Keep long layer lists inside the window with pages. Double-click to edit, or Shift-click an arrow to move an alert to the front or back.
 - Enter exact alert sizes (16–1000 px) and opacity (5–100%). Adjust size, opacity and coordinates with the wheel or hold Shift for steps of ten.
