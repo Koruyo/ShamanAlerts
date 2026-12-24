@@ -155,6 +155,17 @@ driver.scripts.OnEvent(driver,"UNIT_SPELLCAST_SUCCEEDED","player","",123)
 assert(S.Check(id))
 tm=tm+5
 assert(not S.Check(id))
+local ready=S.New("Ready",123)
+ready.rules[1].kind="ready"
+ready.view="bar"
+ready.barStyle=S.Meter(ready)
+ready.barStyle.number="text"
+ready.text="{percent}%"
+S.Preview(ready,{1})
+assert(S.preview.fraction==1 and S.preview.text:GetText()=="100%")
+S.Preview(ready,{0})
+assert(S.preview.fraction==0 and S.preview.text:GetText()=="0%")
+S.Preview(nil)
 -- A protected duration is handed to the native Cooldown widget only.
 local hidden={}
 issecretvalue=function(v) return v==hidden end
@@ -228,7 +239,8 @@ assert(S.Data()[1].enabled~=on and editor.draft.enabled~=on)
 click(found[1])
 click(editor.mode)
 assert(editor.simple and #editor.draft.effects>0)
-click(editor.indicators[1])
+assert(not editor.indicators[1]:IsShown() and not editor.templates:IsShown())
+click(editor.advanced)
 assert(not editor.simple and editor.page==1)
 click(editor.mode)
 local box=editor.fields[1].edit
@@ -246,6 +258,22 @@ local original=search("")[1].alert
 ns.SelectAlert(original)
 click(view.studio)
 assert(editor.draft.classic==original.key and not editor.index)
+assert(editor:IsShown() and not view.backToAlert:IsShown())
+click(editor.mode)
+assert(not editor:IsShown() and view.chosen(original) and not S.preview:IsShown())
+click(view.studio)
+editor.switch(3)
+click(editor.cards.bar)
+local pending=editor.draft
+assert(editor.dirty and pending.view=="bar")
+click(editor.mode)
+assert(not editor:IsShown() and view.chosen(original) and not S.preview:IsShown())
+assert(not S.Linked(original,S.Owner()))
+assert(view.studio:GetText():find("*",1,true))
+click(view.studio)
+assert(editor:IsShown() and editor.draft==pending and editor.dirty and not editor.simple)
+click(editor.revert);click(editor.revert)
+click(view.studio)
 local rule=editor.draft.rules[1]
 rule.kind,rule.id="buff",408505
 editor.draft.name="Linked test"
@@ -308,11 +336,14 @@ local editor=S.Open(oldArt)
 assert(editor.draft.view=="original")
 editor.switch(3)
 click(editor.cards.icon)
-assert(editor.draft.view=="icon")
+assert(editor.draft.view=="icon" and editor.ringToggle:IsShown())
 click(editor.cards.original)
+assert(not editor.ringToggle:IsShown() and not editor.toolbar.remove:IsShown())
 editor.fields[11].action()
 click(editor.cards.bar)
 assert(S.preview:IsShown() and S.miniPreview:IsShown() and S.preview.fraction==.6)
+assert(not editor.ringToggle:IsShown() and not editor.graphics:IsShown())
+click(editor.cards.icon)
 click(editor.ringToggle)
 assert(editor.draft.view=="ring" and S.preview.used>0 and S.preview.fraction==.6)
 editor.meter.resize(222,94)
@@ -329,8 +360,16 @@ picker.cancelFunc()
 click(editor.meter.tools[3])
 click(editor.meter.controls[2].button)
 assert(editor.draft.ringStyle.shape=="square")
-click(editor.meter.tools[4])
 click(editor.meter.controls[1].button)
+assert(not editor.meter.controls[2].button:IsShown())
+click(editor.meter.controls[1].button)
+assert(editor.meter.controls[2].button:IsShown())
+click(editor.meter.tools[4])
+assert(not editor.meter.controls[5].edit:IsShown())
+for i=1,4 do click(editor.meter.controls[1].button) end
+assert(editor.meter.controls[5].edit:IsShown())
+click(editor.meter.controls[1].button)
+assert(not editor.meter.controls[5].edit:IsShown())
 click(editor.cards.bar)
 editor.meter.resize(370,28)
 assert(editor.draft.width==370 and editor.draft.barStyle.height==28)
@@ -344,6 +383,10 @@ assert(#editor.draft.layers==1 and S.preview.extras[1]:IsShown())
 click(editor.cards.icon)
 click(editor.ringToggle)
 assert(editor.draft.layers[1].view=="ring")
+local offset=editor.toolbar.x
+offset:SetText("-83")
+offset.scripts.OnTextChanged(offset,true)
+assert(editor.draft.layers[1].x==-83 and S.preview.extras[1].originX==-83)
 if editor.toolbar.add.step then editor.toolbar.add.step() else click(editor.toolbar.add) end
 click(editor.cards.art)
 click(editor.graphics)
@@ -356,12 +399,72 @@ assert(not S.Valid(combined))
 click(editor.toolbar.remove);click(editor.toolbar.remove)
 click(editor.toolbar.remove);click(editor.toolbar.remove)
 assert(#editor.draft.layers==0)
+click(editor.cards.icon)
 click(editor.ringToggle)
 click(editor.ringToggle)
 assert(editor.draft.view=="icon")
 click(editor.cards.original)
 local prior=mael.s.texture
+local tint=assert(editor.fields[15].tint)
+do
+	local blend=assert(editor.fields[12].blend)
+	local rendered
+	local main=S.preview.graphics[1].main
+	local originalBlend=main.SetBlendMode
+	main.SetBlendMode=function(_,mode) rendered=mode end
+	assert(ns.artworkBlend({additive=true},{blend="BLEND"})=="BLEND")
+	assert(ns.artworkBlend({additive=true},nil)=="ADD")
+	assert(ns.artworkBlend({additive=false},nil)=="BLEND")
+	click(blend.buttons.ADD)
+	assert(rendered=="ADD" and mael.s.blendMode=="AUTO")
+	assert(editor.draft.graphics.blendMode=="ADD")
+	local saved=assert(S.Import(assert(S.Export(editor.draft))))
+	assert(saved.graphics.blendMode=="ADD")
+	saved.graphics.blendMode="INVALID"
+	assert(not S.Valid(saved))
+	saved.graphics.blendMode=nil
+	assert(S.Valid(saved) and S.GraphicsDraft(saved).s.blendMode=="AUTO")
+	click(blend.buttons.BLEND)
+	assert(rendered=="BLEND")
+	click(blend.buttons.AUTO)
+	assert(rendered==ns.artworkBlend(mael.s,ns.TEXTURES[prior]))
+	main.SetBlendMode=originalBlend
+end
+assert(not mael.s.recolor and not tint.get().recolor)
+local tex={
+	SetDesaturated=function(self,v) self.gray=v end,
+	SetVertexColor=function(self,...) self.rgba={...} end,
+}
+ns.artworkColor(tex,mael.s,.5)
+assert(not tex.gray and tex.rgba[1]==1 and tex.rgba[4]==.5)
+click(tint.presets.red)
+assert(editor.draft.graphics.recolor and not mael.s.recolor)
+assert(S.preview.drawAlert.s.recolor)
+ns.artworkColor(tex,S.preview.drawAlert.s,.8)
+assert(tex.gray and tex.rgba[2]==S.Palette.red[2] and tex.rgba[4]==.8)
+click(tint.custom)
+picker.swatchFunc()
+assert(editor.draft.graphics.color[2]==.2)
+local exportedColor=assert(S.Import(assert(S.Export(editor.draft))))
+assert(exportedColor.graphics.recolor and exportedColor.graphics.color[2]==.2)
+assert(S.GraphicsDraft(exportedColor).s.recolor)
+assert(S.GraphicsDraft(exportedColor).s.color[2]==.2)
+exportedColor.graphics.recolor="bad"
+assert(not S.Valid(exportedColor))
+exportedColor.graphics.recolor=nil
+assert(S.Valid(exportedColor))
+picker.cancelFunc()
+assert(editor.draft.graphics.color[2]==S.Palette.red[2])
+click(tint.none)
+assert(not editor.draft.graphics.recolor and not S.preview.drawAlert.s.recolor)
+editor.fields[11].action()
 click(editor.graphics)
+click(view.artBlend.buttons.ADD)
+assert(view.graphicTarget.s.blendMode=="ADD" and mael.s.blendMode=="AUTO")
+click(view.artTint.presets.purple)
+assert(view.graphicTarget.s.recolor and not mael.s.recolor)
+click(view.artTint.none)
+assert(not view.graphicTarget.s.recolor)
 assert(view.graphicTarget and view.graphicTarget.s~=mael.s)
 local thumb
 for _,t in ipairs(view.pictureThumbs) do if t.key and t.key~=prior then thumb=t;break end end
@@ -373,6 +476,7 @@ click(editor.art.layout)
 click(view.layoutButton)
 local layout=view.graphicTarget.s.layout
 click(editor.art.apply)
+assert(editor.draft.graphics.blendMode=="ADD")
 assert(not view.graphicTarget and editor.draft.graphics.texture==key and editor.draft.graphics.layout==layout)
 assert(S.Valid(editor.draft))
 assert(S.Import(assert(S.Export(editor.draft))).graphics.texture==key)
@@ -418,6 +522,18 @@ local editor=S.Open(draft)
 assert(editor.draft.classic==original.key)
 click(editor.save)
 local idx=assert(S.Linked(original,S.Owner()))
+click(editor.mode)
+assert(not editor:IsShown() and not view.backToAlert:IsShown())
+assert(view.chosen({studio=idx}) and not S.preview:IsShown())
+local oldSize=original.s.size
+original.s.size=oldSize+1
+click(view.studio)
+assert(editor.draft.size==oldSize+1 and S.NativeCount(editor.draft))
+click(editor.mode)
+original.s.size=oldSize
+click(view.studio)
+assert(editor.draft.size==oldSize)
+assert(editor:IsShown() and editor.index==idx and not editor.simple)
 assert(S.Data()[idx].native and not S.Replaced(original) and S.Allowed(original))
 assert(ns.alertEnabled(original))
 local function equal(a,b)

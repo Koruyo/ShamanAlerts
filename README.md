@@ -116,6 +116,8 @@ German and English were written by the author. The other languages were translat
 
 ## Advanced alerts
 
+The quick tour opens once after the update. Try changing the example stack count, switching between a bar and an icon, or recoloring a picture. Examples leave your alerts untouched. Replay it under **Help & diagnostics** or select **All pages** for the full tour.
+
 Choose **+ New alert** and then **Normal** or **Advanced**. Both appear in the same list. Click an alert to edit it or right-click to enable or disable it. An **A** marks advanced alerts (**E** in German). Search by name, spell ID, item ID or “advanced”.
 
 Click **Advanced** on a regular alert to keep its original settings, including class filters, timers, sounds and placement. Additional AND filters restrict visibility. Edits that switch to independent evaluation require explicit confirmation. **Normal** shows fewer controls while keeping all rules in effect. **Original** restores the saved classic settings after confirmation.
@@ -123,6 +125,8 @@ Click **Advanced** on a regular alert to keep its original settings, including c
 Under **Display**, **Match normal** uses the original artwork, including mirrored sides and stack graphics. **Use original layout** also restores size and position. Conditional effects can still override the appearance.
 
 Use the top-right **Normal** and **Advanced** buttons to switch editors. In Advanced, open **Graphics** to browse the same pictures and layouts as in Normal. **Apply** returns to the draft. **Cancel** discards the gallery edits.
+
+In both editors, **None** keeps the original picture colors. Pick a swatch or click **+** for a custom color. The tint preserves shading, including on multicolored pictures. For artwork, **Auto** keeps the original blend setting, **Normal** preserves dark details, and **Additive** makes the picture glow against the game world. A star beside **Advanced** marks a pending draft for this alert.
 
 Under **Display**, select **Icon** and enable **Cooldown ring**, or choose **Bar**. Adjust the colors, border, icon and text in the live preview. Drag its lower-right handle to resize. Use **+ Layer** to add up to three more displays, such as text below an icon. Each layer has its own X and Y offset from the main alert and shares its triggers. Save the alert to keep the draft.
 

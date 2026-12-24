@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.85.1
+- Choose Auto, Normal or Additive blending for artwork in both editors, including pictures with a preset blend mode.
+- Offer both Firewater items on the Juju Might slot for melee and track their shared buff timer.
+- Introduce Advanced with a six-step interactive tour on the next options visit. Try stacks, colors and layered displays without changing any saved alerts. The full tour remains available under All pages.
+- Simplify the editor by hiding irrelevant controls, labeling comparisons and moving custom image paths behind a button.
+- Return to the same alert with Normal and keep pending advanced edits marked with an asterisk. Hide the redundant Back to alerts link inside the editor.
+- Use the same seven color presets and custom picker in Normal and Advanced. Artwork keeps its original colors by default. Choose None to remove a tint.
+- Update layer offsets while typing. Show trigger names for meters and correct ready-state percentages.
+
 ## 2.85.0
 - Combine up to four display layers on one alert. Add a cooldown ring to an icon, place text over artwork or add a segmented bar.
 - Customize colors, borders, icon shape and placement. Drag the preview handle to resize a bar or ring.

@@ -23,8 +23,47 @@ for _, broken in ipairs({
 	assert(before == profiles.Export() and undo == select(2, profiles.UndoInfo()))
 end
 
--- A right click on another row must update that row and leave the preview alone.
+-- Upgrading users get the quick tour once. Its examples are isolated from real profiles.
+ns.db.tourSeen=true
+ns.db.advancedTourSeen=nil
+local snapshot=profiles.Export()
 ns.ToggleOptions(true)
+do
+	local t=assert(ns.tour)
+	local function click(button) button.scripts.OnClick(button) end
+	assert(ns.db.advancedTourSeen and t.active and t.index==1 and t.count==6)
+	assert(t.example.extras[1]:IsShown() and t.step.example=="intro")
+	assert(t.step.text:find("noch einmal",1,true) or t.step.text:find("again",1,true))
+	click(t.nextButton)
+	assert(t.spot:IsShown() and not t.stage:IsShown())
+	click(t.nextButton)
+	assert(t.step.example=="stacks" and t.example.fraction==.6)
+	click(t.buttons[3]);assert(t.example.fraction==1)
+	click(t.buttons[1]);assert(t.example.fraction==.2)
+	click(t.nextButton)
+	assert(t.example.alert.view=="ring")
+	click(t.buttons[2]);assert(t.example.alert.view=="bar")
+	click(t.buttons[3]);assert(t.example.extras[1]:IsShown())
+	click(t.nextButton)
+	click(t.palette.presets.green)
+	assert(t.palette.get().recolor)
+	click(t.palette.none)
+	assert(not t.palette.get().recolor)
+	click(t.nextButton)
+	assert(t.index==6 and not t.stage:IsShown())
+	click(t.backButton);assert(t.index==5)
+	click(t.nextButton);click(t.nextButton)
+	assert(not t.active and not t.box:IsShown())
+	ns.ToggleOptions(true)
+	assert(not t.active and profiles.Export()==snapshot)
+	ns.StartTour()
+	assert(t.active and t.index==1)
+	click(t.more);assert(t.full and t.count>6)
+	click(t.more);assert(not t.full and t.count==6)
+	click(t.endButton)
+	assert(not t.active and snapshot==profiles.Export())
+end
+-- A right click on another row must update that row and leave the preview alone.
 ns.RefreshOptions(true)
 local rows, pictureSearch, search, window = {}
 for _, f in ipairs(frames) do
@@ -161,7 +200,22 @@ do
 		if f.field == "path" then path = f end
 	end
 	local a = assert(ns.state.moving)
+	local blend=window.view.artBlend.buttons
+	local beforeBlend=ns.scheduleBuild
+	local rebuilds=0
+	ns.scheduleBuild=function(owner) assert(owner==a);rebuilds=rebuilds+1 end
+	for _,mode in ipairs({"ADD","BLEND","AUTO"}) do
+		blend[mode].scripts.OnClick(blend[mode])
+		assert(a.s.blendMode==mode and blend[mode].chosen)
+	end
+	ns.scheduleBuild=beforeBlend
+	assert(rebuilds==3)
 	local original = a.s.color
+	assert(not a.s.recolor)
+	local toggle=window.view.pathToggle
+	assert(not path:IsShown())
+	toggle.scripts.OnClick(toggle)
+	assert(path:IsShown())
 	local picker, oldPicker, schedule = nil, ColorPickerFrame, ns.scheduleBuild
 	local builds = 0
 	ColorPickerFrame = {
@@ -173,13 +227,14 @@ do
 	swatch.scripts.OnClick(swatch)
 	picker.swatchFunc()
 	picker.swatchFunc()
-	assert(builds == 1 and a.s.color[1] == 0.123)
+	assert(builds == 1 and a.s.color[1] == 0.123 and a.s.recolor)
 	picker.cancelFunc()
-	assert(builds == 2 and a.s.color[1] == original[1])
+	assert(builds == 2 and a.s.color[1] == original[1] and not a.s.recolor)
 	picker.swatchFunc()
 	a.s.color = original
 	picker.cancelFunc()
 	assert(a.s.color == original and builds == 3)
+	a.s.recolor=false
 	ns.RefreshOptions, ns.scheduleBuild, ColorPickerFrame = refresh, schedule, oldPicker
 
 	local focus = true

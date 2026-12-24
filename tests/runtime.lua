@@ -185,6 +185,58 @@ assert(select(2, ns.weaponStone(17)) == 60)
 GetWeaponEnchantInfo = function() return true, nil, nil, nil, true, 60000, nil, 900000 end
 assert(ns.weaponStone(16) == nil)
 B.Init()
+do
+	local wanted, counts, scan, manual = B.Wanted, S.itemCount, B.Scan, S.ShoppingManual
+	local items, bag, buffs = {12460}, {}, {}
+	B.Wanted = function() return items end
+	S.itemCount = function(id) return bag[id] or 0 end
+	S.ShoppingManual = function() return false end
+	B.Scan = function() return buffs end
+	local function ap(class)
+		local selected
+		for _,slot in ipairs(B.Slots(class or "SHAMAN")) do
+			if slot.has[12460] or slot.has[12820] or slot.has[246948] then
+				assert(not selected, "duplicate attack power slot")
+				selected=slot
+			end
+		end
+		assert(selected)
+		B.Fill({selected})
+		return selected
+	end
+	bag[12820]=2
+	local slot=ap()
+	assert(slot.state=="missing" and slot.shown==12820 and slot.use==12820 and slot.count==2)
+	assert(not ap("HUNTER").has[12820])
+	bag[12820],bag[246948]=nil,1
+	assert(ap().use==246948)
+	buffs[12820]={expires=tm+800}
+	buffs[246948]=buffs[12820]
+	slot=ap()
+	assert(slot.active==246948 and slot.state=="active" and slot.expires==tm+800)
+	bag[12460]=3
+	slot=ap()
+	assert(slot.use==12460 and slot.active==246948 and slot.has[12820] and slot.has[246948])
+	buffs[12460]={expires=tm+400}
+	assert(ap().active==12460)
+	S.ShoppingManual=function() return true end
+	assert(not ap().has[12820])
+	items={12460,12820,246948}
+	assert(ap().active==12460)
+	-- Exercise the unmodified shopping list and the actual aura scanner, too.
+	B.Wanted,B.Scan=wanted,scan
+	S.ShoppingManual=function() return false end
+	local spec, get = ns.currentSpec,C_UnitAuras.GetAuraDataByIndex
+	ns.currentSpec=function() return "enhancement" end
+	C_UnitAuras.GetAuraDataByIndex=function(_,i)
+		if i==1 then return {spellId=17038,name="Feuerwasser der Winterfelle",expirationTime=tm+720,duration=1200} end
+	end
+	bag={[12820]=2}
+	slot=ap()
+	assert(slot.state=="active" and slot.shown==12820 and slot.expires==tm+720)
+	ns.currentSpec,C_UnitAuras.GetAuraDataByIndex=spec,get
+	S.itemCount,S.ShoppingManual=counts,manual
+end
 local barDriver = B.internals.driver()
 local function tick(dt)
 	tm = tm + dt

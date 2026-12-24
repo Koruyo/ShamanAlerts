@@ -140,13 +140,25 @@ function Buffs.WeaponSlots(class)
 end
 
 -- Die Plätze der Leiste: { key, cat, wanted = { IDs }, items = { IDs zur Wahl, die gewünschten zuerst } }
+-- Firewater supplies melee AP when Juju Might is unavailable. The two
+-- Firewater items share an aura. Neither replaces ranged AP for hunters.
+local JUJU, FIRE, DISTILLED = 12460, 12820, 246948
 function Buffs.Slots(class)
 	local FX = Supplies.RAID_FX
 	local list, byKey = {}, {}
-	for _, id in ipairs(Buffs.Wanted(class)) do
+	local wanted = Buffs.Wanted(class)
+	local juju, fire = false, false
+	for _, id in ipairs(wanted) do
+		if id == JUJU then juju = true end
+		if id == FIRE or id == DISTILLED then fire = true end
+	end
+	local who = class or (UnitClass and select(2, UnitClass("player")))
+	local shared = juju and who ~= "HUNTER" and (fire or not Supplies.ShoppingManual())
+	for _, id in ipairs(wanted) do
 		local fx = FX[id]
 		if fx then
 			local key = slotKey(fx)
+			if shared and (id == FIRE or id == DISTILLED) then key = slotKey(FX[JUJU]) end
 			local slot = byKey[key]
 			if not slot then
 				slot = { key = key, cat = fx.c, wanted = {}, items = {}, has = {}, order = #list + 1 }
@@ -165,6 +177,11 @@ function Buffs.Slots(class)
 			slot.has[id] = true
 			slot.items[#slot.items + 1] = id
 		end
+	end
+	if shared then
+		local slot = byKey[slotKey(FX[JUJU])]
+		offer(slot, FIRE)
+		offer(slot, DISTILLED)
 	end
 	-- dazu, was aus derselben Gruppe in den Taschen liegt, und was einen Platz ohne eigene Gruppe ganz ersetzt
 	for _, id in ipairs(allIDs()) do
@@ -283,6 +300,19 @@ function Buffs.Fill(list)
 			if fed ~= nil then state, expires = fed and "active" or "missing", fedExpires end
 		elseif active then
 			local found = byKey[slot.key]
+			if not found and slot.has and slot.has[JUJU] and slot.has[FIRE] then
+				found = byKey[slotKey(FX[FIRE])]
+			end
+			if found and (found.id == FIRE or found.id == DISTILLED) then
+				-- The aura cannot identify the bottle. Prefer the one carried or requested.
+				local bottle = slot.use
+				if bottle ~= FIRE and bottle ~= DISTILLED then
+					if Supplies.itemCount(FIRE)>0 then bottle=FIRE
+					elseif Supplies.itemCount(DISTILLED)>0 or slot.wanted[1]==DISTILLED then bottle=DISTILLED
+					else bottle=FIRE end
+				end
+				found = { id = bottle, expires = found.expires }
+			end
 			if found then
 				state, item, expires = "active", found.id, found.expires
 			else
@@ -372,6 +402,12 @@ local function slotLines(slot)
 	else
 		lines[#lines + 1] = { L["The game keeps your buffs secret in combat."], 0.8, 0.8, 0.8 }
 		if slot.use then lines[#lines + 1] = { again, 0.8, 0.8, 0.8 } end
+	end
+	if slot.has and slot.has[JUJU] and slot.has[FIRE] then
+		lines[#lines + 1] = { L["Juju Might and Firewater do not stack. Hover to choose."], 0.7, 0.9, 1 }
+	end
+	if slot.use and slot.use ~= slot.shown then
+		lines[#lines + 1] = { L["Next use: %s"]:format(Supplies.ShoppingName(slot.use)), 1, 0.82, 0 }
 	end
 	if slot.count > 0 then lines[#lines + 1] = { (L["(in your bags: %d)"]):format(slot.count), 0.8, 0.8, 0.8 } end
 	return lines

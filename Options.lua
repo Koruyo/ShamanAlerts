@@ -1244,12 +1244,8 @@ local function showZoom(thumb)
 	end
 	local settings = cur()
 	zoomFrame.texture:SetTexture(preset.path)
-	zoomFrame.texture:SetBlendMode(preset.blend or (settings.additive and "ADD" or "BLEND"))
-	if preset.colored then
-		zoomFrame.texture:SetVertexColor(1, 1, 1, 1)
-	else
-		zoomFrame.texture:SetVertexColor(settings.color[1], settings.color[2], settings.color[3], 1)
-	end
+	zoomFrame.texture:SetBlendMode(ns.artworkBlend(settings, preset))
+	ns.artworkColor(zoomFrame.texture,settings,1)
 	-- rechts neben der Miniatur, in den rechten Spalten links davon: So verdeckt sie das Raster am wenigsten
 	zoomFrame:ClearAllPoints()
 	if (thumb.column or 0) >= math.ceil(COLUMNS / 2) then
@@ -1457,7 +1453,6 @@ local function addTextureBrowser(parent, x, y)
 			end
 			button:SetShown(matches > 0)
 		end
-		local color = settings.color
 		for slot, thumb in ipairs(thumbs) do
 			local key = keys[(browser.page - 1) * PER_PAGE + slot]
 			local preset = textureEntry(key)
@@ -1471,12 +1466,8 @@ local function addTextureBrowser(parent, x, y)
 					thumb.texture:SetTexture(preset.path)
 					thumb.loadedPath = preset.path
 				end
-				thumb.texture:SetBlendMode(preset.blend or (settings.additive and "ADD" or "BLEND"))
-				if preset.colored then
-					thumb.texture:SetVertexColor(1, 1, 1, 1) -- die Farben stecken in der Datei
-				else
-					thumb.texture:SetVertexColor(color[1], color[2], color[3], 1)
-				end
+				thumb.texture:SetBlendMode(ns.artworkBlend(settings, preset))
+				ns.artworkColor(thumb.texture,settings,1)
 				thumb.selected:SetShown(settings.texture == key)
 				thumb:Show()
 			else
@@ -1501,6 +1492,132 @@ local function addTextureBrowser(parent, x, y)
 	return view
 end
 
+-- A single control for the normal gallery, the advanced gallery and the display page.
+function view.artColors(parent,x,y)
+	local tr=ns.Studio.L
+	local bar=CreateFrame("Frame",nil,parent)
+	bar:SetSize(226,24)
+	bar:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+	bar.presets={}
+	local function paint(settings)
+		local on=settings.recolor==true
+		local c=settings.color
+		markChosen(bar.none,not on)
+		for key,b in pairs(bar.presets) do
+			local v=ns.Studio.Palette[key]
+			b.edge:SetShown(on and c[1]==v[1] and c[2]==v[2] and c[3]==v[3])
+		end
+		if on then bar.custom.fill:SetColorTexture(c[1],c[2],c[3],1)
+		else bar.custom.fill:SetColorTexture(.15,.16,.18,1) end
+	end
+	function bar:Refresh() paint(self.get()) end
+	local function set(c,on)
+		local s=bar.get()
+		s.color,s.recolor={c[1],c[2],c[3]},on
+		paint(s);bar.update(s)
+	end
+	bar.none=tip(addButton(bar,tr("None","Keine"),59,0,0,function()
+		local s=bar.get()
+		if s.recolor then set(s.color,false) end
+	end),tr("Restore the original picture colors.","Originalfarben der Grafik wiederherstellen."))
+	for i,key in ipairs(ns.Studio.colors) do
+		local c=ns.Studio.Palette[key]
+		local b=CreateFrame("Button",nil,bar)
+		b:SetSize(18,21);b:SetPoint("TOPLEFT",bar,"TOPLEFT",61+19*(i-1),-1)
+		b.edge=b:CreateTexture(nil,"BACKGROUND");b.edge:SetAllPoints();b.edge:SetColorTexture(1,.8,.2,1)
+		local fill=b:CreateTexture(nil,"ARTWORK")
+		fill:SetPoint("TOPLEFT",2,-2);fill:SetPoint("BOTTOMRIGHT",-2,2)
+		fill:SetColorTexture(c[1],c[2],c[3],1)
+		b:SetScript("OnClick",function() set(c,true) end)
+		bar.presets[key]=tip(b,ns.Studio.Title(key))
+	end
+	local custom=addButton(bar,"",30,196,0,function()
+		if not ColorPickerFrame or not ColorPickerFrame.SetupColorPickerAndShow then
+			ns.msg(tr("Color picker unavailable","Farbauswahl nicht verfügbar"));return
+		end
+		local get=bar.get
+		local settings=get()
+		if bar.begin then bar.begin() end
+		local old,on=settings.color,settings.recolor
+		local current=old
+		local function apply(r,g,b,enabled,cancel)
+			if get~=bar.get or not bar:IsVisible() or get()~=settings or current~=settings.color then return end
+			if enabled==settings.recolor and current[1]==r and current[2]==g and current[3]==b then return end
+			current={r,g,b}
+			settings.color,settings.recolor=current,enabled
+			paint(settings);bar.update(settings,cancel)
+		end
+		ColorPickerFrame:SetupColorPickerAndShow({r=old[1],g=old[2],b=old[3],hasOpacity=false,
+			swatchFunc=function() local r,g,b=ColorPickerFrame:GetColorRGB();apply(r,g,b,true) end,
+			cancelFunc=function() apply(old[1],old[2],old[3],on,true) end})
+	end)
+	bar.custom=tip(custom,tr("Choose a custom color","Eigene Farbe wählen"))
+	custom.fill=custom:CreateTexture(nil,"OVERLAY")
+	custom.fill:SetPoint("TOPLEFT",4,-4);custom.fill:SetPoint("BOTTOMRIGHT",-4,4)
+	local plus=custom:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+	plus:SetPoint("CENTER");plus:SetText("+");plus:SetShadowOffset(1,-1)
+	return bar
+end
+
+function view.blendRow(parent,x,y)
+	local tr=ns.Studio.L
+	local row=CreateFrame("Frame",nil,parent)
+	row:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+	row:SetSize(226,22)
+	row.buttons={}
+	local function mode()
+		local value=row.get().blendMode
+		return (value=="BLEND" or value=="ADD") and value or "AUTO"
+	end
+	function row:Refresh()
+		local current=mode()
+		for value,button in pairs(self.buttons) do markChosen(button,value==current) end
+	end
+	local function option(value,label,left,width,help)
+		row.buttons[value]=tip(addButton(row,label,width,left,0,function()
+			if value==mode() then return end
+			local settings=row.get()
+			settings.blendMode=value
+			row:Refresh()
+			row.update(settings)
+		end),help)
+	end
+	option("AUTO","Auto",0,58,tr("Use the picture's default or the previous glow setting.","Übernimmt die Bildvorgabe oder die bisherige Leuchteinstellung."))
+	option("BLEND","Normal",61,76,tr("Keep the picture's opacity and dark details.","Behält die Deckkraft und dunkle Bilddetails bei."))
+	option("ADD",tr("Additive","Additiv"),140,86,tr("Brighten the scene behind the picture. Dark areas fade out.","Hellt den Hintergrund auf. Dunkle Bildbereiche verschwinden."))
+	return row
+end
+
+function view.galleryBlend(look)
+	local row=view.blendRow(look,62,-233)
+	row.get=cur
+	row.update=function()
+		changed()
+		ns.RefreshOptions()
+		if zoomFrame and zoomFrame:IsShown() and zoomFrame.owner then showZoom(zoomFrame.owner) end
+	end
+	view.artBlend=row
+	widgets[#widgets+1]=row
+	return row
+end
+
+function view.galleryColors(look)
+	view.artTint=view.artColors(look,62,-206)
+	view.artTint.get=cur
+	view.artTint.custom.colorField="color"
+	view.artTint.update=function(settings)
+		for _,thumb in ipairs(view.pictureThumbs) do
+			if thumb.key then ns.artworkColor(thumb.texture,settings,1) end
+		end
+		if zoomFrame and zoomFrame:IsShown() and zoomFrame.owner then showZoom(zoomFrame.owner) end
+		if view.graphicTarget then changed();return end
+		if ns.state.moving==selected then ns.applyPreview(selected) end
+		ns.scheduleBuild(selected)
+	end
+	widgets[#widgets+1]=view.artTint
+	return view.artTint
+end
+
 local function openColorPicker(field, swatch)
 	if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then
 		return ns.msg(L["This client has no color picker. Use /sha set %s color 115 204 255."], selected.key)
@@ -1518,15 +1635,7 @@ local function openColorPicker(field, swatch)
 		settings[field] = color
 		if draft or selected == alert and activePage == "alerts" and activeTab == "look" and frame:IsShown() then
 			swatch:Refresh()
-			if field == "iconBorderColor" then
-				view.iconSample:Refresh()
-			else
-				for _, thumb in ipairs(view.pictureThumbs) do
-					local preset = textureEntry(thumb.key)
-					if preset and not preset.colored then thumb.texture:SetVertexColor(r, g, b, 1) end
-				end
-				if zoomFrame and zoomFrame:IsShown() and zoomFrame.owner then showZoom(zoomFrame.owner) end
-			end
+			view.iconSample:Refresh()
 		end
 		if draft then changed();return end
 		if ns.state.moving == alert then ns.applyPreview(alert) end
@@ -1759,7 +1868,9 @@ local function showPage(key)
 	end
 	if activePage=="alerts" and selected and frame:IsShown() then
 		local linked=ns.Studio.Linked(selected,"SHAMAN")
-		if linked and not ns.Studio.Locked() then ns.Studio.Open(nil,linked);return end
+		local saved=linked and ns.Studio.Data()[linked]
+		local normal=view.normalAlert==selected and saved and saved.native and not saved.graphics
+		if linked and not normal and not ns.Studio.Locked() then ns.Studio.Open(nil,linked);return end
 	end
 	local page = pages[activePage]
 	-- Beim Klassenwechsel bleibt die Seite sichtbar, OnShow läuft dann nicht erneut.
@@ -1870,7 +1981,9 @@ function view.chosen(alert)
 		if w.index then return alert.studio==w.index end
 		return w.draft and w.draft.classic==alert.key
 	end
-	return activePage=="alerts" and alert==selected
+	if activePage~="alerts" then return false end
+	if alert.studio then return selected~=nil and view.normalAlert==selected and alert.studio==ns.Studio.Linked(selected,"SHAMAN") end
+	return alert==selected
 end
 
 local function sidebarEntries()
@@ -1911,8 +2024,9 @@ function view.revealSelection()
 	return false
 end
 
-local function selectAlert(alert)
-	if alert and not alert.studio then
+local function selectAlert(alert,normal)
+	view.normalAlert=normal==true and alert or nil
+	if alert and not alert.studio and not view.normalAlert then
 		local linked=ns.Studio.Linked(alert,"SHAMAN")
 		if linked then ns.Studio.Open(nil,linked);return end
 	end
@@ -1925,7 +2039,7 @@ local function selectAlert(alert)
 	if view.search then view.search:ClearFocus() end
 	selected = alert or ns.alerts[1]
 	activePage = "alerts"
-	view.revealSelection()
+	if not view.revealSelection() and view.normalAlert then view.resetSearch();view.revealSelection() end
 	if frame and frame:IsShown() then
 		showPage()
 	else
@@ -2025,7 +2139,7 @@ local function refreshSidebar()
 	end
 	view.emptyList:SetShown(#list == 0)
 	view.clearEmpty:SetShown(#list == 0 and (view.query ~= "" or view.enabledOnly ~= nil))
-	local back = activePage ~= "alerts" and selected ~= nil
+	local back = activePage ~= "alerts" and activePage ~= "studio" and selected ~= nil
 	view.pagesHeading:SetShown(not back)
 	view.backToAlert:SetShown(back)
 	if back then view.backToAlert.tipBody = selected.def.title end
@@ -2121,7 +2235,90 @@ function tour.steps()
 	return list
 end
 
+-- The quick tour uses disposable examples. It never opens a saved alert for editing.
+function tour.quickSteps()
+	local tr=ns.Studio.L
+	local y=LIST_TOP-MAX_ROWS*ROW_H
+	return {
+		{title=tr("New: Advanced mode","Neu: Erweitert"),example="intro",
+			text=(tour.returning and tr("You’re seeing the tour again because Advanced mode is new. ","Du siehst die Tour noch einmal, weil der Modus „Erweitert“ neu ist. ") or "")
+				..tr("Try combining icons, bars and text in one alert. Your alerts stay unchanged.",
+					"Probiere aus, wie du Symbol, Balken und Text kombinierst. Deine Alarme bleiben unverändert.")},
+		{title=tr("Create an alert","Alarm anlegen"),rect={SIDE_X-3,y+3,SIDE_W-76,28},
+			text=tr("Use + New alert for a new spell. Choose Normal for a single reminder or Advanced for more rules. To edit an existing alert, click its name on the left.",
+				"Unter „+ Neuer Alarm“ wählst du Normal für einen einfachen Hinweis oder Erweitert für mehrere Regeln. Einen vorhandenen Alarm öffnest du links mit einem Klick auf den Namen.")},
+		{title=tr("When to alert","Wann erscheint er?"),example="stacks",
+			text=tr("In Triggers, choose stacks. In this example the bar turns red at five stacks. Click 1, 3 or 5 to try it.",
+				"Wähle unter Auslöser die Stapel. Hier färbt eine Bedingung den Balken bei fünf Stapeln rot. Klicke zum Testen auf 1, 3 oder 5.")},
+		{title=tr("Choose a display","Anzeige auswählen"),example="style",
+			text=tr("Try the buttons below. Under Display, choose Icon for a cooldown ring. Use + Layer to combine an icon and a bar.",
+				"Probiere unten die Anzeigen aus. Den Cooldown-Kreis findest du unter Anzeige bei Symbol. Mit „+ Ebene“ kombinierst du Symbol und Balken.")},
+		{title=tr("Try a color","Farbe ausprobieren"),example="tint",
+			text=tr("In Graphics, click a swatch or + for a custom color. None restores the original colors. Try it on this picture.",
+				"Klicke unter Grafik auf eine Farbe oder auf „+“ für die freie Auswahl. „Keine“ zeigt die Originalfarben. Probiere es am Bild aus.")},
+		{title=tr("Test and save","Testen und speichern"),
+			text=tr("Use Test to preview different values. In Advanced, click Save to keep your changes. Switch back with Normal at the top right. A star beside Advanced means you have an unsaved draft.",
+				"Probiere unter Test verschiedene Werte aus. Klicke in Erweitert auf Speichern. Oben rechts kommst du mit Normal zurück. Ein Stern bei Erweitert zeigt einen ungespeicherten Entwurf an.")}
+	}
+end
+
+function tour.buildExamples()
+	local tr=ns.Studio.L
+	local stage=CreateFrame("Frame",nil,tour.box)
+	tour.stage=stage
+	stage:SetPoint("BOTTOM",tour.box,"BOTTOM",0,46)
+	stage:SetSize(356,126)
+	local canvas=CreateFrame("Frame",nil,stage)
+	canvas:SetSize(356,90)
+	canvas:SetPoint("TOP",stage,"TOP")
+	skin.fill(canvas,"BACKGROUND",.02,.04,.06,.96)
+	local picture=canvas:CreateTexture(nil,"ARTWORK")
+	picture:SetSize(82,82);picture:SetPoint("CENTER")
+	local art=ns.TEXTURES.wow_maelstrom_bolt or ns.TEXTURES.art_spark
+	picture:SetTexture(art and art.path or "Interface\\Icons\\Spell_Nature_Lightning")
+	local palette=view.artColors(stage,65,-99)
+	tour.palette=palette
+	palette.update=function(s) ns.artworkColor(picture,s,1) end
+	local buttons={}
+	tour.buttons=buttons
+	local function choose(i)
+		local stacks=tour.step.example=="stacks"
+		for j,b in ipairs(buttons) do markChosen(b,i==j) end
+		local kind=stacks and "bar" or ({"ring","bar","combo"})[i]
+		tour.example=ns.Studio.Example(canvas,kind,stacks and ({1,3,5})[i] or 3)
+	end
+	for i=1,3 do
+		buttons[i]=addButton(stage,"",112,(i-1)*122,-100,function() choose(i) end)
+	end
+	tour.showExample=function(kind)
+		local tint=kind=="tint"
+		picture:SetShown(tint);palette:SetShown(tint)
+		if tour.example then tour.example:Hide() end
+		for i,b in ipairs(buttons) do
+			b:SetShown(kind=="stacks" or kind=="style")
+			b:SetText(kind=="stacks" and tostring(({1,3,5})[i]) or ({tr("Icon + ring","Symbol + Kreis"),tr("Bar","Balken"),tr("Both","Beides")})[i])
+		end
+		if tint then
+			local settings={color={1,1,1},recolor=false}
+			palette.get=function() return settings end
+			palette:Refresh();palette.update(settings)
+		elseif kind then choose(kind=="intro" and 3 or kind=="stacks" and 2 or 1) end
+	end
+end
+
+function tour.welcome()
+	if not ns.db or ns.db.advancedTourSeen==true then return end
+	tour.full=false
+	tour.returning=ns.db.tourSeen==true
+	tour.show(1)
+	ns.db.advancedTourSeen=true
+	ns.db.tourSeen=true
+	if ns.MarkNewsSeen then ns.MarkNewsSeen() end
+end
+
 function tour.stop()
+	tour.full=false
+	tour.returning=false
 	tour.active = false
 	if tour.box then
 		tour.box:Hide()
@@ -2148,7 +2345,14 @@ function tour.build()
 	skin.edge(box, accentR, accentG, accentB, 0.9)
 	box:Hide()
 	tour.box = box
-	tour.title = addText(box, "", skin.font("GameFontNormalLarge"), 12, -10)
+	tour.title = addText(box, "", skin.font("GameFontNormalLarge"), 12, -10, 224)
+	tour.title:SetWordWrap(false)
+	tour.more=addButton(box,ns.Studio.L("All pages","Alle Seiten"),200,0,0,function()
+		tour.full=not tour.full
+		tour.show(1)
+	end)
+	tour.more:ClearAllPoints()
+	tour.more:SetPoint("BOTTOM",box,"BOTTOM",0,46)
 	tour.counter = box:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
 	tour.counter:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -14)
 	tour.body = addText(box, "", skin.font("GameFontHighlight"), 12, -38, tour.WIDTH - 24)
@@ -2169,7 +2373,7 @@ end
 function tour.show(index)
 	if not frame then return end
 	local steps = {}
-	for _, step in ipairs(tour.steps()) do
+	for _, step in ipairs(tour.full and tour.steps() or tour.quickSteps()) do
 		if not step.when or step.when() then steps[#steps + 1] = step end
 	end
 	tour.build()
@@ -2183,7 +2387,17 @@ function tour.show(index)
 	if tour.backButton.SetEnabled then tour.backButton:SetEnabled(index > 1) end
 	tour.nextButton:SetText(index == #steps and L["Done"] or L["Next"])
 	local height = tour.body.GetStringHeight and tour.body:GetStringHeight()
-	tour.box:SetHeight(((type(height) == "number" and height > 0) and height or 90) + 88)
+	local more=index==1 or index==#steps
+	tour.more:SetShown(more)
+	tour.more:SetText(tour.full and ns.Studio.L("Quick tour","Kurztour") or ns.Studio.L("All pages","Alle Seiten"))
+	if step.example and not tour.stage then tour.buildExamples() end
+	if tour.stage then
+		tour.stage:SetShown(step.example~=nil)
+		tour.stage:ClearAllPoints()
+		tour.stage:SetPoint("BOTTOM",tour.box,"BOTTOM",0,step.example=="intro" and 42 or 46)
+		tour.showExample(step.example)
+	end
+	tour.box:SetHeight(((type(height) == "number" and height > 0) and height or 90) + 88 + (more and 29 or 0) + (step.example=="intro" and 93 or step.example and 126 or 0))
 	tour.box:ClearAllPoints()
 	if step.rect then
 		local x, y, width, tall = step.rect[1], step.rect[2], step.rect[3], step.rect[4]
@@ -2207,7 +2421,7 @@ end
 function tour.start()
 	if not ns.db then return end
 	if not (frame and frame:IsShown()) then ns.ToggleOptions(true) end
-	if frame then tour.show(1) end
+	if frame then tour.full=false;tour.returning=false;tour.show(1) end
 end
 ns.tour = tour
 ns.StartTour = tour.start
@@ -2854,7 +3068,7 @@ local function createFrame()
 	pages.create = create
 	local tr = ns.Studio.L
 	addText(create,L["+ New alert"],skin.font("GameFontNormalLarge"),14,-20)
-	addText(create,tr("Choose an editor. Both save to the same alert list.","Wähle einen Editor. Beide speichern in derselben Alarmliste."),nil,14,-53,690)
+	addText(create,tr("Start with Normal. You can switch editors at any time.","Starte mit Normal. Du kannst jederzeit zu Erweitert wechseln."),nil,14,-53,690)
 	local function card(x,label,description,action)
 		local panel=CreateFrame("Frame",nil,create)
 		panel:SetPoint("TOPLEFT",create,"TOPLEFT",x,-94)
@@ -2865,8 +3079,8 @@ local function createFrame()
 		addText(panel,description,nil,18,-55,306)
 		return addButton(panel,label,308,18,-156,action)
 	end
-	create.simple = card(14,tr("Normal","Normal"),tr("One spell or effect. Choose an active buff, a missing debuff, stacks or a ready spell and adjust its appearance.","Ein Zauber oder Effekt. Wähle einen aktiven Buff, einen fehlenden Debuff, Stapel oder einen bereiten Zauber und passe die Anzeige an."),function() ns.commands.new("") end)
-	create.advanced = card(376,tr("Advanced","Erweitert"),tr("Combine several triggers, change colors and icons with conditions, or group alerts. Test before saving.","Kombiniere Auslöser, ändere Farben und Symbole je nach Bedingung oder gruppiere Alarme. Teste vor dem Speichern."),function()
+	create.simple = card(14,tr("Normal","Normal"),tr("Track one spell. For example, show an icon when a buff is missing.","Überwache einen Zauber. Zeige zum Beispiel ein Symbol, wenn ein Buff fehlt."),function() ns.commands.new("") end)
+	create.advanced = card(376,tr("Advanced","Erweitert"),tr("Combine rules and displays. For example, show a bar that turns red at five stacks.","Kombiniere Regeln und Anzeigen. Zeige zum Beispiel einen Balken, der bei fünf Stapeln rot wird."),function()
 		local a=ns.Studio.New()
 		a.class="SHAMAN"
 		ns.Studio.Open(a)
@@ -2903,8 +3117,18 @@ local function createFrame()
 	view.infoHint:SetAllPoints(view.infoLabel)
 	view.infoHint:EnableMouse(true)
 	tip(addCheck(page, L["Enabled"], 418, -6,
-		function() return cur().enabled end,
+		function()
+			local i=selected and view.normalAlert==selected and ns.Studio.Linked(selected,"SHAMAN")
+			if i then return ns.Studio.Data()[i].enabled end
+			return cur().enabled
+		end,
 		function(value)
+			local i=selected and view.normalAlert==selected and ns.Studio.Linked(selected,"SHAMAN")
+			if i then
+				if ns.Studio.Data()[i].enabled~=value then ns.Studio.Toggle(i) end
+				ns.RefreshOptions()
+				return
+			end
 			cur().enabled = value
 			ns.updateEngineSounds()
 			changed()
@@ -3013,21 +3237,16 @@ local function createFrame()
 	for _, region in ipairs(browserView.regions) do inTextureGroup(region) end
 
 	inTextureGroup(addText(look, L["Color:"], nil, 0, -212))
-	inTextureGroup(tip(addSwatch(look, 44, -207, "color", "color"), L["Tints single-colored pictures. Colorful pictures keep their colors."], L["Color"]))
-	inTextureGroup(addButton(look, L["White"], 54, 74, -207, function()
-		cur().color = { 1, 1, 1 }
-		ns.RefreshOptions()
-		changed()
-	end))
-	inTextureGroup(tip(addCheck(look, L["Glowing (additive)"], 0, -234,
-		function() return cur().additive end,
-		function(value)
-			cur().additive = value
-			ns.RefreshOptions()
-			changed()
-		end), L["The picture brightens the game behind it instead of covering it. Dark parts of the picture become transparent."]))
+	inTextureGroup(view.galleryColors(look))
+	inTextureGroup(addText(look,"Blend",nil,0,-238))
+	inTextureGroup(view.galleryBlend(look))
 
-	inTextureGroup(addText(look, L["Custom path (Enter applies):"], nil, 0, -268))
+	view.pathToggle=inTextureGroup(addButton(look,"",292,0,-260,function()
+		view.pathOwner=cur()
+		view.pathOpen=not view.pathOpen
+		ns.RefreshOptions()
+		if view.pathOpen then view.pathBox:SetFocus() else view.pathBox:ClearFocus() end
+	end))
 	local pathBox = inTextureGroup(addEditBox(look, 284, 0, -284, function(_, text)
 		if text == "" then return end
 		cur().texture = ns.TEXTURES[text:lower()] and text:lower() or text
@@ -3035,6 +3254,7 @@ local function createFrame()
 		changed()
 	end))
 	pathBox.field = "path"
+	view.pathBox=pathBox
 	view.bindEdit(pathBox, function(s) return not ns.TEXTURES[s.texture] and s.texture end)
 	widgets[#widgets + 1] = pathBox
 
@@ -3046,7 +3266,7 @@ local function createFrame()
 		return region
 	end
 	inIconGroup(addText(look,
-		L["Shows the icon of the spell: square, slightly zoomed in, with a thin border, as in EllesmereUI. Size, opacity and layout apply as for a texture."],
+		ns.Studio.L("Uses the spell icon automatically. Choose a different spell below if needed.","Das Symbol des Zaubers wird automatisch verwendet. Bei Bedarf kannst du es unten ändern."),
 		skin.font("GameFontDisableSmall"), 320, -26, BROWSER_W))
 	local sample = CreateFrame("Frame", nil, look)
 	view.iconSample = sample
@@ -3120,6 +3340,12 @@ local function createFrame()
 		local icon = cur().display == "icon"
 		for _, region in ipairs(textureGroup) do region:SetShown(not icon) end
 		for _, region in ipairs(iconGroup) do region:SetShown(icon) end
+		if view.pathOwner~=cur() then
+			view.pathOwner=cur()
+			view.pathOpen=not ns.TEXTURES[cur().texture]
+		end
+		view.pathToggle:SetText(view.pathOpen and L["Custom path (Enter applies):"] or ns.Studio.L("+ Use a custom image path","+ Eigenen Bildpfad verwenden"))
+		view.pathBox:SetShown(not icon and view.pathOpen)
 		if icon then
 			for _, thumb in ipairs(browserView.thumbs) do thumb:Hide() end
 			browserView.empty:Hide()
@@ -5105,6 +5331,7 @@ local function createFrame()
 	window:SetScript("OnShow", function(self)
 		self:Raise()
 		showPage()
+		tour.welcome()
 	end)
 	window:SetScript("OnHide", function()
 		if view.quick then view.quick:Hide() end
@@ -5136,6 +5363,14 @@ function ns.RefreshOptions(relocate)
 	if view.graphicTarget then view.refreshArt(relocate);return end
 	if activePage=="studio" or activePage=="create" then return end
 	local kind = selected.def.kind
+	if view.studio then
+		local w=pages.studio
+		local pending=w and w.dirty and w.draft and w.draft.classic==selected.key and w.draft.class==ns.StudioUI.class()
+		local tr=ns.Studio.L
+		view.studio:SetText(tr("Advanced","Erweitert")..(pending and " |cffffcc66*|r" or ""))
+		view.studio.tipBody=pending and tr("Resume your unsaved draft.","Ungespeicherten Entwurf weiterbearbeiten.")
+			or tr("Edit advanced rules. The original remains available after saving.","Erweiterte Regeln bearbeiten. Die ursprünglichen Einstellungen bleiben wiederherstellbar.")
+	end
 	view.title:SetText(selected.def.title)
 	view.kind:SetText(ns.KIND_NAMES[kind] or "")
 	-- Die 2.77 ergänzten Alarme bekommen ihren Satz aus ihrer Art und dem Namen ihres Zaubers.
@@ -5200,13 +5435,8 @@ function ns.ToggleOptions(forceShow)
 	if forceShow or not frame:IsShown() then
 		if forceShow then activePage = "alerts" end
 		if frame:IsShown() then showPage() else frame:Show() end
-		-- Beim allerersten Öffnen stellt sich die Tour vor; ein Klick beendet sie.
-		if ns.db.tourSeen == false then
-			ns.db.tourSeen = true
-			-- wer das Fenster zum ersten Mal sieht, bekommt die Tour, nicht die Neuigkeiten
-			if ns.MarkNewsSeen then ns.MarkNewsSeen() end
-			tour.show(1)
-		elseif ns.NewsPending and ns.NewsPending() then
+		tour.welcome()
+		if not tour.active and ns.NewsPending and ns.NewsPending() then
 			-- 2.79.13: beim ersten Öffnen nach einem Update kurz sagen, was es Neues gibt
 			ns.ShowNews()
 		end
@@ -6107,7 +6337,10 @@ do
 		panel:Show()
 		view.refreshArt(true)
 	end
-	ns.StudioUI = { openArt=view.openArt,closeArt=view.closeArt,refreshArt=view.refreshArt,text = addText, button = addButton, edit = addEditBox, dropdown = addDropdown, mark = markChosen,
+	ns.StudioUI = { tip=tip,artColors=view.artColors,blendRow=view.blendRow, normal=function(alert)
+			ns.Studio.Preview(nil)
+			selectAlert(alert,true)
+		end, openArt=view.openArt,closeArt=view.closeArt,refreshArt=view.refreshArt,text = addText, button = addButton, edit = addEditBox, dropdown = addDropdown, mark = markChosen,
 		class = function() return "SHAMAN" end,
 		window = function(name)
 			if not frame then
@@ -6123,6 +6356,7 @@ do
 		end,
 		open = function()
 			if frame.mini then frame.mini:Hide() end
+			view.normalAlert=nil
 			activePage="studio"
 			if not frame:IsShown() then frame:Show() end
 			showPage("studio")

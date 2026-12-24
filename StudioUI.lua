@@ -98,8 +98,11 @@ local function build()
 	local simple=false
 	local inherited
 	w.mode=btn("Normal",510,8,108,function()
-		if inherited and not dirty and not index and ns.alerts[A.classic] then
-			ns.SelectAlert(ns.alerts[A.classic])
+		local original=A.classic and ns.alerts[A.classic]
+		local saved=index and S.Data()[index]
+		if original and A.class==U.class() and (not index or saved and saved.native and not saved.graphics) then
+			confirm=nil
+			U.normal(original)
 			return
 		end
 		if simple then return end
@@ -143,7 +146,7 @@ local function build()
 		end
 	end
 	local pages={ L("Triggers","Auslöser"),L("Conditions","Bedingungen"),L("Display","Anzeige"),"Layout",
-		L("Load","Laden"),L("Actions","Aktionen"),"Test",L("Share","Teilen") }
+		L("Filters","Filter"),L("Actions","Aktionen"),"Test",L("Share","Teilen") }
 	local function switch(i)
 		if confirm then tell(dirty and L("Unsaved changes","Ungespeicherte Änderungen") or "") end
 		page=i; confirm=nil; simple=false
@@ -154,6 +157,16 @@ local function build()
 		tabs[i]=btn(label,2+(i-1)*93,105,90,function() switch(i) end)
 	end
 	w.advanced=btn(L("Advanced","Erweitert"),624,8,116,function() if simple then switch(page) end end)
+	for i,help in ipairs({
+		L("When should this alert appear?","Wann soll der Alarm erscheinen?"),
+		L("Change color or sound when a rule matches.","Ändere Farbe oder Ton, wenn eine Regel zutrifft."),
+		L("Choose a picture, icon, bar or text. Combine them with + Layer.","Wähle Grafik, Symbol, Balken oder Text. Mit + Ebene kannst du sie kombinieren."),
+		L("Move the alert or group it with others.","Verschiebe den Alarm oder gruppiere ihn mit anderen."),
+		L("Limit the alert to certain zones, groups or equipment.","Beschränke den Alarm auf bestimmte Gebiete, Gruppen oder Ausrüstung."),
+		L("Choose sounds and messages.","Wähle Töne und Nachrichten."),
+		L("Try different values without changing your rules.","Probiere Werte aus, ohne die Regeln zu ändern."),
+		L("Import or export one alert.","Importiere oder exportiere einen Alarm."),
+	}) do U.tip(tabs[i],help) end
 	local function history(redo)
 		if discard("history") and S.Undo(redo) then
 			local i=index or 1
@@ -330,6 +343,11 @@ local function build()
 		choices(b,list(total),current,function(i) fn(i);refresh() end,describeRow)
 		b:Show(); b.dropdown:Show()
 	end
+	local comparisons={
+		[">="]=L("At least","Mindestens"),["<="]=L("At most","Höchstens"),["="]=L("Equal to","Genau"),
+		[">"]=L("More than","Mehr als"),["<"]=L("Less than","Weniger als"),["!="]=L("Not equal to","Ungleich"),
+	}
+	local function comparison(op) return comparisons[op].."  ("..op..")" end
 	local function triggerPage()
 		local r=A.rules[rule]
 		navigate(4,L("Trigger","Auslöser").."  "..rule.." / "..#A.rules,rule,#A.rules,function(i) rule=i end,describe)
@@ -353,7 +371,7 @@ local function build()
 			rule=math.min(rule,#A.rules);changed();refresh()
 		end)
 		fields[5].button:SetEnabled(#A.rules<12)
-		fields[6].button:SetEnabled(#A.rules>1)
+		fields[6].button:SetShown(#A.rules>1)
 		pick(7,L("Type","Typ"),r,"kind",S.types,nil,function(k,old)
 			if old==k then return end
 			r.mine=false
@@ -395,8 +413,10 @@ local function build()
 			range=true,cast=true,interrupt=true,boss=true,exists=true,cdmBuff=true}
 		if units[k] then pick(9,L("Unit","Einheit"),r,"unit",S.units) end
 		if r.join~="data" then
-			pick(10,L("Compare","Vergleich"),r,"op",S.ops)
-			entry(11,L("Value","Wert"),r,"value")
+			pick(10,L("Compare","Vergleich"),r,"op",S.ops,comparison)
+			local unitLabel=k=="stacks" and L("Stacks","Stapel") or (k=="health" or k=="mana") and L("Percent","Prozent")
+				or (k=="item" or k=="time" or k=="debuffTime" or k=="cooldown" or k=="cdm") and L("Seconds","Sekunden")
+			entry(11,unitLabel or L("Value","Wert"),r,"value")
 		end
 		if rule>1 then pick(12,L("Join","Verknüpfung"),r,"join",{"and","or","data"}) end
 		if k=="event" then
@@ -405,7 +425,7 @@ local function build()
 		elseif k=="buff" or k=="debuff" or k=="time" or k=="debuffTime" or k=="stacks" or k=="cdmBuff" then
 			toggle(13,L("Only mine","Nur eigene"),r,"mine")
 		end
-		pick(15,L("Display source","Datenquelle"),A,"source",list(#A.rules),describe)
+		if #A.rules>1 then pick(15,L("Display source","Datenquelle"),A,"source",list(#A.rules),describe) end
 		if r.join=="data" then
 			note:SetText(L("Value only supplies a condition or display without affecting visibility.","Nur Daten liefert Werte für Bedingungen und Anzeige. Die Sichtbarkeit bleibt unabhängig davon."))
 		elseif k=="item" or k=="cooldown" or k=="cdm" then
@@ -413,7 +433,13 @@ local function build()
 		elseif S.needsID[k] and r.id==0 then
 			note:SetText(L("Enter an ID or drop a spell or item onto the ID field.","ID eingeben oder Zauber bzw. Gegenstand auf das ID-Feld ziehen."))
 		else
-			note:SetText(L("Yes = 1, no = 0. AND is evaluated before OR. Select a number below to edit that trigger.","Ja = 1, nein = 0. UND gilt vor ODER. Klicke unten auf eine Nummer, um den Auslöser zu bearbeiten."))
+			if #A.rules>1 then
+				note:SetText(L("AND requires both triggers. OR requires just one.","Bei UND müssen beide Auslöser zutreffen. Bei ODER genügt einer."))
+			elseif k=="stacks" then
+				note:SetText(L("Choose At least and enter 5 to show the alert from five stacks.","Wähle „Mindestens“ und gib 5 ein, damit der Alarm ab fünf Stapeln erscheint."))
+			elseif k=="buff" or k=="debuff" then
+				note:SetText(L("Use Equal to 0 for a missing effect, At least 1 for an active effect.","„Genau 0“ meldet einen fehlenden Effekt. „Mindestens 1“ meldet einen aktiven Effekt."))
+			else note:SetText(L("Try this rule in Test before saving.","Probiere die Regel vor dem Speichern unter Test aus.")) end
 		end
 	end
 
@@ -435,7 +461,7 @@ local function build()
 			table.remove(A.effects,effect);effect=math.max(1,effect-1);changed();refresh()
 		end)
 		pick(7,L("If trigger","Wenn Auslöser"),e,"trigger",list(#A.rules),describe)
-		pick(8,L("Compare","Vergleich"),e,"op",S.ops)
+		pick(8,L("Compare","Vergleich"),e,"op",S.ops,comparison)
 		entry(9,L("Value","Wert"),e,"value")
 		style(e,10)
 		entry(13,L("Size %","Größe %"),e,"scale")
@@ -521,7 +547,7 @@ local function build()
 		if a.view=="bar" then a.width=math.max(40,math.min(800,math.floor(width+.5))) end
 		meter().height=math.max(12,math.min(512,math.floor(height+.5)))
 		changed();diagnose()
-		for _,c in ipairs(controls) do if c.update then c.update() end end
+		for _,c in pairs(controls) do if c.update then c.update() end end
 	end
 	grip:SetScript("OnDragStart",function(self)
 		local x,y=GetCursorPosition()
@@ -613,14 +639,16 @@ local function build()
 		local m=meter()
 		pad:Show()
 		for i,b in ipairs(tools) do U.mark(b,i==meterPage) end
-		for _,c in ipairs(controls) do
+		for _,c in pairs(controls) do
 			c.edit:ClearFocus();c.edit:Hide();c.label:Hide();c.button:Hide()
 			c.update,c.write=nil,nil
 		end
 		local src=a.rules[a.source]
 		local unit=src.kind=="stacks" and L(" stacks"," Stapel") or ""
-		local ratio=math.max(1,math.floor(a.maximum*.6+.5)).." / "..a.maximum..unit
+		local maximum=S.DisplayMax(a)
+		local ratio=math.max(1,math.floor(maximum*.6+.5)).." / "..maximum..unit
 		hint:SetText(L("Example ","Beispiel ")..ratio.."    ·    "..L("Drag the bottom right corner to resize.","Zum Vergrößern oder Verkleinern die Ecke rechts unten ziehen."))
+		local customMax=src.kind=="stacks" or src.kind=="set" or src.kind=="count" or src.kind=="enemies" or src.kind=="normal"
 		if meterPage==1 then
 			if ring then
 				numeric(1,L("Diameter · px","Durchmesser · px"),m,"height",12,512)
@@ -634,7 +662,7 @@ local function build()
 			numeric(3,L("Border · px","Rahmen · px"),m,"border",0,10)
 			numeric(4,L("Segments · 1–20","Segmente · 1–20"),m,"segments",1,20)
 			cycle(6,L("Direction","Richtung"),m,"reverse",{false,true},ring and {L("Clockwise","Im Uhrzeigersinn"),L("Counterclockwise","Gegen Uhrzeigersinn")} or {L("To right","Nach rechts"),L("To left","Nach links")})
-			numeric(7,L("Full at","Voll bei"),a,"maximum",1,10000000)
+			if customMax then numeric(7,L("Full at","Voll bei"),a,"maximum",1,10000000) end
 			cycle(8,"Animation",a,"animation",S.animations)
 			for i,preset in ipairs({L("Minimal","Minimal"),L("Frost","Frost"),L("Ember","Glut"),L("Jade","Jade")}) do
 				action(8+i,i==1 and L("Presets","Vorlagen") or "",preset,function()
@@ -648,30 +676,46 @@ local function build()
 		elseif meterPage==2 then
 			color(1,ring and L("Ring","Kreis") or L("Fill","Füllung"),m,"fill")
 			color(2,L("Background","Hintergrund"),m,"track")
-			color(3,L("Border","Rahmen"),m,"edge")
-			color(4,L("Icon border","Symbolrahmen"),m,"iconEdge")
-			color(5,"Text",m,"ink")
-			numeric(6,L("Background %","Hintergrund %"),m,"alpha",0,100)
-			numeric(7,L("Border · px","Rahmen · px"),m,"border",0,10)
-			numeric(8,L("Icon border · px","Symbolrahmen · px"),m,"iconBorder",0,8)
+			numeric(3,L("Background opacity %","Deckkraft hinten %"),m,"alpha",0,100)
+			if m.number~="off" then color(4,"Text",m,"ink") end
+			if m.border>0 then color(5,L("Border","Rahmen"),m,"edge") end
+			if m.side~="off" and m.iconBorder>0 then color(6,L("Icon border","Symbolrahmen"),m,"iconEdge") end
+			hint:SetText(L("Click a swatch to change its color. Set border width in Shape or Spell icon.","Klicke auf eine Farbe. Die Rahmenbreite findest du unter Form oder Zaubersymbol."))
 		elseif meterPage==3 then
 			cycle(1,L("Icon position","Symbolposition"),m,"side",ring and {"center","off"} or {"left","right","off"},ring and {L("Center","Mitte"),L("Off","Aus")} or {L("Left","Links"),L("Right","Rechts"),L("Off","Aus")})
+			if m.side=="off" then
+				hint:SetText(L("Choose an icon position to adjust its shape, border and zoom.","Wähle eine Symbolposition, um Form, Rahmen und Zoom einzustellen."))
+				return
+			end
 			cycle(2,L("Icon shape","Symbolform"),m,"shape",{"round","square"},{L("Round","Rund"),L("Square","Eckig")})
 			numeric(3,L("Icon border · px","Symbolrahmen · px"),m,"iconBorder",0,8)
 			numeric(4,"Zoom %",m,"zoom",0,35)
 			numeric(5,L("Spell ID · 0 = auto","Zauber-ID · 0 = auto"),a,"icon",0,9999999)
 		else
 			cycle(1,L("Label","Beschriftung"),m,"number",{"ratio","percent","value","time","text","off"},{L("Value / max","Wert / Maximum"),L("Percent","Prozent"),L("Value","Wert"),L("Seconds","Sekunden"),L("Custom","Eigener Text"),L("Off","Aus")})
-			numeric(2,L("Font size","Schriftgröße"),m,"font",8,36)
-			numeric(3,L("Full at","Voll bei"),a,"maximum",1,10000000)
-			cycle(4,L("Source","Datenquelle"),a,"source",list(#a.rules))
+			if m.number~="off" then numeric(2,L("Font size","Schriftgröße"),m,"font",8,36) end
+			if #a.rules>1 then
+				local labels={}
+				for j,r in ipairs(a.rules) do labels[j]="#"..j.." "..title(r.kind) end
+				cycle(3,L("Source","Datenquelle"),a,"source",list(#a.rules),labels)
+			end
+			if m.number~="text" then
+				hint:SetText(L("Choose Custom under Label to combine text and live values.","Wähle unter Beschriftung „Eigener Text“, um Text mit Werten zu kombinieren."))
+				return
+			end
+			hint:SetText(L("Click a value to insert it into your text.","Klicke auf einen Wert, um ihn in den Text einzufügen."))
 			local c=cell(5,L("Custom text","Eigener Text"))
 			c.update=function() c.edit:SetText(a.text) end
-			c.write=function(s) if #s<=180 then a.text=s;m.number="text";changed();diagnose() end end
+			c.write=function(s)
+				if #s>180 then return end
+				a.text=s;m.number="text"
+				controls[1].button:SetText(L("Custom","Eigener Text"))
+				changed();diagnose()
+			end
 			c.edit:EnableMouseWheel(false);c.edit:SetScript("OnMouseWheel",nil)
 			c.update();c.edit:Show()
 			for i,key in ipairs({"{name}","{value}","{percent}","{time}","{stacks}"}) do
-				action(5+i,"",key,function() c.write(a.text..key);refresh() end)
+				action(5+i,"",({L("Name","Name"),L("Value","Wert"),L("Percent","Prozent"),L("Time left","Restzeit"),L("Stacks","Stapel")})[i],function() c.write(a.text..key);refresh() end)
 			end
 		end
 	end
@@ -685,7 +729,7 @@ local function build()
 			sample=S.Copy(mock)
 			for i,r in ipairs(a.rules) do sample[i]=math.max(0,r.value) end
 			if display.view=="bar" or display.view=="ring" then
-				sample[display.source]=math.max(1,math.floor(display.maximum*.6+.5))
+				sample[display.source]=math.max(1,math.floor(S.DisplayMax(display)*.6+.5))
 			end
 		end
 		local big=not demo and pad:IsShown()
@@ -767,9 +811,17 @@ local function build()
 		local x=435+(i-1)*150
 		U.text(toolbar,key:upper(),nil,x,-14,19)
 		local box=U.edit(toolbar,106,x+19,-11,function(b)
-			local n=tonumber(b:GetText())
-			if n and n>=-4000 and n<=4000 then layer()[key]=math.floor(n+.5);changed() end
 			b:ClearFocus();refresh()
+		end)
+		box:SetScript("OnTextChanged",function(self,user)
+			if not user or w.refreshing then return end
+			local n=tonumber(self:GetText())
+			if not n or n< -4000 or n>4000 then self:SetTextColor(1,.4,.3);return end
+			self:SetTextColor(1,1,1)
+			layer()[key]=math.floor(n+.5);changed();diagnose()
+		end)
+		box:SetScript("OnEditFocusLost",function(self)
+			self:SetTextColor(1,1,1);self:SetText(tostring(layer()[key]))
 		end)
 		toolbar[key]=box
 		box:EnableMouseWheel(true)
@@ -817,26 +869,63 @@ local function build()
 		else b.pic=pic end
 		cards[kind]=b
 	end
+	local function artworkColors(n,a)
+		local settings=S.GraphicsDraft(a).s
+		if settings.display=="icon" and a.view~="art" then return end
+		settings.display="texture"
+		local f=field(n,L("Picture color","Grafikfarbe"))
+		if not f.tint then
+			f.tint=U.artColors(w,12+((n-1)%3)*244,-169-math.floor((n-4)/3)*64)
+		end
+		local prior,priorView,priorAnim
+		f.tint.begin=function() prior,priorView,priorAnim=a.graphics,a.view,a.animation end
+		f.tint.get=function() return settings end
+		f.tint.update=function(g,cancel)
+			if cancel then
+				a.graphics,a.view,a.animation=prior,priorView,priorAnim
+			else
+				S.ApplyGraphics(a,g)
+			end
+			U.mark(cards.original,a.view=="original")
+			U.mark(cards.art,a.view=="art")
+			ns.artworkColor(cards.art.pic,g,1)
+			cards.art.pic:SetBlendMode(ns.artworkBlend(g,ns.TEXTURES[g.texture]))
+			changed();diagnose()
+		end
+		f.tint:Refresh();f.tint:Show()
+		if n==15 then
+			local slot=field(12,L("Blend mode","Blendmodus"))
+			if not slot.blend then slot.blend=U.blendRow(w,500,-297) end
+			slot.blend.get=f.tint.get
+			slot.blend.update=f.tint.update
+			slot.blend:Refresh();slot.blend:Show()
+		end
+	end
 	local function displayPage()
 		local A=layer()
 		toolbar:Show()
 		toolbar.current:SetText(layerName(layerNo))
 		toolbar.add:SetEnabled(#(w.draft.layers or {})<3)
-		toolbar.remove:SetEnabled(layerNo>0)
+		toolbar.remove:SetShown(layerNo>0)
+		toolbar.current:SetEnabled(#(w.draft.layers or {})>0)
 		toolbar.x:SetText(tostring(A.x));toolbar.y:SetText(tostring(A.y))
 		local base=S.Source(A)
 		local g=S.GraphicsDraft(A)
 		for kind,b in pairs(cards) do
-			b:Show();b:SetEnabled(kind~="original" or base~=nil);U.mark(b,A.view==kind or kind=="icon" and A.view=="ring")
+			b:SetShown(kind~="original" or base~=nil);U.mark(b,A.view==kind or kind=="icon" and A.view=="ring")
 			if b.pic then
 				local icon=kind=="icon" and ns.resolveIcon(g)
 				local picture=kind=="original" and base and base.s or g.s
 				if kind=="original" and base and picture.display=="icon" then icon=ns.resolveIcon(base) end
+				if kind=="art" then
+					ns.artworkColor(b.pic,picture,1)
+					b.pic:SetBlendMode(ns.artworkBlend(picture,ns.TEXTURES[picture.texture]))
+				end
 				local preset=ns.TEXTURES[picture.texture]
 				b.pic:SetTexture(icon or (preset and preset.path) or "Interface\\Icons\\INV_Misc_QuestionMark")
 			end
 		end
-		ringToggle:Show()
+		ringToggle:SetShown(A.view=="icon" or A.view=="ring")
 		ringToggle:SetText(L("Cooldown ring","Cooldown-Kreis").."\n"..(A.view=="ring" and L("On","An") or L("Off","Aus")))
 		U.mark(ringToggle,A.view=="ring")
 		if A.view=="ring" or A.view=="bar" then
@@ -860,24 +949,26 @@ local function build()
 			end
 			note:SetText(L("Use + Layer to combine text and artwork. X and Y offset this layer from the main alert.","Mit + Ebene kombinierst du Text und Grafik. X und Y verschieben zusätzliche Ebenen relativ zum Hauptalarm."))
 		else
-			button(7,L("Appearance","Aussehen"),L("Choose picture…","Bild auswählen …"),function() openArt("look") end)
+			button(7,L("Appearance","Aussehen"),A.view=="icon" and L("Choose icon…","Symbol auswählen …") or L("Choose picture…","Bild auswählen …"),function() openArt("look") end)
 			button(8,L("Position and copies","Position und Kopien"),L("Layout and mirror…","Anordnung und Spiegelung …"),function() openArt("layout") end)
 			entry(10,L("Size in px","Größe in px"),A,"size")
 			if base then button(11,L("Reset","Zurücksetzen"),L("Use original layout","Originallayout laden"),resetLook) end
 			if A.view=="icon" then entry(12,L("Spell ID · 0 = auto","Zauber-ID · 0 = auto"),A,"icon") end
 			entry(14,"Text",A,"text",180)
-			if A.view~="original" and not A.graphics then pick(15,L("Color","Farbe"),A,"color",S.colors) end
+			if A.view~="icon" then artworkColors(15,A) end
 			note:SetText(L("Choose an image or spell icon in Graphics. Add text or a bar with + Layer.","Unter Grafik findest du Bilder und Zaubersymbole. Mit + Ebene ergänzt du z. B. Text oder einen Balken."))
 		end
 		pick(9,"Animation",A,"animation",S.animations)
-		pick(A.view=="text" and 11 or 13,L("Display source","Datenquelle"),A,"source",list(#A.rules),describe)
+		if #A.rules>1 then pick(A.view=="text" and 11 or 13,L("Display source","Datenquelle"),A,"source",list(#A.rules),describe) end
 	end
 	local function positionPage()
-		button(12,L("Copies and mirror","Kopien und Spiegelung"),L("Edit layout…","Anordnung ändern …"),function() openArt("layout") end)
+		if A.view=="art" or A.view=="original" or A.view=="icon" then
+			button(12,L("Copies and mirror","Kopien und Spiegelung"),L("Edit layout…","Anordnung ändern …"),function() openArt("layout") end)
+		end
 		entry(4,L("Group name","Gruppenname"),A,"group",40)
 		pick(5,L("Arrangement","Anordnung"),A,"layout",S.layouts)
 		entry(6,L("Priority 0–999","Priorität 0–999"),A,"priority")
-		entry(7,"X",A,"x");entry(8,"Y",A,"y");entry(9,L("Scale %","Skalierung %"),A,"scale")
+		entry(7,L("Horizontal (X)","Horizontal (X)"),A,"x");entry(8,L("Vertical (Y)","Vertikal (Y)"),A,"y");entry(9,L("Scale %","Skalierung %"),A,"scale")
 		entry(10,L("Gap","Abstand"),A,"gap")
 		local groups,keys={},{}
 		for _,other in ipairs(S.Data()) do
@@ -964,16 +1055,29 @@ local function build()
 		if id then entry(5,"ID",r,"id") end
 		entry(6,L("Threshold","Schwelle").."  "..r.op,r,"value")
 		displayChoice(7)
-		entry(8,L("Size in px","Größe in px"),A,"size")
-		if A.view=="original" then button(9,L("Appearance","Aussehen"),L("Use original layout","Originallayout laden"),resetLook)
+		local meterStyle=A.view=="bar" and A.barStyle or A.view=="ring" and A.ringStyle
+		if meterStyle then
+			entry(8,A.view=="bar" and L("Height in px","Höhe in px") or L("Diameter in px","Durchmesser in px"),meterStyle,"height")
+			fields[8].update=function(v)
+				local n=tonumber(v)
+				if n and n>=12 and n<=512 and math.floor(n)==n then
+					meterStyle.height=n;changed()
+				end
+			end
+			button(9,L("Appearance","Aussehen"),L("Shape and colors","Form und Farben"),function() switch(3) end)
+		else entry(8,L("Size in px","Größe in px"),A,"size") end
+		if meterStyle then
+			if meterStyle.number=="text" then entry(13,"Text",A,"text",180) end
+		elseif A.view=="original" or A.view=="art" then artworkColors(9,A)
+		elseif A.view=="icon" then button(9,L("Appearance","Aussehen"),L("Graphics","Grafik"),function() openArt("look") end)
 		else pick(9,L("Color","Farbe"),A,"color",S.colors) end
 		entry(10,"X",A,"x")
 		entry(11,"Y",A,"y")
 		sound(12,A)
-		entry(13,"Text",A,"text",180)
-		button(14,L("Triggers","Auslöser"),tostring(#A.rules),function() switch(1) end)
-		button(15,L("Conditions","Bedingungen"),tostring(#A.effects),function() switch(2) end)
-		note:SetText(L("Advanced rules still apply. Switching views preserves every setting.","Erweiterte Regeln gelten auch in der Normalansicht. Beim Umschalten bleiben alle Einstellungen erhalten."))
+		if not meterStyle then entry(13,"Text",A,"text",180) end
+		if not meterStyle then button(14,L("Appearance","Aussehen"),L("Edit display","Anzeige anpassen"),function() switch(3) end) end
+		if #A.effects>0 then button(15,L("Conditions","Bedingungen"),L("Edit rules","Regeln bearbeiten"),function() switch(2) end) end
+		note:SetText(L("Advanced rules stay active in Normal.","Erweiterte Regeln bleiben in Normal aktiv."))
 	end
 	local summary=text("",12,109,714)
 	local indicators={}
@@ -993,7 +1097,7 @@ local function build()
 		local pass,values,_,why,reason=S.Check(A)
 		for j,b in ipairs(indicators) do
 			local v=values[j]
-			b:SetShown(v~=nil and not pad:IsShown())
+			b:SetShown(v~=nil and not simple and (page==1 or page==7) and #A.rules>1)
 			if v then
 				local data=A.rules[j].join=="data"
 				local sign=data and "|cff6ac7ff=" or v.match==nil and "|cffbbbbbb?" or v.match and "|cff62ef97+" or "|cffff9070−"
@@ -1010,7 +1114,7 @@ local function build()
 		end
 		local st=index and S.state[index]
 		if st and st.pass and not st.shown and not st.reason and not dirty then line=line..L(" · group priority"," · Gruppenpriorität") end
-		if st and st.ms then line=line..string.format("   ·   %.3f ms",st.ms) end
+		if not simple and page==7 and st and st.ms then line=line..string.format("   ·   %.3f ms",st.ms) end
 		status:SetText("Live   "..line.."\n|cffffcc66"..warning.."|r")
 	end
 	refresh=function()
@@ -1019,9 +1123,17 @@ local function build()
 		status:Show();note:Show()
 		if page~=3 or simple or layerNo>#(A.layers or {}) then layerNo=0 end
 		w.draft,w.page,w.fields,w.index,w.dirty=A,page,fields,index,dirty
+		w.delete:SetShown(index~=nil and not simple)
+		w.revert:SetShown(dirty or A.classic~=nil and not index)
+		w.redo:SetShown(#S.redo>0)
+		w.undo:SetShown(#S.history>0 or #S.redo>0)
+		w.copy:SetShown(not simple and A.rules[1].kind~="normal")
+		templates:SetShown(not simple)
+		local selectedView=layer().view
+		w.graphics:SetShown(selectedView=="icon" or selectedView=="art" or selectedView=="original")
 		w.delete:SetEnabled(index~=nil)
 		w.revert:SetEnabled(dirty or A.classic~=nil and not index)
-		w.delete:SetText(A.classic and L("Original","Original") or L("Delete","Löschen"))
+		w.delete:SetText(A.classic and L("Restore","Original") or L("Delete","Löschen"))
 		w.simple=simple
 		U.mark(w.mode,simple);U.mark(w.advanced,not simple)
 		summary:SetShown(simple)
@@ -1031,6 +1143,8 @@ local function build()
 		heading:SetWordWrap(false)
 		heading:SetText(simple and "Normal" or L("Advanced","Erweitert"))
 		for _,f in pairs(fields) do
+			if f.tint then f.tint:Hide();f.tint.get=nil end
+			if f.blend then f.blend:Hide() end
 			f.update,f.slide=nil,nil
 			f.edit:ClearFocus(); f.edit:Hide();f.label:Hide();f.button:Hide();f.slider:Hide();f.choice:Hide()
 		end
@@ -1051,13 +1165,13 @@ local function build()
 		end
 		if simple then basicPage() else forms[page]() end
 		if inherited and not simple and page==1 then
-			note:SetText(L("All normal settings apply. Add AND filters to narrow when the alert appears. Replacing the base rules requires confirmation.","Alle normalen Einstellungen gelten weiter. Zusätzliche UND-Filter schränken den Alarm ein. Das Ersetzen der Grundregeln erfordert eine Bestätigung."))
+			note:SetText(L("Your normal rules still apply. Add a trigger to narrow when the alert appears.","Deine bisherigen Regeln gelten weiter. Mit einem weiteren Auslöser grenzt du ein, wann der Alarm erscheint."))
 		end
 		w.refreshing=false
 		diagnose()
 	end
 	selectDraft=function(a,i)
-		A,index,rule,effect,page,mock,dirty,confirm,permit=S.Copy(a),i,1,1,1,{},false,nil,false
+		A,index,rule,effect,page,mock,dirty,confirm,permit=S.EditCopy(a),i,1,1,1,{},false,nil,false
 		simple=false
 		layerNo,meterPage=0,1
 		inherited,A.native=A.native,nil
@@ -1097,9 +1211,12 @@ local function build()
 		local presets=S.Templates(class)
 		choices(templates,list(#presets),0,function(k) fresh(presets[k]) end,
 			function(k) return k==0 and L("Choose a template","Vorlage auswählen") or presets[k].name end)
-		if a and a.native and not dirty then
+		if i and i==index and not dirty and S.Data()[i] then
+			selectDraft(S.Data()[i],i)
+		elseif a and a.native and not dirty then
 			selectDraft(a,nil)
 		elseif A and ((i and index==i) or (not i and not index and a and a.classic and A.classic==a.classic and A.class==class)) then
+			simple=false
 			refresh()
 		elseif i or a or A and A.class~=class then
 			if discard(i and ("load"..i) or "replace") then

@@ -38,12 +38,12 @@ local STEP_GAP = 8 -- Sicherheitsabstand, damit unter der Schwelle nichts herein
 -------------------------------------------------------------------------------
 
 -- Die Grafiken des Addons: gemalte Bilder mit eigenen Farben. "colored" heißt:
--- Die Farben stecken schon in der Datei, die Vorschau wird nicht eingefärbt.
+-- Das Bild enthält eigene Farben. Erst eine ausdrückliche Farbwahl ersetzt sie.
 -- Ein dritter Wert im Eintrag nennt die Zahl der Teile: Dann gibt es neben dem
 -- ganzen Bild die Dateien <Name>_1.png bis <Name>_<Zahl>.png, jede so groß wie
 -- das ganze Bild und nur mit ihrem Teil gefüllt. Ein Stapel-Alarm setzt das
 -- Bild daraus Stapel für Stapel zusammen.
--- Ein Eintrag mit "blend" erzwingt diese Überblendung. Wer etwas anderes zeigen
+-- Ein Eintrag mit "blend" legt die Überblendung für Auto fest. Wer etwas anderes zeigen
 -- will, trägt im Optionsfenster den Pfad einer eigenen Datei ein.
 local TEXTURES = {}
 local CATEGORY_ART = { name = L["Painted"], keys = {} }
@@ -1418,6 +1418,8 @@ end
 -- Voreinstellungen eines selbst angelegten Alarms
 local CUSTOM_DEFAULTS = {
 	animation = "",
+	recolor = false,
+	blendMode = "AUTO",
 	whileCooling = "", whileReady = "",
 	caption = "",
 	enabled = true,
@@ -1512,6 +1514,8 @@ end
 -- und außer Angriffsreichweite blasser zeigen.
 for _, def in ipairs(ALERT_DEFS) do
 	def.defaults.animation = ""
+	def.defaults.recolor = false
+	def.defaults.blendMode = "AUTO"
 	-- 2.79.5: umgekehrte Anzeige, dazu die Restzeit auch bei "fehlt" und "Zauber bereit" (sie zählt nur umgekehrt)
 	if def.kind == "ready" and def.defaults.frontEnemies == nil then def.defaults.frontEnemies = 0 end
 	if def.kind == "ready" and def.defaults.eleEnemies == nil then def.defaults.eleEnemies = 0 end
@@ -1777,11 +1781,18 @@ function ns.picturePath(path)
 	return path
 end
 
+-- Explicit choices override even artwork with its own recommended blend mode.
+-- Auto preserves legacy settings, including the fallback for custom textures.
+function ns.artworkBlend(settings, preset)
+	local mode = settings.blendMode
+	if mode == "ADD" or mode == "BLEND" then return mode end
+	return (preset and preset.blend) or (settings.additive and "ADD" or "BLEND")
+end
+
 local function resolveTexture(settings)
-	local blend = settings.additive and "ADD" or "BLEND"
 	local preset = TEXTURES[settings.texture]
-	if preset then return preset.path, preset.blend or blend end
-	return ns.picturePath(settings.texture), blend
+	local path = preset and preset.path or ns.picturePath(settings.texture)
+	return path, ns.artworkBlend(settings, preset)
 end
 
 local function sortedSpellIDs(alert)
@@ -2250,6 +2261,17 @@ end
 
 -- Richtet eine Grafik nach den Einstellungen ein. Mit "animate" pulsiert sie.
 -- "partPath" zeigt statt des ganzen Bildes eines seiner Teile.
+function ns.artworkColor(texture,settings,alpha)
+	local enabled=settings.recolor==true
+	if texture.SetDesaturated then texture:SetDesaturated(enabled) end
+	if enabled then
+		local c=settings.color
+		texture:SetVertexColor(c[1],c[2],c[3],alpha)
+	else
+		texture:SetVertexColor(1,1,1,alpha)
+	end
+end
+
 local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 	local settings = ns.visualSettings(alert)
 	local back, main = graphic.back, graphic.main
@@ -2265,6 +2287,7 @@ local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 		main:SetPoint("BOTTOMRIGHT", back, "BOTTOMRIGHT", -border, border)
 		main:SetTexture(resolveIcon(alert))
 		main:SetBlendMode("BLEND")
+		if main.SetDesaturated then main:SetDesaturated(false) end
 		main:SetVertexColor(1, 1, 1, settings.alpha)
 		local crop = settings.iconZoom / 100
 		main:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
@@ -2274,12 +2297,7 @@ local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 		main:SetAllPoints(back)
 		main:SetTexture(partPath or path)
 		main:SetBlendMode(blend)
-		local preset = TEXTURES[settings.texture]
-		if preset and preset.colored then
-			main:SetVertexColor(1, 1, 1, settings.alpha) -- die Farben stecken in der Datei
-		else
-			main:SetVertexColor(settings.color[1], settings.color[2], settings.color[3], settings.alpha)
-		end
+		ns.artworkColor(main,settings,settings.alpha)
 		orientTexture(main, spot, settings)
 	end
 	-- Am Bild verankern, damit der Ausschnitt des Spiels den Text mit ausblendet.
@@ -5999,6 +6017,14 @@ end
 
 local function initSettings(def, stored)
 	local settings = type(stored) == "table" and stored or {}
+	-- Old color pictures ignored RGB. Only migrate a deliberate tint on monochrome artwork.
+	if settings.recolor==nil and type(settings.color)=="table" then
+		local preset=TEXTURES[settings.texture or def.defaults.texture]
+		local c,d=settings.color,def.defaults.color
+		if d and not (preset and preset.colored) and (c[1]~=d[1] or c[2]~=d[2] or c[3]~=d[3]) then
+			settings.recolor=true
+		end
+	end
 	for key, value in pairs(def.defaults) do
 		if settings[key] == nil or (type(settings[key]) ~= type(value) and key ~= "soundFile" and key ~= "texture") then
 			settings[key] = type(value) == "table" and copyTable(value) or value
@@ -6326,7 +6352,10 @@ end
 
 local function booleanField(key)
 	return function(alert, text)
-		alert.s[key] = toBoolean(text, alert.s[key])
+		local current = alert.s[key]
+		if key == "additive" then current = ns.artworkBlend(alert.s, TEXTURES[alert.s.texture]) == "ADD" end
+		alert.s[key] = toBoolean(text, current)
+		if key == "additive" then alert.s.blendMode = alert.s.additive and "ADD" or "BLEND" end
 		return true
 	end
 end
@@ -6707,6 +6736,7 @@ local FIELDS = {
 		r, g, b = toNumber(r), toNumber(g), toNumber(b)
 		if not (r and g and b) then return false, L["Example: color 115 204 255."] end
 		if r > 1 or g > 1 or b > 1 then r, g, b = r / 255, g / 255, b / 255 end
+		alert.s.recolor = true
 		alert.s.color = { math.min(1, math.max(0, r)), math.min(1, math.max(0, g)), math.min(1, math.max(0, b)) }
 		return true
 	end,

@@ -86,7 +86,16 @@ local function rgb(c)
 	return true
 end
 local function validGraphics(g)
-	return validateFields(g,defaults) and (g.display=="texture" or g.display=="icon")
+	local schema=defaults
+	if g.recolor~=nil or g.blendMode~=nil then
+		schema=copy(defaults)
+		if g.recolor~=nil then schema.recolor=false end
+		if g.blendMode~=nil then
+			if g.blendMode~="AUTO" and g.blendMode~="BLEND" and g.blendMode~="ADD" then return false end
+			schema.blendMode="AUTO"
+		end
+	end
+	return validateFields(g,schema) and (g.display=="texture" or g.display=="icon")
 		and plain(g.texture,512) and plain(g.iconSpell,512) and plain(g.caption,128)
 		and rgb(g.color) and rgb(g.iconBorderColor) and g.alpha>=0 and g.alpha<=1
 		and number(g.iconZoom,0,40) and number(g.iconBorder,0,8) and ns.LAYOUTS[g.layout]~=nil
@@ -558,6 +567,14 @@ function S.GraphicsDraft(a)
 	end
 	local r=a.rules[a.source] or a.rules[1]
 	local id=a.icon>0 and a.icon or r.id
+	if a.graphics then
+		local preset=ns.TEXTURES[g.texture]
+		g.recolor=a.graphics.recolor==true or (a.graphics.recolor==nil and not (preset and preset.colored))
+	else
+		g.recolor=S.View(a)=="original" and s.recolor==true
+	end
+	local mode=(a.graphics or s).blendMode
+	g.blendMode=(mode=="ADD" or mode=="BLEND") and mode or "AUTO"
 	g.spellIDs=s.spellIDs or {[id]=true}
 	g.invert=s.invert
 	g.threshold=math.max(1,a.rules[1].value)
@@ -569,6 +586,8 @@ end
 function S.ApplyGraphics(a,g)
 	local settings={}
 	for key in pairs(defaults) do settings[key]=copy(g[key]) end
+	settings.recolor=g.recolor==true
+	settings.blendMode=g.blendMode or "AUTO"
 	a.graphics=settings
 	a.size,a.x,a.y=g.size,g.x,g.y
 	a.animation=ns.motion(g)
@@ -636,9 +655,31 @@ local function fmt(n)
 	return n == math.floor(n) and tostring(n) or string.format("%.1f",n)
 end
 S.Format = fmt
-local function label(a,d,rule)
+local binary={ready=true,range=true,usable=true,equipped=true,weapon=true,talent=true,
+	combat=true,boss=true,totem=true,exists=true}
+function S.DisplayMax(a)
+	local kind=a.rules[a.source].kind
+	if binary[kind] then return 1 end
+	if kind=="health" or kind=="mana" then return 100 end
+	return a.maximum
+end
+local function progress(a,r,d,preview)
+	local timed=not preview and d.left and d.max and d.max>0 and r.kind~="stacks" and r.kind~="charges" and r.kind~="ready"
+	local maximum
+	if preview or binary[r.kind] or r.kind=="stacks" then maximum=S.DisplayMax(a)
+	elseif d.max and d.max>0 then maximum=d.max
+	elseif r.kind=="buff" or r.kind=="debuff" or r.kind=="cdmBuff" then maximum=1
+	else maximum=a.maximum end
+	return timed and d.left or d.v,math.max(1e-6,maximum),timed
+end
+local function label(a,d,rule,percent)
+	if a.text=="" or not a.text:find("{",1,true) then return a.text end
+	if not percent and a.text:find("{percent}",1,true) then
+		local value,max=progress(a,rule,d)
+		percent=value and 100*value/max
+	end
 	local v = { name=a.name, value=fmt(d.v), time=fmt(d.left), stacks=fmt(d.stacks), unit=rule.unit,
-		id=fmt(d.id or rule.id), percent=fmt(d.v and 100*d.v/(d.max and d.max > 0 and d.max or a.maximum)) }
+		id=fmt(d.id or rule.id), percent=fmt(percent) }
 	return (a.text:gsub("{(%w+)}",v))
 end
 local function texture(a,r,d,e)
@@ -719,7 +760,7 @@ local function originalArt(f,original,a,values,e,scale,preview)
 	local count=0
 	local alert=original
 	if e then
-		local settings=setmetatable({color=palette[e.color]}, {__index=s})
+		local settings=setmetatable({color=palette[e.color],recolor=true}, {__index=s})
 		if e.icon>0 then settings.display,settings.iconSpell="icon",tostring(e.icon);parts=1 end
 		alert={def=original.def,s=settings}
 	end
@@ -841,7 +882,7 @@ local function trim(f,n)
 	for j=n+1,f.used or 0 do local p=f.parts[j];p:Hide();if p.line then p.line:Hide() end end
 	f.used=n
 end
-local function drawMeter(f,a,m,r,d,e,c,w,h,scale,fraction,maximum)
+local function drawMeter(f,a,m,r,d,e,c,w,h,scale,fraction,maximum,value)
 	local ring=a.view=="ring"
 	local inset=math.min(m.border*scale,h*.25,w*.2)
 	local icon=m.side~="off"
@@ -898,9 +939,9 @@ local function drawMeter(f,a,m,r,d,e,c,w,h,scale,fraction,maximum)
 		roundMask(f.iconEdge,f,m.shape=="round");roundMask(f.icon,f,m.shape=="round")
 	end
 	local number=m.number
-	local text=number=="off" and "" or number=="ratio" and (fmt(d.v).." / "..fmt(maximum))
-		or number=="percent" and (math.floor(100*fraction+.5).."%") or number=="value" and fmt(d.v)
-		or number=="time" and (fmt(d.left or d.v).." s") or label(a,d,r)
+	local text=number=="off" and "" or number=="ratio" and (fmt(value).." / "..fmt(maximum))
+		or number=="percent" and (math.floor(100*fraction+.5).."%") or number=="value" and fmt(value)
+		or number=="time" and (fmt(d.left or d.v).." s") or label(a,d,r,value and 100*fraction)
 	f.text:ClearAllPoints()
 	f.text:SetPoint("CENTER",f,"CENTER",offset,0)
 	f.text:SetText(text)
@@ -943,13 +984,12 @@ local function paintOne(f,a,values,idx,x,y,preview)
 	f.bg:SetShown(bar)
 	f.fill:SetShown(bar)
 	f.icon:SetShown(not original and not bar and a.view ~= "text")
-	local timed = not preview and d.left and d.max and d.max > 0 and r.kind ~= "stacks" and r.kind ~= "charges"
-	local maximum = ((preview or r.kind == "stacks") and a.maximum) or (d.max and d.max > 0 and d.max or a.maximum)
-	local fraction = math.max(0,math.min(1,(timed and d.left or d.v or 0)/maximum))
+	local value,maximum,timed=progress(a,r,d,preview)
+	local fraction=math.max(0,math.min(1,(value or 0)/maximum))
 	f.fraction=fraction
 	if meter and not d.native then
 		f.ring:Hide()
-		drawMeter(f,a,meter,r,d,e,e and c or meter.fill,w,h,scale,fraction,maximum)
+		drawMeter(f,a,meter,r,d,e,e and c or meter.fill,w,h,scale,fraction,maximum,value)
 		f:Show()
 		return w,h
 	end
@@ -969,7 +1009,8 @@ local function paintOne(f,a,values,idx,x,y,preview)
 	elseif not original then
 		local ok,tex = pcall(texture,a,r,d,e)
 		f.icon:SetTexture(ok and tex or "Interface\\Icons\\INV_Misc_QuestionMark")
-		f.icon:SetVertexColor(unpack(c))
+		if (a.view=="art" or a.view=="icon") and not e then f.icon:SetVertexColor(1,1,1,1)
+		else f.icon:SetVertexColor(unpack(c)) end
 	end
 	f.ring:SetShown(a.view == "ring")
 	if a.view == "ring" then
@@ -987,7 +1028,7 @@ local function paintOne(f,a,values,idx,x,y,preview)
 	f.text:ClearAllPoints()
 	if bar or a.view == "text" then f.text:SetPoint("CENTER",f,"CENTER")
 	else f.text:SetPoint("TOP",f,"BOTTOM",0,-3) end
-	f.text:SetText(original and a.text=="{name} {value}" and "" or label(a,d,r))
+	f.text:SetText(original and a.text=="{name} {value}" and "" or label(a,d,r,value and 100*fraction))
 	if bar then f.text:SetTextColor(1,1,1) else f.text:SetTextColor(unpack(c)) end
 	f.text:SetScale(math.max(.75,math.min(2.5,scale)))
 	f:Show()
@@ -1016,6 +1057,30 @@ local function paint(f,a,values,idx,x,y,preview)
 	end
 	if f.extras then for i=count+1,#f.extras do f.extras[i]:Hide() end end
 	return w,h
+end
+-- Render a sample inside the guide only. No driver, profile, sound or chat.
+function S.Example(canvas,kind,stacks)
+	local f=canvas.example
+	if not f then f=make(canvas);f.dock=canvas;canvas.example=f end
+	local a=S.New("Demo",408505)
+	a.rules[1].kind="stacks"
+	a.view=kind=="ring" and "ring" or "bar"
+	a.maximum,a.width,a.color=5,216,"blue"
+	local style=S.Meter(a)
+	style.side=kind=="ring" and "center" or "off"
+	style.height=kind=="ring" and 76 or 26
+	a[a.view.."Style"]=style
+	if kind=="combo" then
+		S.AddLayer(a,"icon")
+		local icon=a.layers[1]
+		icon.x,icon.y,icon.size=-136,0,42
+	end
+	local effect=S.Effect()
+	effect.value,effect.color,effect.scale,effect.animation=5,"red",100,"none"
+	a.effects[1]=effect
+	local _,values,idx=S.Evaluate(a,{stacks})
+	paint(f,a,values,idx,kind=="combo" and 24 or 0,0,true)
+	return f
 end
 local preview,mini
 function S.Preview(a,mock,move,test,dock)
@@ -1106,11 +1171,12 @@ local function fire(a,st,i)
 		end
 	end
 end
+local function higherPriority(i,j)
+	local a,b = data()[i],data()[j]
+	return a.priority > b.priority or a.priority == b.priority and i < j
+end
 local function render(group)
-	table.sort(group,function(i,j)
-		local a,b = data()[i],data()[j]
-		return a.priority > b.priority or a.priority == b.priority and i < j
-	end)
+	if #group>1 then table.sort(group,higherPriority) end
 	local dx,dy = 0,0
 	for pos,i in ipairs(group) do
 		local a,st = data()[i],S.state[i]
@@ -1160,12 +1226,15 @@ function S.Tick()
 			st.reason = ok and reason or nil
 			if not ok then st.reason = "?" end
 			st.previously,st.shown = st.shown,false
-			if not st.reason then
+			if st.reason then
+				st.pass,st.values,st.effect,st.block=false,nil,nil,nil
+			else
 				st.pass,st.values,st.effect,st.block = S.Evaluate(a)
 				if st.pass then
 					local k = a.group ~= "" and a.group or i
-					groups[k] = groups[k] or {}
-					table.insert(groups[k],i)
+					local group=groups[k]
+					if not group then group={};groups[k]=group end
+					group[#group+1]=i
 				end
 			end
 			if started then st.ms = (st.ms or 0)*.9+(debugprofilestop()-started)*.1 end
@@ -1336,6 +1405,21 @@ function S.Extend(alert,class)
 		a=safe
 	end
 	a.native=#a.rules
+	return a
+end
+-- Only the additional filters belong to an inherited alert. Normal settings
+-- may have changed while the advanced editor was closed.
+function S.EditCopy(saved)
+	local a=copy(saved)
+	local original=a.native and a.classic and ns.alerts[a.classic]
+	if not original or a.graphics then return a end
+	local base=S.Extend(original,a.class)
+	if #base.rules+#a.rules-a.native>12 then return a end
+	for j=a.native+1,#a.rules do base.rules[#base.rules+1]=a.rules[j] end
+	if a.source>a.native then a.source=a.source-a.native+base.native
+	elseif a.source>base.native then a.source=1 end
+	a.rules,a.native=base.rules,base.native
+	for _,key in ipairs({"spec","x","y","size","maximum","animation","sound"}) do a[key]=base[key] end
 	return a
 end
 function S.NativeCount(a)
