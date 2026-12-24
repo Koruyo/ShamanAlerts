@@ -114,6 +114,29 @@ The preview follows your learned spells and enabled alerts. Custom priorities st
 
 German and English were written by the author. The other languages were translated by machine, and spell names may differ from the game client in places. Corrections are welcome as an issue or pull request; each language is one file in `Locales/`.
 
+## Advanced alerts
+
+Choose **+ New alert** and then **Normal** or **Advanced**. Both appear in the same list. Click an alert to edit it or right-click to enable or disable it. An **A** marks advanced alerts (**E** in German). Search by name, spell ID, item ID or “advanced”.
+
+Click **Advanced** on a regular alert to keep its original settings, including class filters, timers, sounds and placement. Additional AND filters restrict visibility. Edits that switch to independent evaluation require explicit confirmation. **Normal** shows fewer controls while keeping all rules in effect. **Original** restores the saved classic settings after confirmation.
+
+Under **Display**, **Match normal** uses the original artwork, including mirrored sides and stack graphics. **Use original layout** also restores size and position. Conditional effects can still override the appearance.
+
+Use the top-right **Normal** and **Advanced** buttons to switch editors. In Advanced, open **Graphics** to browse the same pictures and layouts as in Normal. **Apply** returns to the draft. **Cancel** discards the gallery edits.
+
+Under **Display**, select **Icon** and enable **Cooldown ring**, or choose **Bar**. Adjust the colors, border, icon and text in the live preview. Drag its lower-right handle to resize. Use **+ Layer** to add up to three more displays, such as text below an icon. Each layer has its own X and Y offset from the main alert and shares its triggers. Save the alert to keep the draft.
+
+1. Choose a template or start with a blank alert. The templates include low health, interrupts and a trinket. Shamans also have Maelstrom, Maelstrom spell selection and Fire Nova. A star indicates a template for the active specialization.
+2. On **Triggers**, choose the type, unit, operator and threshold. Drop a spell or item onto its ID field. Positive and negative checks use 1 and 0. Cooldowns use seconds. Use `= 0` for an item that is ready and `> 0` for a running timer. For buffs use the actual aura ID. A missing aura has zero remaining time. To test only an existing aura nearing expiry, also require it to be present.
+3. Add up to twelve triggers. AND binds more tightly than OR. **Value only** provides data to a condition or display without affecting visibility. **Display source** chooses which trigger supplies the icon and text. Unreadable values stay unknown.
+4. **Conditions** change color, size, spell icon, animation or sound. The last matching condition wins. The display can be an icon, a bar, a ring, text or artwork. Text supports `{name}`, `{value}`, `{time}`, `{stacks}`, `{unit}`, `{id}` and `{percent}`.
+5. Drag the preview on **Layout**. Alerts of the same class and group share position, layout, gap and scale. Row and column close gaps automatically. **Highest priority** shows one alert. Ties use list order.
+6. **Load** limits the alert to a specialization, environment, exact zone, learned spell or equipped item. **Actions** controls sound and local notifications. Group chat must be authorized explicitly for one saved alert. It is limited to once a minute outside combat. Saving another alert, reloading or loading a profile clears authorization.
+7. Test with sliders before enabling and saving. Test values never run actions. The live line shows load restrictions, the first failed comparison, possible conflicts and average evaluation time for active rules when profiling is available. You can undo or redo up to 15 advanced edits per session. Loading a profile clears this history.
+8. Use a full profile to preserve all native settings and class-specific triggers. **Share** exports one independent alert as `AL1:` text. Imports open as disabled drafts without chat or group membership. Full profiles include up to 80 advanced alerts. Older profiles without advanced settings leave existing advanced alerts alone.
+
+Blizzard's Cooldown Manager entries are available when the client provides them. A CDM cooldown with `> 0` can display a native countdown ring even if only its active state and a duration object are available. Protected values cannot be used for arbitrary comparisons. A question mark means the value could not be read. The advanced editor uses German or English.
+
 ## Usage
 
 | Command | Action |

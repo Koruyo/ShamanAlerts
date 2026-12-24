@@ -1,0 +1,451 @@
+-- Lua 5.1, from the addon root. All character data and game APIs are synthetic.
+local ns, frames = dofile("tests/setup.lua")
+local S,P = ns.Studio,ns.Profiles
+if ns.setEditClass then ns.setEditClass(nil) end
+assert(S and not next(S.Data()))
+local tm,combat,restricted,reads,stacks,notifications=100,false,false,0,4,0
+GetTime=function() return tm end
+InCombatLockdown=function() return combat end
+UnitExists=function() return true end
+UnitHealth=function() return 20 end
+UnitHealthMax=function() return 100 end
+C_Secrets={ShouldAurasBeSecret=function() return restricted end}
+C_Spell={GetSpellCooldown=function() return {startTime=99,duration=15} end,GetSpellTexture=function() return 123 end}
+C_UnitAuras={GetAuraDataByIndex=function(unit,i,filter)
+	reads=reads+1
+	if i==1 then return {spellId=408505,applications=stacks,expirationTime=108,duration=10} end
+end}
+PlaySoundFile=function() notifications=notifications+1 end
+local legacy=ns.takeSnapshot()
+legacy.studio=nil
+local old=P.Export()
+local function encode(t)
+	local p,out=P.internals,{}
+	p.serialize(p.compact(t),out)
+	return p.PREFIX..p.encode64(table.concat(out))
+end
+local before=encode(legacy)
+local a=S.New("Stack",408505)
+a.enabled,a.rules[1].kind,a.rules[1].value=true,"stacks",3
+a.group,a.layout,a.priority="icons","first",10
+a.effects[1]=S.Effect()
+a.effects[1].value=5
+a.sound=1
+assert(S.Commit(1,a))
+local b=S.Copy(a)
+b.name,b.priority="Low",1
+assert(S.Commit(2,b))
+S.Tick()
+assert(reads==2 and notifications==1)
+assert(S.state[1].shown and not S.state[2].shown)
+tm=104
+S.Tick()
+assert(notifications==1)
+stacks=5
+S.Tick()
+assert(S.state[1].effect==1 and notifications==2)
+restricted=true
+S.Tick()
+assert(not S.state[1].shown and not S.frames[1]:IsShown())
+local missing=S.Copy(a)
+missing.rules[1].op,missing.rules[1].value="=",0
+assert(S.Check(missing)==nil)
+restricted=false
+b.rules[2]=S.Trigger("health")
+b.rules[2].op,b.rules[2].value="<",35
+b.rules[3]=S.Trigger("combat")
+b.rules[3].join="or"
+assert(S.Evaluate(b,{4,15,0}))
+assert(not S.Evaluate(b,{1,15,0}))
+assert(S.Evaluate(b,{1,15,1}))
+assert(S.Evaluate(b,{nil,15,0})==nil)
+local clash=S.Copy(b)
+clash.rules[2]=S.Copy(b.rules[1])
+clash.rules[2].op="<"
+assert(S.Warning(clash):find("#2"))
+local code=S.Export(b)
+local single=assert(S.Import(code))
+assert(not single.enabled and single.group=="" and single.name==b.name)
+assert(not S.Import(code.."!!!"))
+assert(not S.Import("AL1:bad"))
+assert(S.Undo() and #S.Data()==1)
+assert(S.Undo(true) and #S.Data()==2)
+local exported=P.Export()
+local parsed=assert(P.Read(exported))
+assert(parsed.studio[2].name=="Low")
+assert(P.Import(before))
+assert(#S.Data()==2)
+assert(P.Save("With Studio"))
+assert(S.Commit(2,nil))
+assert(P.Load("With Studio") and #S.Data()==2)
+assert(P.Import(exported) and #S.Data()==2)
+local snapshot=ns.takeSnapshot()
+snapshot.studio[1].rules[1].kind="customCode"
+assert(not P.Import(encode(snapshot)))
+assert(#S.Data()==2 and S.Data()[1].rules[1].kind=="stacks")
+assert(P.Import(old) and #S.Data()==0)
+local current=ns.takeSnapshot()
+current.studio=nil
+assert(encode(current)==before, "classic settings changed after round-trip")
+combat=true
+assert(not S.Commit(1,b) and not S.Open())
+combat=false
+local w=assert(S.Open(b))
+for i,tab in ipairs(w.tabs) do
+	tab.scripts.OnClick(tab)
+	assert(w.page==i)
+end
+w.save.scripts.OnClick(w.save)
+w.save.scripts.OnClick(w.save)
+assert(#S.Data()==1)
+for _,v in ipairs(S.Templates()) do
+	if S.Valid(v) then S.Preview(v,{1,1,1,1,1}) end
+end
+S.Preview(nil)
+for _,view in ipairs(S.views) do
+	b.view=view
+	S.Preview(b,{4,20,1})
+end
+for _,kind in ipairs(S.types) do
+	b.rules[1].kind=kind
+	S.Check(b)
+end
+S.Preview(nil)
+C_CooldownViewer={GetCooldownViewerCategorySet=function() return {12} end,
+	GetCooldownViewerCooldownInfo=function() return {spellID=408505} end}
+assert(#S.Catalog()==1)
+local cd=S.New("CDM",12)
+cd.rules[1].kind="cdm"
+tm=100
+local pass,details=S.Check(cd)
+assert(pass and details[1].v==14)
+cd.rules[1].kind="cdmBuff"
+assert(S.Check(cd))
+-- Supplemental data affects appearance but never forces a trigger to pass.
+local extra=S.New("Data",408505)
+extra.rules[2]=S.Trigger("health")
+extra.rules[2].join="data"
+extra.effects[1]=S.Effect()
+extra.effects[1].trigger=2
+extra.effects[1].op="<"
+extra.effects[1].value=35
+local visible,_,look=S.Evaluate(extra,{1,21})
+assert(visible and look==1)
+visible,_,look=S.Evaluate(extra,{1,nil})
+assert(visible and not look)
+assert(not S.Evaluate(extra,{0,12}))
+if S.Owner()=="SHAMAN" then
+	local choice=S.Templates()[2]
+	assert(S.Valid(choice) and choice.icon==403)
+	local show,_,e=S.Evaluate(choice,{5,3,100})
+	assert(show and choice.effects[e].icon==421)
+	show,_,e=S.Evaluate(choice,{5,4,22})
+	assert(show and choice.effects[e].icon==331)
+end
+local id=S.New("Event")
+id.enabled=true
+id.rules[1]=S.Trigger("event",123)
+id.rules[1].seconds=4
+assert(P.Import(old))
+assert(S.Commit(1,id))
+local driver=S.driver
+driver.scripts.OnEvent(driver,"UNIT_SPELLCAST_SUCCEEDED","target","",123)
+assert(not S.Check(id))
+driver.scripts.OnEvent(driver,"UNIT_SPELLCAST_SUCCEEDED","player","",123)
+assert(S.Check(id))
+tm=tm+5
+assert(not S.Check(id))
+-- A protected duration is handed to the native Cooldown widget only.
+local hidden={}
+issecretvalue=function(v) return v==hidden end
+C_Spell.GetSpellCooldown=function() return {isActive=true,isOnGCD=false,duration=hidden,startTime=hidden} end
+C_Spell.GetSpellCooldownDuration=function() return hidden end
+cd.rules[1].kind,cd.rules[1].op,cd.rules[1].value="cdm",">",0
+local active,rows=S.Check(cd)
+assert(active and rows[1].v==nil and rows[1].native)
+cd.rules[1].value=5
+assert(S.Check(cd)==nil)
+issecretvalue=nil
+-- Rich exports and drafts must never enable chat automatically.
+extra.enabled,extra.chat=true,"Example"
+local one=S.Import(S.Export(extra))
+assert(one and not one.enabled and one.chat=="")
+local sends=0
+IsInGroup=function() return true end
+IsInRaid=function() return false end
+C_ChatInfo={SendChatMessage=function() sends=sends+1 end}
+assert(S.Commit(1,extra))
+S.Tick()
+assert(sends==0)
+assert(P.Save("Rich"))
+assert(P.Load("Rich"))
+assert(not S.chatAllowed)
+S.Tick()
+assert(sends==0)
+local saved=P.Export()
+local damaged=ns.takeSnapshot()
+damaged.studio[1].effects[1].trigger=99
+assert(not P.Import(encode(damaged)))
+assert(P.Export()==saved)
+local loaded=S.Open()
+assert(loaded.draft.name=="Data")
+loaded.tabs[1].scripts.OnClick()
+local input=loaded.fields[8].edit
+GetCursorInfo=function() return "spell",0,0,1234 end
+input.scripts.OnReceiveDrag()
+assert(loaded.draft.rules[1].id==1234 and S.Data()[1].rules[1].id==408505)
+assert(P.Load("Rich"))
+assert(S.Open().draft.rules[1].id==408505)
+local large=ns.takeSnapshot()
+for i=1,80 do
+	local row=S.New("Load test "..i,1234)
+	for n=1,12 do row.rules[n]=S.Trigger("stacks",1234);row.effects[n]=S.Effect() end
+	large.studio[i]=row
+end
+assert(P.Import(encode(large)))
+assert(#S.Data()==80 and #S.Data()[80].effects==12)
+assert(P.Import(saved) and #S.Data()==1)
+-- Both editors share the sidebar, without adding synthetic rows to the classic engine.
+local editor=S.Open()
+local view
+for _,f in ipairs(frames) do if f.view and f.view.search then view=f.view end end
+assert(view and view.createPage.simple and view.createPage.advanced)
+local function click(f,button) f.scripts.OnClick(f,button or "LeftButton") end
+local function search(q)
+	view.search:SetText(q)
+	view.search.scripts.OnTextChanged(view.search)
+	local found={}
+	for _,row in ipairs(view.rows) do if row.alert then found[#found+1]=row end end
+	return found
+end
+local n=#ns.alerts
+local found=search("advanced data spell:408505")
+assert(#search("erweitert data spell:408505")==1)
+assert(#found==1 and found[1].alert.studio==1)
+local on=S.Data()[1].enabled
+click(found[1],"RightButton")
+assert(S.Data()[1].enabled~=on and editor.draft.enabled~=on)
+click(found[1])
+click(editor.mode)
+assert(editor.simple and #editor.draft.effects>0)
+click(editor.indicators[1])
+assert(not editor.simple and editor.page==1)
+click(editor.mode)
+local box=editor.fields[1].edit
+box:SetText("Integrated test")
+box.scripts.OnTextChanged(box,true)
+click(editor.advanced)
+assert(not editor.simple and editor.dirty and editor.draft.name=="Integrated test")
+click(editor.save)
+assert(S.Data()[1].name=="Integrated test" and #S.Data()[1].effects>0)
+assert(#search("integrated test")==1)
+click(view.newAlert)
+click(view.createPage.advanced)
+assert(editor.index==nil and not editor.simple)
+local original=search("")[1].alert
+ns.SelectAlert(original)
+click(view.studio)
+assert(editor.draft.classic==original.key and not editor.index)
+local rule=editor.draft.rules[1]
+rule.kind,rule.id="buff",408505
+editor.draft.name="Linked test"
+editor.draft.enabled=true
+assert(S.Valid(editor.draft))
+click(editor.save)
+assert(not S.Linked(original,S.Owner()))
+click(editor.save)
+assert(S.Linked(original,S.Owner())==2 and #ns.alerts==n)
+assert(S.Import(S.Export(S.Data()[2])).classic==nil)
+assert(not S.Commit(3,S.Data()[2]))
+local same=search(original.key)
+local hits=0
+for _,row in ipairs(same) do
+	assert(row.alert~=original)
+	if row.alert.studio==2 then hits=hits+1 end
+end
+assert(hits==1)
+assert(P.Import(P.Export()))
+assert(S.Linked(ns.alerts[original.key],S.Owner())==2)
+click(search("Linked test")[1])
+click(editor.delete)
+click(editor.delete)
+assert(not S.Linked(original,S.Owner()) and #S.Data()==1 and #ns.alerts==n)
+-- A linked Maelstrom must use the exact same texture, side offsets, tint and mirroring.
+if ns.setEditClass then ns.setEditClass("SHAMAN") end
+local mael=assert(ns.alerts.maelstrom)
+local a=S.FromAlert(mael)
+a.classic=mael.key
+assert(a.view=="original" and a.visual==mael.key and a.rules[1].id==408505 and S.Valid(a))
+assert(a.text=="" and a.size==mael.s.size)
+local artwork=ns.studioGraphics
+local style,drawn=artwork.style,{}
+artwork.style=function(g,source,spot,...)
+	assert(source.s==mael.s)
+	drawn[#drawn+1]=spot
+	return style(g,source,spot,...)
+end
+local expected=ns.computeSpots(mael.s)
+local threshold=a.rules[1].value
+assert(S.Preview(a,{threshold}))
+assert(#drawn==#expected and #drawn==2)
+for i,spot in ipairs(expected) do
+	assert(drawn[i].mirror==spot.mirror and drawn[i].x==spot.x and drawn[i].y==spot.y)
+end
+assert(drawn[1].mirror~=drawn[2].mirror)
+artwork.style=style
+local oldArt=S.Copy(a)
+oldArt.visual,oldArt.view,oldArt.text=nil,"art","{name} {value}"
+assert(S.View(oldArt)=="original")
+oldArt.rules[1].id=53817
+restricted=false
+stacks=threshold
+local _,readings=S.Check(oldArt)
+assert(readings[1].v==threshold)
+assert(S.Import(S.Export(oldArt)).visual=="maelstrom")
+local template=S.Templates("SHAMAN")[1]
+assert(template.view=="original" and not template.classic and template.visual==mael.key)
+local editor=S.Open(oldArt)
+assert(editor.draft.view=="original")
+editor.switch(3)
+click(editor.cards.icon)
+assert(editor.draft.view=="icon")
+click(editor.cards.original)
+editor.fields[11].action()
+click(editor.cards.bar)
+assert(S.preview:IsShown() and S.miniPreview:IsShown() and S.preview.fraction==.6)
+click(editor.ringToggle)
+assert(editor.draft.view=="ring" and S.preview.used>0 and S.preview.fraction==.6)
+editor.meter.resize(222,94)
+assert(editor.draft.ringStyle.height==94)
+click(editor.meter.tools[2])
+local picker
+ColorPickerFrame={SetupColorPickerAndShow=function(_,options) picker=options end,GetColorRGB=function() return .1,.2,.3 end}
+click(editor.meter.controls[1].button)
+picker.swatchFunc()
+assert(editor.draft.ringStyle.fill[2]==.2)
+assert(S.preview.arcColor==editor.draft.ringStyle.fill)
+assert(S.preview.arcThickness==editor.draft.ringStyle.thickness*editor.draft.scale/100)
+picker.cancelFunc()
+click(editor.meter.tools[3])
+click(editor.meter.controls[2].button)
+assert(editor.draft.ringStyle.shape=="square")
+click(editor.meter.tools[4])
+click(editor.meter.controls[1].button)
+click(editor.cards.bar)
+editor.meter.resize(370,28)
+assert(editor.draft.width==370 and editor.draft.barStyle.height==28)
+click(editor.meter.controls[8].button)
+assert(S.preview.scripts.OnUpdate)
+local elapsed=S.preview.elapsed
+S.preview.scripts.OnUpdate(S.preview,.016)
+assert(S.preview.elapsed>elapsed)
+if editor.toolbar.add.step then editor.toolbar.add.step() else click(editor.toolbar.add) end
+assert(#editor.draft.layers==1 and S.preview.extras[1]:IsShown())
+click(editor.cards.icon)
+click(editor.ringToggle)
+assert(editor.draft.layers[1].view=="ring")
+if editor.toolbar.add.step then editor.toolbar.add.step() else click(editor.toolbar.add) end
+click(editor.cards.art)
+click(editor.graphics)
+click(editor.art.apply)
+assert(editor.draft.layers[2].graphics)
+local combined=assert(S.Import(assert(S.Export(editor.draft))))
+assert(combined.barStyle.height==28 and combined.layers[1].ringStyle and combined.layers[2].graphics)
+combined.layers[1].ringStyle.thickness=999
+assert(not S.Valid(combined))
+click(editor.toolbar.remove);click(editor.toolbar.remove)
+click(editor.toolbar.remove);click(editor.toolbar.remove)
+assert(#editor.draft.layers==0)
+click(editor.ringToggle)
+click(editor.ringToggle)
+assert(editor.draft.view=="icon")
+click(editor.cards.original)
+local prior=mael.s.texture
+click(editor.graphics)
+assert(view.graphicTarget and view.graphicTarget.s~=mael.s)
+local thumb
+for _,t in ipairs(view.pictureThumbs) do if t.key and t.key~=prior then thumb=t;break end end
+assert(thumb)
+local key=thumb.key
+click(thumb)
+assert(view.graphicTarget.s.texture==key and mael.s.texture==prior)
+click(editor.art.layout)
+click(view.layoutButton)
+local layout=view.graphicTarget.s.layout
+click(editor.art.apply)
+assert(not view.graphicTarget and editor.draft.graphics.texture==key and editor.draft.graphics.layout==layout)
+assert(S.Valid(editor.draft))
+assert(S.Import(assert(S.Export(editor.draft))).graphics.texture==key)
+click(editor.graphics)
+click(editor.art.cancel)
+assert(editor.draft.graphics.texture==key)
+editor.fields[11].action()
+assert(editor.draft.size==mael.s.size and editor.draft.view=="original")
+local settings=mael.s
+local oldParts=settings.perStack
+settings.perStack=true
+assert(S.Evaluate(a,{math.ceil(threshold/2)}))
+settings.perStack=oldParts
+S.Preview(nil)
+-- Normal settings remain authoritative, including settings without editor fields.
+click(editor.revert)
+if editor.dirty then click(editor.revert) end
+if ns.setEditClass then ns.setEditClass(nil) end
+local seen,total={},0
+local function checkNormal()
+	for _,alert in ipairs(ns.alerts) do
+		if not seen[alert.key] then
+			seen[alert.key]=true
+			total=total+1
+			local a=S.Extend(alert,alert.def.class or S.Owner())
+			assert(S.Valid(a) and S.NativeCount(a)==#a.rules,alert.key)
+			local warning,bad=S.Warning(a)
+			assert(not bad,alert.key.." "..warning)
+			assert(S.Original(a)==alert and a.enabled==not not alert.s.enabled)
+		end
+	end
+end
+checkNormal()
+if ns.setEditClass then
+	for class in pairs(ns.CLASS_SPECS) do ns.setEditClass(class);checkNormal() end
+	ns.setEditClass(nil)
+end
+local original=assert(ns.alerts.maelstrom or ns.alerts[1])
+local before=S.Copy(original.s)
+local draft=S.Extend(original,S.Owner())
+draft.enabled=true
+local editor=S.Open(draft)
+assert(editor.draft.classic==original.key)
+click(editor.save)
+local idx=assert(S.Linked(original,S.Owner()))
+assert(S.Data()[idx].native and not S.Replaced(original) and S.Allowed(original))
+assert(ns.alertEnabled(original))
+local function equal(a,b)
+	if type(a)~="table" then return a==b end
+	for k,v in pairs(a) do if not equal(v,b[k]) then return false end end
+	for k in pairs(b) do if a[k]==nil then return false end end
+	return true
+end
+assert(equal(before,original.s))
+assert(S.Toggle(idx) and not ns.alertEnabled(original))
+assert(S.Toggle(idx) and ns.alertEnabled(original))
+local filter=S.Copy(S.Data()[idx])
+filter.rules[#filter.rules+1]=S.Trigger("health")
+filter.rules[#filter.rules].value=95
+assert(S.NativeCount(filter)==#filter.rules-1)
+assert(S.Commit(idx,filter))
+assert(not S.Allowed(original))
+filter.rules[#filter.rules].value=5
+assert(S.Commit(idx,filter))
+assert(S.Allowed(original))
+assert(P.Import(P.Export()))
+assert(S.Data()[idx].native and not S.Replaced(ns.alerts[original.key]))
+local linked=ns.alerts[original.key]
+local editor=S.Open(nil,idx)
+assert(editor.index==idx and editor.draft.classic==linked.key)
+click(editor.save)
+assert(S.Data()[idx].native and ns.alertEnabled(linked))
+assert(S.Commit(idx,nil) and not S.Linked(linked,S.Owner()))
+assert(ns.alertEnabled(linked)==linked.s.enabled)
+assert(ns.commands.advanced==ns.commands.erweitert)
+io.write("Normal / Advanced checks passed for ",total," alerts\n")

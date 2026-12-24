@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.85.0
+- Combine up to four display layers on one alert. Add a cooldown ring to an icon, place text over artwork or add a segmented bar.
+- Customize colors, borders, icon shape and placement. Drag the preview handle to resize a bar or ring.
+- Use the same artwork gallery and layout controls in both editors. Preview animations while editing and choose pulse, fade or bounce in Normal.
+- Hide the options background image by default. Existing preferences are preserved.
+- Match the original artwork, tint, mirrored positions and per-stack graphics when editing classic alerts in the advanced editor.
+- Share one searchable list across Normal and Advanced views. Switch views without losing rules and restore the original after conversion.
+- Add an Advanced view alongside Normal. Combine triggers, conditional styles, dynamic text, group layouts, item and cooldown checks, load filters and actions.
+- Add a draggable preview, test sliders, live diagnostics, undo and redo, templates and single-alert sharing. Advanced alerts are stored separately and included in profiles.
+- Preserve Fire Nova thresholds and fire totem positioning when exporting settings.
+
 ## 2.84.0
 - Choose blessing priority and individual class buffs per specialization. Automatic chat requests for a newly received unwanted blessing are off by default, stored separately from profiles and limited to once per minute outside combat.
 - Show missing class buffs on the buff bar when providers are present. Click a question mark outside combat to ask in group chat. Enhancement prefers Kings, Might, then Wisdom.

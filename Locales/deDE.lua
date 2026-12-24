@@ -2,6 +2,7 @@
 local _, ns = ...
 if ns.locale ~= "deDE" then return end
 local L = ns.L
+L["Invalid advanced alerts"] = "Die erweiterten Alarme sind ungültig oder überschreiten das Limit."
 
 L["     Custom alerts: title, kind (active, missing, stacks, ready), unit (player, target), auratype (buff, debuff, mine), timer"] = "     Eigene Alarme: title, kind (active, missing, stacks, ready), unit (player, target), auratype (buff, debuff, mine), timer"
 L["     Display: display (icon, texture), iconzoom, iconborder, bordercolor, iconspell (spell ID, name, path or auto)"] = "     Darstellung: display (icon, texture), iconzoom, iconborder, bordercolor, iconspell (Zauber-ID, Name, Pfad oder auto)"

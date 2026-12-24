@@ -47,7 +47,7 @@ function StaticPopup_Show(id, text, _, callback)
 	popup = { text = text, accept = function() StaticPopupDialogs[id].OnAccept(nil, callback) end }
 end
 local ns = {}
-for _, name in ipairs({ "Locales/Locales", "ShamanAlerts", "Hotkeys", "Totems", "Supplies", "Profiles", "Options" }) do
+for _, name in ipairs({ "Locales/Locales", "ShamanAlerts", "Hotkeys", "Totems", "Supplies", "Profiles", "Studio", "Options", "StudioUI" }) do
 	assert(loadfile(name .. ".lua"))("ShamanAlerts", ns)
 end
 for _, frame in ipairs(frames) do

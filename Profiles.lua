@@ -16,7 +16,7 @@ local P = {}
 ns.Profiles = P
 
 local PREFIX = "!SHA1!"
-local MAX_TEXT = 200000 -- längere Texte sind sicher kein Export dieses Addons
+local MAX_TEXT = 900000 -- längere Texte sind sicher kein Export dieses Addons
 local MAX_NAME = 32
 local MAX_PROFILES = 30
 -- Diese Felder stehen immer im Text. Fehlten sie, hielte das Addon den Stand
@@ -192,14 +192,17 @@ end
 -- Lässt bei den eingebauten Alarmen und der Totem-Leiste weg, was der
 -- Voreinstellung entspricht.
 local function compact(snapshot)
-	local result = { alerts = {}, custom = snapshot.custom, font = snapshot.font, rotation = snapshot.rotation, totems = {} }
+	local result = { alerts = {}, custom = snapshot.custom, studio = snapshot.studio, font = snapshot.font, rotation = snapshot.rotation, totems = {} }
 	local builtIn = {}
 	for _, def in ipairs(ns.ALERT_DEFS) do
 		builtIn[def.key] = true
 		local stored, kept = snapshot.alerts[def.key], {}
 		if type(stored) == "table" then
 			for key, value in pairs(stored) do
-				if ALWAYS[key] or not sameValue(value, def.defaults[key]) then kept[key] = value end
+				-- Keep fields whose absence triggers legacy migrations on the next import.
+				local migrate = (def.key == "firenova" and (key == "bossEnemies" or key == "eleEnemies" or key == "frontEnemies" or key == "manaEnemies"))
+					or (def.key == "sha_totemfire" and (key == "placeLike" or key == "splitRevision"))
+				if migrate or ALWAYS[key] or not sameValue(value, def.defaults[key]) then kept[key] = value end
 			end
 		end
 		result.alerts[def.key] = kept
@@ -264,6 +267,7 @@ function P.Read(text)
 			if value.alerts[spec.key] then known = true end
 		end
 	end
+	if value.studio ~= nil and ns.Studio and not ns.Studio.Plan(value.studio) then return nil, damaged end
 	if not known then return nil, L["There are no ShamanAlerts settings in it."] end
 	return value
 end
