@@ -200,16 +200,22 @@ do
 		if f.field == "path" then path = f end
 	end
 	local a = assert(ns.state.moving)
-	local blend=window.view.artBlend.buttons
+	local blend=window.view.artBlend
 	local beforeBlend=ns.scheduleBuild
 	local rebuilds=0
 	ns.scheduleBuild=function(owner) assert(owner==a);rebuilds=rebuilds+1 end
-	for _,mode in ipairs({"ADD","BLEND","AUTO"}) do
-		blend[mode].scripts.OnClick(blend[mode])
-		assert(a.s.blendMode==mode and blend[mode].chosen)
+	for _,mode in ipairs({"BLEND","ADD","MOD","ALPHAKEY","DISABLE","AUTO"}) do
+		local step=blend.mode.step or blend.mode.scripts.OnClick
+		step(blend.mode)
+		assert(a.s.blendMode==mode)
+	end
+	for _,effect in ipairs({"GLOW","SHADOW","NEON","NONE"}) do
+		local step=blend.effect.step or blend.effect.scripts.OnClick
+		step(blend.effect)
+		assert(a.s.artEffect==effect)
 	end
 	ns.scheduleBuild=beforeBlend
-	assert(rebuilds==3)
+	assert(rebuilds==10)
 	local original = a.s.color
 	assert(not a.s.recolor)
 	local toggle=window.view.pathToggle
@@ -260,6 +266,87 @@ do
 	ns.SelectAlert(a)
 end
 
+-- Mouse edits affect one copy or the entire group and survive a profile round trip.
+do
+	local a=ns.state.moving
+	local original=ns.Studio.Copy(a.s)
+	local oldCursor,oldSchedule=GetCursorPosition,ns.scheduleBuild
+	ns.scheduleBuild=function(owner) assert(owner==a) end
+	local function click(b) b.scripts.OnClick(b) end
+	click(window.view.presets.sides)
+	local p=a.preview.placement
+	click(p.single)
+	click(p.next)
+	assert(p.front==1 and p.hover==1)
+	click(window.view.positionMouse)
+	local mask=assert(window.view.placementMask)
+	assert(mask.root==a.preview)
+	assert(mask.steps[16].chosen and not p.step and mask.measures.chosen)
+	assert(p.boxes[1].measure.label:GetText():find(a.s.size.." × "..a.s.size,1,true))
+	click(mask.measures)
+	assert(not p.boxes[1].measure:IsShown())
+	click(mask.measures)
+	click(mask.steps[8])
+	local total=#mask.lines
+	click(mask.steps[32])
+	assert(mask.steps[32].chosen and not mask.lines[total]:IsShown())
+	click(mask.snap)
+	assert(p.step==32)
+	local function drag(x,y)
+		local b=p.boxes[1]
+		GetCursorPosition=function() return 0,0 end
+		b.scripts.OnDragStart(b)
+		GetCursorPosition=function() return x,y end
+		b.scripts.OnUpdate(b)
+		b.scripts.OnDragStop(b)
+	end
+	local sx,sy=a.s.x,a.s.y
+	drag(-43,21)
+	assert(p.items[1].x%32==0 and p.items[1].y%32==0 and a.s.x==sx and a.s.y==sy)
+	local px,py=p.items[1].x,p.items[1].y
+	local oldShift=IsShiftKeyDown
+	IsShiftKeyDown=function() return true end
+	drag(3,-2)
+	IsShiftKeyDown=oldShift
+	assert(p.items[1].x==px+3 and p.items[1].y==py-2)
+	click(p.all)
+	local gap=p.items[2].x-p.items[1].x
+	drag(15,-40)
+	assert(a.s.x%32==0 and a.s.y%32==0 and p.items[2].x-p.items[1].x==gap)
+	click(mask.toggleGrid)
+	assert(not p.step and not mask.lines[1]:IsShown() and p.boxes[1].measure:IsShown())
+	click(p.single)
+	a.s.x,a.s.y=sx,sy
+	click(window.view.resetCopies)
+	click(mask.done)
+	mask.scripts.OnHide(mask)
+	assert(not mask.root and not p.step and not p.boxes[1].measure:IsShown())
+	local b=p.boxes[1]
+	local x,y,size=a.s.x,a.s.y,a.s.size
+	GetCursorPosition=function() return 100,200 end
+	b.scripts.OnDragStart(b)
+	GetCursorPosition=function() return 116,193 end
+	b.scripts.OnUpdate(b)
+	b.scripts.OnDragStop(b)
+	b.scripts.OnMouseWheel(b,1)
+	local spots=ns.computeSpots(a.s)
+	assert(spots[1].x==16-a.s.distance and spots[1].y==-7 and spots[1].size>size and not spots[2].size)
+	assert(a.s.x==x and a.s.y==y and a.s.size==size)
+	assert(profiles.Read(profiles.Export()).alerts[a.key].copyOffsets["1"].x==16)
+	click(p.all)
+	b.scripts.OnDragStart(b)
+	GetCursorPosition=function() return 122,196 end
+	b.scripts.OnDragStop(b)
+	b.scripts.OnMouseWheel(b,1)
+	assert(a.s.x==x+6 and a.s.y==y+3 and a.s.size>size and ns.computeSpots(a.s)[1].size>spots[1].size)
+	click(window.view.resetCopies)
+	assert(not next(a.s.copyOffsets))
+	click(p.single)
+	GetCursorPosition,ns.scheduleBuild=oldCursor,oldSchedule
+	for k in pairs(a.s) do a.s[k]=nil end
+	for k,v in pairs(original) do a.s[k]=v end
+	ns.applyPreview(a)
+end
 -- Only the visible sound list is read, once per refresh.
 do
 	local scans, before = 0, LibStub

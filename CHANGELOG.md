@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.85.2
+- Add a centered placement grid with optional snapping and live dimensions for each picture. Hold Shift to drag freely.
+- Move and resize individual pictures or a complete alert directly on screen. Quick layouts, a temporary hide-editor mode and cycling through overlapping pictures are available in both editors.
+- Combine Multiply, Cutout or Opaque blending with optional Glow, Shadow or Neon effects in both artwork editors. Existing alerts keep their appearance.
+
 ## 2.85.1
 - Choose Auto, Normal or Additive blending for artwork in both editors, including pictures with a preset blend mode.
 - Offer both Firewater items on the Juju Might slot for melee and track their shared buff timer.

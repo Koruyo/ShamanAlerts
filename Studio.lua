@@ -87,11 +87,19 @@ local function rgb(c)
 end
 local function validGraphics(g)
 	local schema=defaults
-	if g.recolor~=nil or g.blendMode~=nil then
+	if g.recolor~=nil or g.blendMode~=nil or g.artEffect~=nil or g.copyOffsets~=nil then
 		schema=copy(defaults)
+		if g.copyOffsets~=nil then
+			if not ns.validOffsets(g.copyOffsets) then return false end
+			schema.copyOffsets={}
+		end
 		if g.recolor~=nil then schema.recolor=false end
+		if g.artEffect~=nil then
+			if not ns.artEffects[g.artEffect] then return false end
+			schema.artEffect="NONE"
+		end
 		if g.blendMode~=nil then
-			if g.blendMode~="AUTO" and g.blendMode~="BLEND" and g.blendMode~="ADD" then return false end
+			if not ns.blendModes[g.blendMode] then return false end
 			schema.blendMode="AUTO"
 		end
 	end
@@ -573,8 +581,12 @@ function S.GraphicsDraft(a)
 	else
 		g.recolor=S.View(a)=="original" and s.recolor==true
 	end
+	local offsets=(a.graphics or s).copyOffsets
+	if ns.validOffsets(offsets) then g.copyOffsets=copy(offsets) end
 	local mode=(a.graphics or s).blendMode
-	g.blendMode=(mode=="ADD" or mode=="BLEND") and mode or "AUTO"
+	g.blendMode=ns.blendModes[mode] and mode or "AUTO"
+	local effect=(a.graphics or s).artEffect
+	g.artEffect=ns.artEffects[effect] and effect or "NONE"
 	g.spellIDs=s.spellIDs or {[id]=true}
 	g.invert=s.invert
 	g.threshold=math.max(1,a.rules[1].value)
@@ -586,8 +598,10 @@ end
 function S.ApplyGraphics(a,g)
 	local settings={}
 	for key in pairs(defaults) do settings[key]=copy(g[key]) end
+	settings.copyOffsets=copy(g.copyOffsets)
 	settings.recolor=g.recolor==true
 	settings.blendMode=g.blendMode or "AUTO"
+	settings.artEffect=g.artEffect or "NONE"
 	a.graphics=settings
 	a.size,a.x,a.y=g.size,g.x,g.y
 	a.animation=ns.motion(g)
@@ -756,6 +770,7 @@ local function originalArt(f,original,a,values,e,scale,preview)
 	end
 	local spots,_,_,w,h=api.bounds(s)
 	local size=a.size*scale
+	if preview then f.editSpots,f.editScale,f.editParts,f.editSize=spots,scale,parts,a.size end
 	local stackSettings={perStack=s.perStack,threshold=threshold}
 	local count=0
 	local alert=original
@@ -773,10 +788,12 @@ local function originalArt(f,original,a,values,e,scale,preview)
 			local visible=not steps or stacks>=math.max(1,need)
 			if visible then
 				g.back:ClearAllPoints()
-				g.back:SetSize(size,size)
+				local side=spot.size and spot.size*scale or size
+				g.back:SetSize(side,side)
 				g.back:SetPoint("CENTER",layer,"CENTER",spot.x*scale,spot.y*scale)
 				api.style(g,alert,spot,false,parts>1 and preset.partPath:format(part) or nil,part)
 			end
+			if not visible then ns.hideArtLayers(g.main) end
 			g.main:SetShown(visible)
 			g.back:SetShown(visible)
 			if g.caption and not visible then g.caption:Hide() end
@@ -784,6 +801,7 @@ local function originalArt(f,original,a,values,e,scale,preview)
 	end
 	for j=count+1,#f.graphics do
 		local g=f.graphics[j]
+		ns.hideArtLayers(g.main)
 		g.main:Hide(); g.back:Hide()
 		if g.caption then g.caption:Hide() end
 	end
@@ -970,6 +988,7 @@ local function paintOne(f,a,values,idx,x,y,preview)
 	f:SetPoint("CENTER",f.dock or UIParent,"CENTER",x,y)
 	if anim~="none" then animate(f,0) end
 	local bar = a.view == "bar"
+	if preview then f.editSpots=nil end
 	local original=S.View(a)=="original" and S.Original(a)
 	if drawn(a) then
 		if preview or f.drawConfig~=a then f.drawConfig,f.drawAlert=a,S.GraphicsDraft(a) end
@@ -1082,6 +1101,304 @@ function S.Example(canvas,kind,stacks)
 	paint(f,a,values,idx,kind=="combo" and 24 or 0,0,true)
 	return f
 end
+-- Mouse editing belongs to the preview only. Never register live alert frames for input.
+do
+local function limit(v,lo,hi) return math.max(lo,math.min(hi,math.floor(v+.5))) end
+local function coord(v) return limit(v,-4000,4000) end
+local function zoom(delta) return 1.08^delta end
+local function adjust(s,index,x,y,wheel)
+	local offsets=ns.validOffsets(s.copyOffsets) and copy(s.copyOffsets) or {}
+	local key=tostring(index)
+	local p=offsets[key] or {}
+	if wheel then
+		p.size=limit((p.size or s.size)*zoom(wheel),16,1000)
+	else
+		p.x=limit((p.x or 0)+x,-8000,8000)
+		p.y=limit((p.y or 0)+y,-8000,8000)
+	end
+	offsets[key]=p
+	s.copyOffsets=offsets
+end
+local function resize(s,wheel)
+	local size=limit(s.size*zoom(wheel),16,1000)
+	local ratio=size/s.size
+	s.size=size
+	if #ns.computeSpots(s)<2 then return end
+	s.distance=limit(s.distance*ratio,0,500)
+	if not ns.validOffsets(s.copyOffsets) then return end
+	local offsets=copy(s.copyOffsets)
+	for _,p in pairs(offsets) do
+		if p.x then p.x=limit(p.x*ratio,-8000,8000) end
+		if p.y then p.y=limit(p.y*ratio,-8000,8000) end
+		if p.size then p.size=limit(p.size*ratio,16,1000) end
+	end
+	s.copyOffsets=offsets
+end
+local function measurements(p)
+	for i,b in ipairs(p.boxes) do
+		local item=p.items and p.items[i]
+		if item and p.measures then
+			if not b.measure then
+				local badge=CreateFrame("Frame",nil,b)
+				badge:SetSize(108,31)
+				badge:SetPoint("TOP",b,"BOTTOM",0,-2)
+				badge:SetClampedToScreen(true)
+				local bg=badge:CreateTexture(nil,"BACKGROUND")
+				bg:SetAllPoints()
+				bg:SetColorTexture(.015,.028,.05,.92)
+				badge.label=badge:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+				badge.label:SetPoint("CENTER")
+				b.measure=badge
+			end
+			local function round(v) return math.floor(v+.5) end
+			b.measure.label:SetText(("%d × %d\n|cff85deffX %d   Y %d|r"):format(
+				round(item.width),round(item.height),round(item.x),round(item.y)))
+			b.measure:Show()
+		elseif b.measure then b.measure:Hide() end
+	end
+end
+function S.Grid(root,step,measures)
+	local p=root.placement
+	p.step,p.measures=step,measures
+	measurements(p)
+end
+local function highlight(p,hover)
+	p.hover=hover
+	measurements(p)
+	for i,b in ipairs(p.boxes) do
+		local lit=hover and (p.group or hover==i)
+		for _,edge in ipairs(b.edges) do edge:SetShown(not not lit) end
+	end
+end
+local function selectMode(p,group)
+	p.group=group
+	p.next:SetEnabled(not group)
+	p.single:SetText((not group and "|cff64deff" or "|ffaaaaaa")..L("Individual","Einzeln").."|r")
+	p.all:SetText((group and "|cff64deff" or "|ffaaaaaa")..L("Group","Gruppe").."|r")
+	p.single:Enable();p.all:Enable()
+	if group then p.all:Disable() else p.single:Disable() end
+	highlight(p,nil)
+end
+local function newBox(p,i)
+	local b=CreateFrame("Button",nil,p)
+	b:SetFrameLevel(p:GetFrameLevel()+i)
+	b:EnableMouseWheel(true)
+	b:RegisterForDrag("LeftButton")
+	b.edges={}
+	for _,side in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
+		local edge=b:CreateTexture(nil,"OVERLAY")
+		edge:SetColorTexture(.26,.86,1,.95)
+		if side=="TOP" or side=="BOTTOM" then
+			edge:SetPoint(side.."LEFT");edge:SetPoint(side.."RIGHT");edge:SetHeight(2)
+		else
+			edge:SetPoint("TOP"..side);edge:SetPoint("BOTTOM"..side);edge:SetWidth(2)
+		end
+		edge:Hide()
+		b.edges[#b.edges+1]=edge
+	end
+	b:SetScript("OnEnter",function() highlight(p,i) end)
+	b:SetScript("OnLeave",function() if not p.drag then highlight(p,nil) end end)
+	b:SetScript("OnMouseWheel",function(_,delta)
+		if not locked() and not p.drag and p.edit then p.edit(i,p.group,0,0,delta,true) end
+	end)
+	local function update()
+		local drag=p.drag
+		if not drag or locked() then return end
+		local x,y=GetCursorPosition()
+		local scale=UIParent:GetEffectiveScale()
+		-- Always quantize the total motion from the initial grab. Slow movement
+		-- and fractional layer scales must not accumulate rounding errors.
+		local step=p.step
+		if IsShiftKeyDown and IsShiftKeyDown() then step=nil end
+		local function offset(cursor,origin,center)
+			local d=(cursor-origin)/scale
+			if step then d=math.floor((center+d)/step+.5)*step-center end
+			return math.floor(d/drag.unit+.5)*drag.unit
+		end
+		local dx,dy=offset(x,drag.x,drag.cx),offset(y,drag.y,drag.cy)
+		local mx,my=dx-drag.dx,dy-drag.dy
+		drag.dx,drag.dy=dx,dy
+		if mx~=0 or my~=0 then drag.edit(i,drag.group,mx,my,nil,false) end
+	end
+	b:SetScript("OnDragStart",function()
+		if locked() or not p.edit then return end
+		local x,y=GetCursorPosition()
+		local item=p.items[i]
+		p.drag={x=x,y=y,dx=0,dy=0,group=p.group,edit=p.edit,
+			cx=p.group and p.cx or item.x,cy=p.group and p.cy or item.y,
+			unit=not p.group and item.many and item.scale or 1}
+		b:SetScript("OnUpdate",update)
+	end)
+	b:SetScript("OnDragStop",function()
+		local drag=p.drag
+		if not drag then return end
+		update()
+		b:SetScript("OnUpdate",nil)
+		p.drag=nil
+		highlight(p,nil)
+		drag.edit(i,drag.group,0,0,nil,true)
+	end)
+	b:SetScript("OnHide",function() b:SetScript("OnUpdate",nil) end)
+	p.boxes[i]=b
+	return b
+end
+local function controls(root,items,cx,cy,edit)
+	local p=root.placement
+	if not p then
+		p=CreateFrame("Frame",nil,root)
+		root.placement=p
+		p:SetAllPoints(root)
+		p:SetFrameLevel(root:GetFrameLevel()+8)
+		p.boxes={}
+		p:SetScript("OnHide",function() p.drag=nil;p.edit=nil;highlight(p,nil) end)
+		local bar=CreateFrame("Frame",nil,p)
+		p.bar=bar
+		bar:SetFrameLevel(p:GetFrameLevel()+80)
+		bar:SetSize(284,48)
+		bar:SetClampedToScreen(true)
+		local bg=bar:CreateTexture(nil,"BACKGROUND")
+		bg:SetAllPoints();bg:SetColorTexture(.025,.045,.08,.92)
+		for j,key in ipairs({"single","all"}) do
+			local button=CreateFrame("Button",nil,bar,"UIPanelButtonTemplate")
+			p[key]=button
+			button:SetPoint("TOPLEFT",bar,"TOPLEFT",5+(j-1)*94,-3)
+			button:SetSize(92,22)
+			button:SetScript("OnClick",function() selectMode(p,key=="all") end)
+		end
+		-- Cycle hit regions as well as the outline so even coincident pictures can be grabbed.
+		p.next=CreateFrame("Button",nil,bar,"UIPanelButtonTemplate")
+		p.next:SetSize(86,22)
+		p.next:SetPoint("TOPRIGHT",bar,"TOPRIGHT",-5,-3)
+		p.next:SetText(L("Next","Weiter"))
+		p.next:SetScript("OnClick",function()
+			p.front=(p.front or 0)%p.count+1
+			for i,b in ipairs(p.boxes) do b:SetFrameLevel(p:GetFrameLevel()+(i==p.front and 72 or i)) end
+			highlight(p,p.front)
+		end)
+		p.hint=bar:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+		p.hint:SetPoint("BOTTOM",bar,"BOTTOM",0,6)
+		p.hint:SetText(L("Drag to move  ·  Scroll to resize","Ziehen zum Verschieben  ·  Mausrad für Größe"))
+		selectMode(p,false)
+	end
+	p.items,p.cx,p.cy=items,cx,cy
+	if p.drag then measurements(p);return end
+	p.edit=edit
+	p:Show()
+	local many=#items>1
+	p.count=#items
+	p.single:SetShown(many);p.all:SetShown(many);p.next:SetShown(many)
+	p.bar:SetHeight(many and 48 or 24)
+	local highest
+	for i,item in ipairs(items) do
+		local b=p.boxes[i] or newBox(p,i)
+		b:ClearAllPoints()
+		b:SetAllPoints(item.region)
+		b:Show()
+		if not highest or item.top>highest.top then highest=item end
+	end
+	for i=#items+1,#p.boxes do p.boxes[i]:Hide() end
+	p.bar:ClearAllPoints()
+	p.bar:SetPoint("BOTTOM",root,"CENTER",0,(highest and highest.top or 0)+10)
+	measurements(p)
+end
+function S.PositionNormal(root,alert,spots)
+	if ns.state.moving~=alert then
+		if root.placement then root.placement:Hide() end
+		return
+	end
+	local s=alert.s
+	local items={}
+	local startX,startY=s.x,s.y
+	for i,spot in ipairs(spots) do
+		local side=spot.size or s.size
+		items[i]={region=root.graphics[i].back,top=root:GetHeight()/2,x=s.x+spot.x,y=s.y+spot.y,width=side,height=side}
+	end
+	controls(root,items,s.x,s.y,function(i,group,x,y,wheel,done)
+		if ns.state.moving~=alert or s~=alert.s then return end
+		if wheel or x~=0 or y~=0 then
+			if group or #spots==1 then
+				if wheel then resize(s,wheel)
+				elseif ns.movePreview(alert,coord(s.x+x),coord(s.y+y)) then
+					alert.lastMove.x,alert.lastMove.y=startX,startY
+				end
+			else adjust(s,i,x,y,wheel) end
+			if not done then ns.applyPreview(alert) end
+		end
+		if done then
+			ns.applyPreview(alert)
+			if ns.RefreshOptions then ns.RefreshOptions() end
+			ns.scheduleBuild(alert)
+		end
+	end)
+end
+-- Children use coordinates relative to the main element. Counter-move them when
+-- dragging the main element alone so their screen positions remain unchanged.
+local function translate(a,index,group,x,y)
+	local l=S.Layer(a,index)
+	if group then l=a end
+	local nx,ny=coord(l.x+x),coord(l.y+y)
+	if not group and index==0 then
+		for _,c in ipairs(a.layers or {}) do
+			c.x,c.y=coord(c.x+l.x-nx),coord(c.y+l.y-ny)
+		end
+	end
+	l.x,l.y=nx,ny
+end
+local function scaleAll(a,delta)
+	local factor=zoom(delta)
+	for i=0,#(a.layers or {}) do
+		local item=S.Layer(a,i)
+		factor=math.min(250/item.scale,math.max(25/item.scale,factor))
+	end
+	for i=0,#(a.layers or {}) do
+		local item=S.Layer(a,i)
+		item.scale=limit(item.scale*factor,25,250)
+		if i>0 then item.x,item.y=coord(item.x*factor),coord(item.y*factor) end
+	end
+end
+function S.PositionAdvanced(root,a,update)
+	if not update then
+		if root.placement then root.placement:Hide() end
+		return
+	end
+	root:EnableMouse(false)
+	local items={}
+	for i=0,#(a.layers or {}) do
+		local frame=i==0 and root or root.extras[i]
+		local top=i==0 and 0 or a.layers[i].y
+		local left=i==0 and 0 or a.layers[i].x
+		if frame.editSpots then
+			for j,spot in ipairs(frame.editSpots) do
+				local back=frame.graphics[(j-1)*frame.editParts+1].back
+				local side=(spot.size or frame.editSize)*frame.editScale
+				items[#items+1]={index=i,region=back,spot=j,many=#frame.editSpots>1,
+					x=a.x+left+spot.x*frame.editScale,y=a.y+top+spot.y*frame.editScale,width=side,height=side,
+					scale=frame.editScale,top=top+(spot.y+(spot.size or frame.editSize)/2)*frame.editScale}
+			end
+		else
+			items[#items+1]={index=i,region=frame,top=top+frame:GetHeight()/2,
+				x=a.x+left,y=a.y+top,width=frame:GetWidth(),height=frame:GetHeight()}
+		end
+	end
+	controls(root,items,a.x,a.y,function(n,group,x,y,wheel,done)
+		local item=items[n]
+		local l=S.Layer(a,item.index)
+		if wheel or x~=0 or y~=0 then
+			if group and #(a.layers or {})>0 then
+				if wheel then scaleAll(a,wheel) else translate(a,0,true,x,y) end
+			elseif (item.many and not group) or (item.spot and wheel) then
+				local g=S.GraphicsDraft(l).s
+				if group or not item.many then resize(g,wheel)
+				else adjust(g,item.spot,x/item.scale,y/item.scale,wheel) end
+				S.ApplyGraphics(l,g)
+			elseif wheel then l.scale=limit(l.scale*zoom(wheel),25,250)
+			else translate(a,item.index,group,x,y) end
+		end
+		update(done,item.index)
+	end)
+end
+end
+
 local preview,mini
 function S.Preview(a,mock,move,test,dock)
 	if not dock and mini then mini:Hide() end

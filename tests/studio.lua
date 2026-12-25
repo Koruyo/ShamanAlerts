@@ -222,6 +222,15 @@ local view
 for _,f in ipairs(frames) do if f.view and f.view.search then view=f.view end end
 assert(view and view.createPage.simple and view.createPage.advanced)
 local function click(f,button) f.scripts.OnClick(f,button or "LeftButton") end
+local function dragPicture(b,x,y)
+	local old=GetCursorPosition
+	GetCursorPosition=function() return 100,200 end
+	b.scripts.OnDragStart(b)
+	GetCursorPosition=function() return 100+x,200+y end
+	b.scripts.OnUpdate(b)
+	b.scripts.OnDragStop(b)
+	GetCursorPosition=old
+end
 local function search(q)
 	view.search:SetText(q)
 	view.search.scripts.OnTextChanged(view.search)
@@ -380,6 +389,29 @@ S.preview.scripts.OnUpdate(S.preview,.016)
 assert(S.preview.elapsed>elapsed)
 if editor.toolbar.add.step then editor.toolbar.add.step() else click(editor.toolbar.add) end
 assert(#editor.draft.layers==1 and S.preview.extras[1]:IsShown())
+do
+	local p=S.preview.placement
+	local a=editor.draft
+	local x,y=a.x,a.y
+	click(p.single)
+	dragPicture(p.boxes[2],17,-4)
+	assert(a.x==x and a.y==y and a.layers[1].x==17 and a.layers[1].y==-56)
+	dragPicture(p.boxes[1],5,7)
+	assert(a.x==x+5 and a.y==y+7 and a.layers[1].x==12 and a.layers[1].y==-63)
+	click(p.all)
+	dragPicture(p.boxes[2],-5,-7)
+	assert(a.x==x and a.y==y and a.layers[1].x==12 and a.layers[1].y==-63)
+	p.boxes[2].scripts.OnMouseWheel(p.boxes[2],1)
+	assert(a.scale==108 and a.layers[1].scale==108 and a.layers[1].x==13)
+	click(p.single)
+	p.boxes[2].scripts.OnMouseWheel(p.boxes[2],-1)
+	assert(a.scale==108 and a.layers[1].scale==100)
+	S.Grid(S.preview,16,true)
+	dragPicture(p.boxes[2],9,-4)
+	assert((a.x+a.layers[1].x)%16==0 and (a.y+a.layers[1].y)%16==0)
+	assert(p.boxes[2].measure.label:GetText():find("X "..(a.x+a.layers[1].x),1,true))
+	S.Grid(S.preview,nil,false)
+end
 click(editor.cards.icon)
 click(editor.ringToggle)
 assert(editor.draft.layers[1].view=="ring")
@@ -415,7 +447,8 @@ do
 	assert(ns.artworkBlend({additive=true},{blend="BLEND"})=="BLEND")
 	assert(ns.artworkBlend({additive=true},nil)=="ADD")
 	assert(ns.artworkBlend({additive=false},nil)=="BLEND")
-	click(blend.buttons.ADD)
+	local step=blend.mode.step or blend.mode.scripts.OnClick
+	step(blend.mode);step(blend.mode)
 	assert(rendered=="ADD" and mael.s.blendMode=="AUTO")
 	assert(editor.draft.graphics.blendMode=="ADD")
 	local saved=assert(S.Import(assert(S.Export(editor.draft))))
@@ -424,9 +457,26 @@ do
 	assert(not S.Valid(saved))
 	saved.graphics.blendMode=nil
 	assert(S.Valid(saved) and S.GraphicsDraft(saved).s.blendMode=="AUTO")
-	click(blend.buttons.BLEND)
+	for _,mode in ipairs({"MOD","ALPHAKEY","DISABLE","AUTO"}) do
+		step(blend.mode)
+		assert(editor.draft.graphics.blendMode==mode)
+		if mode~="AUTO" then assert(rendered==mode) end
+		assert(S.Import(assert(S.Export(editor.draft))).graphics.blendMode==mode)
+	end
+	main.SetBlendMode=function(_,mode) if mode=="MOD" then error("unsupported") end rendered=mode end
+	ns.setArtBlend(main,"MOD")
 	assert(rendered=="BLEND")
-	click(blend.buttons.AUTO)
+	local fx=blend.effect.step or blend.effect.scripts.OnClick
+	for _,value in ipairs({"GLOW","SHADOW","NEON","NONE"}) do
+		fx(blend.effect)
+		local art=assert(S.Import(assert(S.Export(editor.draft)))).graphics
+		assert(art.artEffect==value and mael.s.artEffect=="NONE")
+		local layers=assert(main.artLayers)
+		assert(#layers==3 and layers[1]:IsShown()==(value~="NONE"))
+		assert(layers[3]:IsShown()==(value=="GLOW" or value=="NEON"))
+	end
+	saved.graphics.artEffect="invalid"
+	assert(not S.Valid(saved))
 	assert(rendered==ns.artworkBlend(mael.s,ns.TEXTURES[prior]))
 	main.SetBlendMode=originalBlend
 end
@@ -459,7 +509,8 @@ click(tint.none)
 assert(not editor.draft.graphics.recolor and not S.preview.drawAlert.s.recolor)
 editor.fields[11].action()
 click(editor.graphics)
-click(view.artBlend.buttons.ADD)
+local advance=view.artBlend.mode.step or view.artBlend.mode.scripts.OnClick
+advance(view.artBlend.mode);advance(view.artBlend.mode)
 assert(view.graphicTarget.s.blendMode=="ADD" and mael.s.blendMode=="AUTO")
 click(view.artTint.presets.purple)
 assert(view.graphicTarget.s.recolor and not mael.s.recolor)
@@ -473,6 +524,30 @@ local key=thumb.key
 click(thumb)
 assert(view.graphicTarget.s.texture==key and mael.s.texture==prior)
 click(editor.art.layout)
+do
+	click(view.presets.sides)
+	local p=S.preview.placement
+	click(p.single)
+	dragPicture(p.boxes[1],27,-16)
+	p.boxes[1].scripts.OnMouseWheel(p.boxes[1],1)
+	local s=view.graphicTarget.s
+	local offsets=assert(s.copyOffsets)
+	assert(offsets["1"].x==27 and offsets["1"].y==-16 and offsets["1"].size>s.size and not offsets["2"])
+	assert(not mael.s.copyOffsets and not (editor.draft.graphics and editor.draft.graphics.copyOffsets))
+	click(editor.art.apply)
+	local saved=assert(S.Import(assert(S.Export(editor.draft))))
+	assert(saved.graphics.copyOffsets["1"].x==27)
+	saved.graphics.copyOffsets["1"].size=-1
+	assert(not S.Valid(saved))
+	click(editor.graphics)
+	click(editor.art.layout)
+	click(view.resetCopies)
+	assert(not next(view.graphicTarget.s.copyOffsets))
+	click(editor.art.cancel)
+	assert(editor.draft.graphics.copyOffsets["1"].x==27)
+	click(editor.graphics)
+	click(editor.art.layout)
+end
 click(view.layoutButton)
 local layout=view.graphicTarget.s.layout
 click(editor.art.apply)

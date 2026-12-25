@@ -1420,6 +1420,7 @@ local CUSTOM_DEFAULTS = {
 	animation = "",
 	recolor = false,
 	blendMode = "AUTO",
+	artEffect = "NONE",
 	whileCooling = "", whileReady = "",
 	caption = "",
 	enabled = true,
@@ -1516,6 +1517,7 @@ for _, def in ipairs(ALERT_DEFS) do
 	def.defaults.animation = ""
 	def.defaults.recolor = false
 	def.defaults.blendMode = "AUTO"
+	def.defaults.artEffect = "NONE"
 	-- 2.79.5: umgekehrte Anzeige, dazu die Restzeit auch bei "fehlt" und "Zauber bereit" (sie zählt nur umgekehrt)
 	if def.kind == "ready" and def.defaults.frontEnemies == nil then def.defaults.frontEnemies = 0 end
 	if def.kind == "ready" and def.defaults.eleEnemies == nil then def.defaults.eleEnemies = 0 end
@@ -1783,9 +1785,20 @@ end
 
 -- Explicit choices override even artwork with its own recommended blend mode.
 -- Auto preserves legacy settings, including the fallback for custom textures.
+ns.blendModes={AUTO=true,BLEND=true,ADD=true,MOD=true,ALPHAKEY=true,DISABLE=true}
+ns.artEffects={NONE=true,GLOW=true,SHADOW=true,NEON=true}
+
+function ns.setArtBlend(texture,mode)
+	if mode=="BLEND" or mode=="ADD" then
+		texture:SetBlendMode(mode)
+	elseif not pcall(texture.SetBlendMode,texture,mode) then
+		texture:SetBlendMode("BLEND")
+	end
+end
+
 function ns.artworkBlend(settings, preset)
 	local mode = settings.blendMode
-	if mode == "ADD" or mode == "BLEND" then return mode end
+	if mode ~= "AUTO" and ns.blendModes[mode] then return mode end
 	return (preset and preset.blend) or (settings.additive and "ADD" or "BLEND")
 end
 
@@ -2055,6 +2068,21 @@ for _, layout in ipairs(LAYOUTS) do LAYOUTS[layout.key] = layout end
 
 -- Liefert die Kopien eines Alarms: Versatz zur Mitte der Anordnung, Drehung
 -- (Bogenmaß) und ob die Kopie gespiegelt wird.
+-- Offsets are relative to the chosen layout, never to a particular screen resolution.
+function ns.validOffsets(t)
+	if type(t)~="table" then return false end
+	for k,v in pairs(t) do
+		local i=tonumber(k)
+		if not i or i<1 or i>16 or tostring(math.floor(i))~=k or type(v)~="table" then return false end
+		for field,num in pairs(v) do
+			if field~="x" and field~="y" and field~="size" then return false end
+			if type(num)~="number" or num~=math.floor(num) or math.abs(num)>8000 then return false end
+			if field=="size" and (num<12 or num>1000) then return false end
+		end
+	end
+	return true
+end
+
 local function computeSpots(settings)
 	local layout = LAYOUTS[settings.layout] or LAYOUTS.center
 	local angles = {}
@@ -2082,6 +2110,15 @@ local function computeSpots(settings)
 			-- Ungedreht werden die Kopien rechts gespiegelt, damit beide Seiten zueinander passen.
 			mirror = not settings.rotate and cosine > 0.01,
 		}
+	end
+	if settings.copyOffsets and ns.validOffsets(settings.copyOffsets) then
+		for i,spot in ipairs(spots) do
+			local p=settings.copyOffsets[tostring(i)]
+			if p then
+				spot.x,spot.y=spot.x+(p.x or 0),spot.y+(p.y or 0)
+				spot.size=p.size
+			end
+		end
 	end
 	return spots
 end
@@ -2272,6 +2309,72 @@ function ns.artworkColor(texture,settings,alpha)
 	end
 end
 
+-- Keep the optional layers on the same host as the picture for clipping and alpha.
+-- Reuse them across preview changes. No per-frame work or extra files.
+function ns.hideArtLayers(texture,first)
+	local layers=texture.artLayers
+	if not layers then return end
+	for i=first or 1,#layers do
+		ns.animateGraphic(layers[i],"none")
+		layers[i]:Hide()
+	end
+end
+
+function ns.paintArt(texture,owner,path,s,alpha,blend,spot,animate,anchor)
+	ns.setArtBlend(texture,blend)
+	ns.artworkColor(texture,s,alpha)
+	local effect=s.artEffect
+	if texture.activeArtEffect~=effect then
+		ns.hideArtLayers(texture)
+		texture.activeArtEffect=effect
+		if animate then ns.animateGraphic(texture,"none") end
+	end
+	if not ns.artEffects[effect] or effect=="NONE" then
+		ns.hideArtLayers(texture)
+		return
+	end
+	local layers=texture.artLayers or {}
+	texture.artLayers=layers
+	local size=anchor and math.min(8,math.max(1,(s.size or 100)*.022)) or 1
+	local motion=animate and ns.motion(s) or "none"
+	local count=0
+	local function layer(dx,dy,pad,r,g,b,strength,mode,gray)
+		count=count+1
+		local t=layers[count]
+		if not t then
+			t=owner:CreateTexture(nil,"ARTWORK",nil,-1)
+			layers[count]=t
+		end
+		t:ClearAllPoints()
+		t:SetPoint("TOPLEFT",anchor or texture,"TOPLEFT",(dx-pad)*size,(dy+pad)*size)
+		t:SetPoint("BOTTOMRIGHT",anchor or texture,"BOTTOMRIGHT",(dx+pad)*size,(dy-pad)*size)
+		t:SetTexture(path)
+		t:SetTexCoord(0,1,0,1)
+		if t.SetRotation then t:SetRotation(0) end
+		if spot then orientTexture(t,spot,s) end
+		t:SetBlendMode(mode)
+		if t.SetDesaturated then t:SetDesaturated(gray) end
+		t:SetVertexColor(r,g,b,alpha*strength)
+		t:Show()
+		ns.animateGraphic(t,motion)
+	end
+	if effect=="SHADOW" then
+		layer(1.3,-1.3,.25,0,0,0,.8,"BLEND",false)
+	elseif effect=="GLOW" then
+		local tint=s.recolor==true
+		local r,g,b=1,1,1
+		if tint then r,g,b=s.color[1],s.color[2],s.color[3] end
+		layer(0,0,2.4,r,g,b,.18,"ADD",tint)
+		layer(0,0,1.3,r,g,b,.32,"ADD",tint)
+		layer(0,0,.55,r,g,b,.56,"ADD",tint)
+	else
+		layer(-1,0,.45,.04,.94,1,.95,"ADD",true)
+		layer(1,0,.45,1,.06,.65,.95,"ADD",true)
+		layer(0,0,1.9,.45,.24,1,.34,"ADD",true)
+	end
+	ns.hideArtLayers(texture,count+1)
+end
+
 local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 	local settings = ns.visualSettings(alert)
 	local back, main = graphic.back, graphic.main
@@ -2285,6 +2388,7 @@ local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 		back:SetColorTexture(color[1], color[2], color[3], border > 0 and settings.alpha or 0)
 		main:SetPoint("TOPLEFT", back, "TOPLEFT", border, -border)
 		main:SetPoint("BOTTOMRIGHT", back, "BOTTOMRIGHT", -border, border)
+		ns.hideArtLayers(main)
 		main:SetTexture(resolveIcon(alert))
 		main:SetBlendMode("BLEND")
 		if main.SetDesaturated then main:SetDesaturated(false) end
@@ -2296,8 +2400,7 @@ local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 		back:SetColorTexture(0, 0, 0, 0)
 		main:SetAllPoints(back)
 		main:SetTexture(partPath or path)
-		main:SetBlendMode(blend)
-		ns.artworkColor(main,settings,settings.alpha)
+		ns.paintArt(main,graphic.owner,partPath or path,settings,settings.alpha,blend,spot,animate,back)
 		orientTexture(main, spot, settings)
 	end
 	-- Am Bild verankern, damit der Ausschnitt des Spiels den Text mit ausblendet.
@@ -2307,9 +2410,9 @@ local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 		graphic.caption = label
 		label:ClearAllPoints()
 		label:SetPoint("TOP", back, "TOP", 0, -3)
-		label:SetWidth(math.max(1, settings.size - 4))
+		label:SetWidth(math.max(1, (spot.size or settings.size) - 4))
 		if label.SetWordWrap then label:SetWordWrap(false) end
-		applyFont(label, math.max(10, math.min(18, math.floor(settings.size / 5))))
+		applyFont(label, math.max(10, math.min(18, math.floor((spot.size or settings.size) / 5))))
 		label:SetText((settings.caption:gsub("|", "||"):gsub("[\r\n]", " ")))
 		label:SetAlpha(settings.alpha)
 		label:Show()
@@ -2331,12 +2434,13 @@ end
 -- Mitte der Anordnung, zum Beispiel bei einem Bogen, der nur unten liegt.
 local function previewBounds(settings)
 	local spots = computeSpots(settings)
-	local minX, maxX, minY, maxY = spots[1].x, spots[1].x, spots[1].y, spots[1].y
-	for _, spot in ipairs(spots) do
-		minX, maxX = math.min(minX, spot.x), math.max(maxX, spot.x)
-		minY, maxY = math.min(minY, spot.y), math.max(maxY, spot.y)
+	local minX,maxX,minY,maxY=math.huge,-math.huge,math.huge,-math.huge
+	for _,spot in ipairs(spots) do
+		local r=(spot.size or settings.size)/2
+		minX,maxX=math.min(minX,spot.x-r),math.max(maxX,spot.x+r)
+		minY,maxY=math.min(minY,spot.y-r),math.max(maxY,spot.y+r)
 	end
-	return spots, (minX + maxX) / 2, (minY + maxY) / 2, maxX - minX + settings.size, maxY - minY + settings.size
+	return spots,(minX+maxX)/2,(minY+maxY)/2,maxX-minX,maxY-minY
 end
 
 -- Ein Schritt pro Alarm, nur für die aktuelle Konfiguration und nie in den SavedVariables.
@@ -2404,7 +2508,7 @@ local function applyPreview(alert)
 			preview.textures[index] = graphic.main
 		end
 		graphic.back:ClearAllPoints()
-		graphic.back:SetSize(settings.size, settings.size)
+		graphic.back:SetSize(spot.size or settings.size, spot.size or settings.size)
 		graphic.back:SetPoint("CENTER", preview, "CENTER", spot.x - offsetX, spot.y - offsetY)
 		styleGraphic(graphic, alert, spot, true)
 		graphic.back:Show()
@@ -2413,9 +2517,11 @@ local function applyPreview(alert)
 	for index = #spots + 1, #preview.graphics do
 		preview.graphics[index].back:Hide()
 		preview.graphics[index].main:Hide()
+		ns.hideArtLayers(preview.graphics[index].main)
 		if preview.graphics[index].caption then preview.graphics[index].caption:Hide() end
 	end
 	preview.texture = preview.textures[1]
+	if ns.Studio and ns.Studio.PositionNormal then ns.Studio.PositionNormal(preview,alert,spots) end
 end
 
 -- Zeigt die Vorschau eines Alarms zum Verschieben. nil beendet das Verschieben.
@@ -2430,6 +2536,7 @@ local function setMoving(alert)
 		previous.preview:SetMovable(false)
 		previous.preview:EnableMouse(false)
 		previous.preview.label:Hide()
+		if previous.preview.placement then previous.preview.placement:Hide() end
 		previous.preview:Hide()
 	end
 	if alert then
@@ -2437,7 +2544,7 @@ local function setMoving(alert)
 		applyPreview(alert)
 		preview:SetMovable(true)
 		preview:EnableMouse(true)
-		preview.label:Show()
+		preview.label:Hide()
 		preview:Show()
 	end
 end
@@ -2493,8 +2600,6 @@ end
 -- Teil 1 erscheint mit den ersten Stapeln, das letzte Teil an der Schwelle.
 local function buildStacks(alert)
 	local settings = ns.visualSettings(alert)
-	local size = settings.size
-	local step = size + STEP_GAP
 	local spots = computeSpots(settings)
 
 	local container = CreateFrame("AuraContainer", nil, UIParent, CONTAINER_TEMPLATE)
@@ -2506,6 +2611,8 @@ local function buildStacks(alert)
 	local parts = preset and preset.parts or 1
 	alert.current.parts = parts
 	for index, spot in ipairs(spots) do
+		local size=spot.size or settings.size
+		local step=size+STEP_GAP
 		local host = createLayoutFrame(UIParent)
 		host:SetSize(size, size)
 		host:SetPoint("CENTER", UIParent, "CENTER", settings.x + spot.x, settings.y + spot.y)
@@ -2770,7 +2877,6 @@ end
 --              da ist, rutscht er über die Grafik.
 local function buildPresence(alert)
 	local settings = ns.visualSettings(alert)
-	local size = settings.size
 	local active = ns.showsPresent(alert) -- "ist aktiv", oder "fehlt" mit umgekehrter Anzeige
 	local axis = AnchorUtil and AnchorUtil.FlowLayoutAxis and AnchorUtil.FlowLayoutAxis.Horizontal
 	if axis == nil then error(L["AnchorUtil.FlowLayoutAxis is missing in this client"]) end
@@ -2779,6 +2885,7 @@ local function buildPresence(alert)
 	local hosts = {}
 	local spots = computeSpots(settings)
 	for _, spot in ipairs(spots) do
+		local size=spot.size or settings.size
 		local host = createLayoutFrame(UIParent)
 		host:SetSize(size, size)
 		host:SetPoint("CENTER", UIParent, "CENTER", settings.x + spot.x, settings.y + spot.y)
@@ -2849,6 +2956,7 @@ local function buildPresence(alert)
 	if refreshSeconds(alert) > 0 then
 		alert.current.early = {}
 		for index, host in ipairs(hosts) do
+			local size=spots[index].size or settings.size
 			local clip = createLayoutFrame(UIParent)
 			table.insert(alert.current.frames, clip)
 			clip:SetClipsChildren(true)
@@ -2912,7 +3020,7 @@ local function buildPlain(alert)
 	for _, spot in ipairs(computeSpots(settings)) do
 		-- "lead" trägt die Deckkraft der Vorlaufzeit, "visual" wird ein- und ausgeblendet.
 		local lead = CreateFrame("Frame", nil, UIParent)
-		lead:SetSize(settings.size, settings.size)
+		lead:SetSize(spot.size or settings.size, spot.size or settings.size)
 		lead:SetPoint("CENTER", UIParent, "CENTER", settings.x + spot.x, settings.y + spot.y)
 		lead:EnableMouse(false)
 		local wrap = ns.reachWrap(lead)
@@ -3225,7 +3333,6 @@ local function buildReady(alert)
 		return buildPlain(alert)
 	end
 	local settings = ns.visualSettings(alert)
-	local size = settings.size
 	local axis = AnchorUtil and AnchorUtil.FlowLayoutAxis and AnchorUtil.FlowLayoutAxis.Horizontal
 	if axis == nil then return buildPlain(alert) end
 	local withLow = partner.def.unit == "target" and partner.s.minHealth > 0 and not alert.def.spreadOf
@@ -3233,6 +3340,7 @@ local function buildReady(alert)
 	alert.current = { containers = {}, frames = {}, visuals = {}, leads = {}, gated = { present = {}, low = {} }, unit = partner.def.unit, partner = partner,
 		spreadGate = alert.def.spreadOf and true or nil }
 	local function clippedVisual(container, host, offset, spot)
+		local size=spot.size or settings.size
 		local clip = createLayoutFrame(UIParent)
 		clip:SetClipsChildren(true)
 		clip:SetSize(size, size)
@@ -3255,6 +3363,7 @@ local function buildReady(alert)
 		return visual
 	end
 	for _, spot in ipairs(computeSpots(settings)) do
+		local size=spot.size or settings.size
 		local host = createLayoutFrame(UIParent)
 		host:SetSize(size, size)
 		host:SetPoint("CENTER", UIParent, "CENTER", settings.x + spot.x, settings.y + spot.y)
@@ -5444,7 +5553,7 @@ end
 -- ("placeLike" nennt dessen Schlüssel). So stehen alle Schocks an derselben
 -- Stelle und es wechselt nur das Bild. Die Werte liegen bei jedem Alarm
 -- gespeichert; wird einer geändert, übernehmen ihn die übrigen der Gruppe.
-local PLACE_KEYS = { "layout", "count", "distance", "spread", "size", "x", "y" }
+local PLACE_KEYS = { "layout", "count", "distance", "spread", "size", "x", "y", "copyOffsets" }
 
 -- Der Alarm, dessen Lage dieser teilt, oder nil.
 local function placeLeader(alert)
@@ -5618,11 +5727,11 @@ local OVERLAP_NEAR = 0.6 -- Mitten näher als dieser Anteil der beiden Halbmesse
 -- Die Kreise, die ein Alarm auf dem Bildschirm belegt: { x, y, Halbmesser }.
 local function overlapCircles(alert)
 	local s = ns.visualSettings(alert)
-	local signature = table.concat({ tostring(s.layout), tostring(s.count), tostring(s.distance), tostring(s.spread), tostring(s.size), tostring(s.x), tostring(s.y) }, "|")
+	local signature = table.concat({ tostring(s.layout), tostring(s.count), tostring(s.distance), tostring(s.spread), tostring(s.size), tostring(s.x), tostring(s.y), tostring(s.copyOffsets) }, "|")
 	if alert.overlapSignature ~= signature then
 		local circles = {}
 		for _, spot in ipairs(computeSpots(s)) do
-			circles[#circles + 1] = { (s.x or 0) + spot.x, (s.y or 0) + spot.y, (s.size or 0) / 2 }
+			circles[#circles + 1] = { (s.x or 0) + spot.x, (s.y or 0) + spot.y, (spot.size or s.size or 0) / 2 }
 		end
 		alert.overlapSignature, alert.overlapCircles = signature, circles
 	end
@@ -6018,6 +6127,7 @@ end
 local function initSettings(def, stored)
 	local settings = type(stored) == "table" and stored or {}
 	-- Old color pictures ignored RGB. Only migrate a deliberate tint on monochrome artwork.
+	if settings.copyOffsets and not ns.validOffsets(settings.copyOffsets) then settings.copyOffsets=nil end
 	if settings.recolor==nil and type(settings.color)=="table" then
 		local preset=TEXTURES[settings.texture or def.defaults.texture]
 		local c,d=settings.color,def.defaults.color

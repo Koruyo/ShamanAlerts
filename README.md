@@ -128,6 +128,12 @@ Use the top-right **Normal** and **Advanced** buttons to switch editors. In Adva
 
 In both editors, **None** keeps the original picture colors. Pick a swatch or click **+** for a custom color. The tint preserves shading, including on multicolored pictures. For artwork, **Auto** keeps the original blend setting, **Normal** preserves dark details, and **Additive** makes the picture glow against the game world. A star beside **Advanced** marks a pending draft for this alert.
 
+Open **Position** and choose **Place with mouse** for an unobstructed view. Drag a picture to move it or scroll over it to resize. **Individual** changes one copy or layer, **Group** changes the whole alert, and **Next** brings overlapping pictures within reach. **Done** returns to the editor. In Advanced, apply picture changes and save the draft. Quick layouts replace custom copy offsets.
+
+**Grid** uses 8, 16, 32 or 64 UI units per square. **Snap** aligns a picture center or the group anchor to the grid. Hold Shift to bypass snapping. **Dimensions** shows width × height and the center coordinates of each element, relative to the center of the screen. These guides are only visible during mouse placement.
+
+Use the two menus under **Blend** to combine a blend mode with a picture effect. **Multiply** darkens the scene, **Cutout** makes edges sharp, and **Opaque** ignores transparency. Multiply and Opaque can reveal the rectangular image background. **Glow** follows the picture tint, **Shadow** adds a dark offset and **Neon** adds cyan and pink edges. Choose **No effect** to remove the extra layers without changing the blend mode.
+
 Under **Display**, select **Icon** and enable **Cooldown ring**, or choose **Bar**. Adjust the colors, border, icon and text in the live preview. Drag its lower-right handle to resize. Use **+ Layer** to add up to three more displays, such as text below an icon. Each layer has its own X and Y offset from the main alert and shares its triggers. Save the alert to keep the draft.
 
 1. Choose a template or start with a blank alert. The templates include low health, interrupts and a trinket. Shamans also have Maelstrom, Maelstrom spell selection and Fire Nova. A star indicates a template for the active specialization.

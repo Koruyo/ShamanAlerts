@@ -994,7 +994,122 @@ function view.appearanceInputs(parent)
 	addText(parent, "%", nil, 264, -92)
 end
 
+-- Keep the draft and its preview alive while the editor is out of the way.
+-- Positions and grid spacing both use UIParent units with the origin at screen center.
+function view.positionGrid(mask,finish)
+	local tr=ns.Studio.L
+	local bar=CreateFrame("Frame",nil,mask)
+	bar:SetFrameStrata("TOOLTIP")
+	bar:SetPoint("TOP",UIParent,"TOP",0,-22)
+	bar:SetSize(608,56)
+	skin.fill(bar,"BACKGROUND",.018,.034,.058,.97)
+	bar:EnableMouse(true)
+	mask.lines,mask.steps={},{}
+	local function refresh()
+		local db=ns.db
+		local step=db.placementStep
+		if not mask.steps[step] then step=16 end
+		local grid=db.placementGrid~=false
+		local snap=grid and db.placementSnap==true
+		local dimensions=db.placementMeasures~=false
+		markChosen(mask.toggleGrid,grid)
+		markChosen(mask.snap,snap)
+		markChosen(mask.measures,dimensions)
+		for value,button in pairs(mask.steps) do markChosen(button,grid and step==value) end
+		local count=0
+		if grid then
+			local width,height=UIParent:GetWidth(),UIParent:GetHeight()
+			local pixel=1/UIParent:GetEffectiveScale()
+			local function axis(vertical,length)
+				local half=math.floor(length/2/step)
+				for i=-half,half do
+					count=count+1
+					local line=mask.lines[count] or mask:CreateTexture(nil,"BACKGROUND")
+					mask.lines[count]=line
+					line:ClearAllPoints()
+					line:SetSize(vertical and pixel or width,vertical and height or pixel)
+					line:SetPoint("CENTER",UIParent,"CENTER",vertical and i*step or 0,vertical and 0 or i*step)
+					if i==0 then line:SetColorTexture(.15,.83,1,.95)
+					else line:SetColorTexture(.76,.89,1,i%4==0 and .3 or .13) end
+					line:Show()
+				end
+			end
+			axis(true,width)
+			axis(false,height)
+		end
+		for i=count+1,#mask.lines do mask.lines[i]:Hide() end
+		if mask.root then ns.Studio.Grid(mask.root,snap and step or nil,dimensions) end
+	end
+	mask.toggleGrid=addButton(bar,tr("Grid","Raster"),77,6,-6,function()
+		ns.db.placementGrid=ns.db.placementGrid==false
+		refresh()
+	end)
+	for i,value in ipairs({8,16,32,64}) do
+		mask.steps[value]=addButton(bar,tostring(value),41,44+i*43,-6,function()
+			ns.db.placementStep,ns.db.placementGrid=value,true
+			refresh()
+		end)
+	end
+	mask.snap=addButton(bar,tr("Snap","Einrasten"),110,262,-6,function()
+		ns.db.placementSnap=ns.db.placementGrid==false or not ns.db.placementSnap
+		ns.db.placementGrid=true
+		refresh()
+	end)
+	mask.measures=addButton(bar,tr("Dimensions","Maße"),112,376,-6,function()
+		ns.db.placementMeasures=ns.db.placementMeasures==false
+		refresh()
+	end)
+	mask.done=addButton(bar,tr("Done","Fertig"),110,492,-6,finish)
+	local help=bar:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+	help:SetPoint("BOTTOM",bar,"BOTTOM",0,7)
+	help:SetText(tr("Width × height in UI units   ·   X/Y from center   ·   Hold Shift for free movement",
+		"Breite × Höhe in UI-Einheiten   ·   X/Y ab Mitte   ·   Umschalt für freies Ziehen"))
+	mask.refreshGrid=refresh
+	mask:SetScript("OnSizeChanged",function() if mask.root then refresh() end end)
+end
+
+function view.focusPosition()
+	local root=(view.graphicTarget or activePage=="studio") and ns.Studio.preview or ns.state.moving and ns.state.moving.preview
+	if not frame or not root or not root:IsShown() or not root.placement or ns.Studio.Locked() then return end
+	local mask=view.placementMask
+	if not mask then
+		mask=CreateFrame("Frame",nil,UIParent)
+		view.placementMask=mask
+		mask:Hide()
+		mask:SetAllPoints(UIParent)
+		mask:SetFrameStrata("FULLSCREEN")
+		mask:EnableMouse(true)
+		mask:EnableMouseWheel(true)
+		mask:SetScript("OnMouseWheel",function() end)
+		local function finish() mask:Hide() end
+		mask:SetScript("OnMouseDown",finish)
+		view.positionGrid(mask,finish)
+		mask:SetScript("OnHide",function()
+			if mask.root then
+				ns.Studio.Grid(mask.root,nil,false)
+				mask.root:SetFrameStrata("HIGH")
+				mask.root=nil
+				frame:SetAlpha(mask.alpha or 1)
+			end
+		end)
+		frame:HookScript("OnHide",finish)
+		mask:RegisterEvent("PLAYER_REGEN_DISABLED")
+		mask:SetScript("OnEvent",finish)
+	end
+	if mask:IsShown() then return end
+	if not root.placement.exitHook then
+		root.placement.exitHook=true
+		root.placement:HookScript("OnHide",function() if mask.root==root then mask:Hide() end end)
+	end
+	mask.root,mask.alpha=root,frame:GetAlpha()
+	frame:SetAlpha(0)
+	mask:Show()
+	root:SetFrameStrata("FULLSCREEN_DIALOG")
+	mask.refreshGrid()
+end
+
 function view.positionInputs(place, position)
+	view.positionMouse=addButton(place,ns.Studio.L("Place with mouse","Mit Maus platzieren"),194,CONTENT_W-354,-224,view.focusPosition)
 	addText(place, "X:", nil, 0, -260)
 	addText(place, "Y:", nil, 100, -260)
 	local x = view.numberInput(place, "x", 16, -256, "X", -4000, 4000)
@@ -1244,8 +1359,7 @@ local function showZoom(thumb)
 	end
 	local settings = cur()
 	zoomFrame.texture:SetTexture(preset.path)
-	zoomFrame.texture:SetBlendMode(ns.artworkBlend(settings, preset))
-	ns.artworkColor(zoomFrame.texture,settings,1)
+	ns.paintArt(zoomFrame.texture,zoomFrame,preset.path,settings,1,ns.artworkBlend(settings,preset))
 	-- rechts neben der Miniatur, in den rechten Spalten links davon: So verdeckt sie das Raster am wenigsten
 	zoomFrame:ClearAllPoints()
 	if (thumb.column or 0) >= math.ceil(COLUMNS / 2) then
@@ -1466,12 +1580,12 @@ local function addTextureBrowser(parent, x, y)
 					thumb.texture:SetTexture(preset.path)
 					thumb.loadedPath = preset.path
 				end
-				thumb.texture:SetBlendMode(ns.artworkBlend(settings, preset))
-				ns.artworkColor(thumb.texture,settings,1)
+				ns.paintArt(thumb.texture,thumb,preset.path,settings,1,ns.artworkBlend(settings,preset))
 				thumb.selected:SetShown(settings.texture == key)
 				thumb:Show()
 			else
 				if thumb.loadedPath then
+					ns.hideArtLayers(thumb.texture)
 					thumb.texture:SetTexture(nil)
 					thumb.loadedPath = nil
 				end
@@ -1564,27 +1678,38 @@ function view.blendRow(parent,x,y)
 	local row=CreateFrame("Frame",nil,parent)
 	row:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
 	row:SetSize(226,22)
-	row.buttons={}
-	local function mode()
-		local value=row.get().blendMode
-		return (value=="BLEND" or value=="ADD") and value or "AUTO"
-	end
-	function row:Refresh()
-		local current=mode()
-		for value,button in pairs(self.buttons) do markChosen(button,value==current) end
-	end
-	local function option(value,label,left,width,help)
-		row.buttons[value]=tip(addButton(row,label,width,left,0,function()
-			if value==mode() then return end
+	local function selector(key,items,x,width,title,help)
+		local function index()
+			local value=row.get()[key]
+			for i,item in ipairs(items) do if item[1]==value then return i end end
+			return 1
+		end
+		local function choose(value)
+			if items[index()][1]==value then return end
 			local settings=row.get()
-			settings.blendMode=value
+			settings[key]=value
 			row:Refresh()
 			row.update(settings)
-		end),help)
+		end
+		local b=addButton(row,"",width,x,0,function() choose(items[index()%#items+1][1]) end)
+		addDropdown(b,function() return items end,function() return items[index()][1] end,choose)
+		tip(b,help,title)
+		function b:Refresh() self:SetText(items[index()][2]) end
+		return b
 	end
-	option("AUTO","Auto",0,58,tr("Use the picture's default or the previous glow setting.","Übernimmt die Bildvorgabe oder die bisherige Leuchteinstellung."))
-	option("BLEND","Normal",61,76,tr("Keep the picture's opacity and dark details.","Behält die Deckkraft und dunkle Bilddetails bei."))
-	option("ADD",tr("Additive","Additiv"),140,86,tr("Brighten the scene behind the picture. Dark areas fade out.","Hellt den Hintergrund auf. Dunkle Bildbereiche verschwinden."))
+	row.mode=selector("blendMode",{
+		{"AUTO","Auto"},{"BLEND","Normal"},{"ADD",tr("Additive","Additiv")},
+		{"MOD",tr("Multiply","Multiplizieren")},{"ALPHAKEY",tr("Cutout","Ausschnitt")},{"DISABLE",tr("Opaque","Deckend")},
+	},0,123,tr("Blend mode","Blendmodus"),tr(
+		"Auto uses the picture default. Normal keeps transparency. Additive brightens. Multiply darkens. Cutout makes sharp edges. Opaque and Multiply ignore transparency and can show a rectangle.",
+		"Auto nutzt die Bildvorgabe. Normal behält Transparenz. Additiv hellt auf. Multiplizieren dunkelt ab. Ausschnitt erzeugt harte Kanten. Deckend und Multiplizieren ignorieren Transparenz und können ein Rechteck zeigen."))
+	row.effect=selector("artEffect",{
+		{"NONE",tr("No effect","Effekt aus")},{"GLOW",tr("Glow","Leuchten")},
+		{"SHADOW",tr("Shadow","Schatten")},{"NEON","Neon"},
+	},127,99,tr("Effect","Effekt"),tr(
+		"Glow follows the picture color. Shadow adds depth. Neon adds cyan and pink edges. Works best on transparent artwork.",
+		"Leuchten folgt der Bildfarbe. Schatten hebt die Grafik ab. Neon erzeugt türkise und pinke Ränder. Am besten mit transparenten Grafiken."))
+	function row:Refresh() self.mode:Refresh();self.effect:Refresh() end
 	return row
 end
 
@@ -1607,7 +1732,8 @@ function view.galleryColors(look)
 	view.artTint.custom.colorField="color"
 	view.artTint.update=function(settings)
 		for _,thumb in ipairs(view.pictureThumbs) do
-			if thumb.key then ns.artworkColor(thumb.texture,settings,1) end
+			local preset=thumb.key and ns.TEXTURES[thumb.key]
+			if preset then ns.paintArt(thumb.texture,thumb,preset.path,settings,1,ns.artworkBlend(settings,preset)) end
 		end
 		if zoomFrame and zoomFrame:IsShown() and zoomFrame.owner then showZoom(zoomFrame.owner) end
 		if view.graphicTarget then changed();return end
@@ -1742,7 +1868,7 @@ end
 
 local TABS = {
 	{ key = "look", name = L["Graphics"] },
-	{ key = "layout", name = L["Layout"] },
+	{ key = "layout", name = ns.Studio.L("Position","Platzieren") },
 	{ key = "rules", name = L["Conditions"] },
 	{ key = "order", name = L["Rotation"] },
 	{ key = "sound", name = L["Sound"] },
@@ -3357,8 +3483,50 @@ local function createFrame()
 	-- Reiter "Anordnung" --------------------------------------------------------
 	view.artSplit=#widgets
 	local place = tabFrames.layout
-	addHeader(place, L["Layout around the character"], 0, 0, CONTENT_W)
+	addHeader(place, ns.Studio.L("Placement","Platzieren"), 0, 0, 440)
+	do
+		local tr=ns.Studio.L
+		local left=462
+		addHeader(place,tr("Quick layouts","Schnellauswahl"),left,0,268)
+		view.presets={}
+		local function preset(key,title,count,col,row,points)
+			local b=addButton(place,title,130,left+col*137,-24-row*52,function()
+				local s=cur()
+				s.layout,s.count,s.copyOffsets=key,count,{}
+				if key~="center" then s.distance=math.min(500,math.max(60,math.ceil(s.size*.7))) end
+				changed();ns.RefreshOptions()
+			end)
+			b:SetHeight(46)
+			local font=b:GetFontString()
+			if font then font:ClearAllPoints();font:SetPoint("BOTTOM",b,"BOTTOM",0,5) end
+			for i=1,#points,2 do
+				local dot=b:CreateTexture(nil,"OVERLAY")
+				dot:SetColorTexture(.38,.82,1,1)
+				dot:SetSize(7,7)
+				dot:SetPoint("TOP",b,"TOP",points[i],points[i+1]-12)
+			end
+			b.Refresh=function()
+				local s=cur()
+				markChosen(b,s.layout==key and (key=="center" or s.count==count) and not next(s.copyOffsets or {}))
+			end
+			view.presets[key]=b
+			widgets[#widgets+1]=b
+		end
+		preset("center",tr("One picture","Ein Bild"),1,0,0,{0,0})
+		preset("sides",tr("Left + right","Links + rechts"),1,1,0,{-12,0,12,0})
+		preset("topbottom",tr("Above + below","Oben + unten"),1,0,1,{0,6,0,-6})
+		preset("around",tr("Circle","Kreis"),4,1,1,{0,7,12,0,0,-7,-12,0})
+		local reset=addButton(place,tr("Reset individual changes","Einzeländerungen zurücksetzen"),267,left,-132,function()
+			cur().copyOffsets={}
+			changed();ns.RefreshOptions()
+		end)
+		reset.Refresh=function() reset:SetEnabled(next(cur().copyOffsets or {})~=nil) end
+		view.resetCopies=reset
+		widgets[#widgets+1]=reset
+		addText(place,tr("Choose a layout, then drag the pictures on screen. Scroll to resize.","Vorlage wählen, dann Bilder im Spiel ziehen. Das Mausrad ändert die Größe."),skin.font("GameFontDisableSmall"),left,-161,270)
+	end
 	local function setLayout(key)
+		if cur().layout~=key then cur().copyOffsets={} end
 		cur().layout = key
 		ns.RefreshOptions()
 		changed()
@@ -3425,9 +3593,9 @@ local function createFrame()
 		end), L["Mirrors the picture horizontally."]).visibleIf = textureMode
 
 	addHeader(place, L["Position"], 0, -206, CONTENT_W)
-	local position = addText(place, "", nil, 0, -230, 520)
+	local position = addText(place, "", nil, 0, -230, 350)
 	position.Refresh = function(self)
-		self:SetText((L["Center X %d, Y %d. Drag the preview with the mouse."]):format(cur().x, cur().y))
+		self:SetText(ns.Studio.L("Group center   X %d   Y %d","Gruppenmitte   X %d   Y %d"):format(cur().x, cur().y))
 	end
 	widgets[#widgets + 1] = position
 	view.positionInputs(place, position)
@@ -3497,7 +3665,7 @@ local function createFrame()
 		self.label:SetText(L["Place and size also apply to: "] .. table.concat(names, ", ") .. ".")
 		leadRefresh(self)
 	end
-	addText(place, L["While this window is open, a preview stands in the place of the alert. Drag it with the mouse or enter the values here (Enter applies). X and Y move the center around which the copies are arranged."],
+	addText(place, ns.Studio.L("Individual changes one picture. Group changes all of them. Use Next to reach overlapping pictures.","Einzeln ändert ein Bild, Gruppe alle zusammen. Mit Weiter erreichst du auch verdeckte Bilder."),
 		skin.font("GameFontDisableSmall"), 0, -290, 620)
 
 	view.layerTools=CreateFrame("Frame",nil,place)
@@ -6337,7 +6505,7 @@ do
 		panel:Show()
 		view.refreshArt(true)
 	end
-	ns.StudioUI = { tip=tip,artColors=view.artColors,blendRow=view.blendRow, normal=function(alert)
+	ns.StudioUI = { focusPosition=view.focusPosition,tip=tip,artColors=view.artColors,blendRow=view.blendRow, normal=function(alert)
 			ns.Studio.Preview(nil)
 			selectAlert(alert,true)
 		end, openArt=view.openArt,closeArt=view.closeArt,refreshArt=view.refreshArt,text = addText, button = addButton, edit = addEditBox, dropdown = addDropdown, mark = markChosen,

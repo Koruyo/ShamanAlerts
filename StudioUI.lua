@@ -145,7 +145,7 @@ local function build()
 			tell(L("Removed. Undo restores the alert.","Gelöscht. Rückgängig stellt den Alarm wieder her."))
 		end
 	end
-	local pages={ L("Triggers","Auslöser"),L("Conditions","Bedingungen"),L("Display","Anzeige"),"Layout",
+	local pages={ L("Triggers","Auslöser"),L("Conditions","Bedingungen"),L("Display","Anzeige"),L("Position","Platzieren"),
 		L("Filters","Filter"),L("Actions","Aktionen"),"Test",L("Share","Teilen") }
 	local function switch(i)
 		if confirm then tell(dirty and L("Unsaved changes","Ungespeicherte Änderungen") or "") end
@@ -722,7 +722,7 @@ local function build()
 	local function preview()
 		local a=demo or A
 		local test=not simple and page==7 and not demo
-		local drag=tab=="layout" or not demo and not simple and page==4
+		local drag=not test
 		local sample=mock
 		local display=layer(a)
 		if not test then
@@ -734,6 +734,21 @@ local function build()
 		end
 		local big=not demo and pad:IsShown()
 		local pass=S.Preview(a,sample,drag and move or nil,test,demo and artDock or big and canvas or dock)
+		S.PositionAdvanced(S.preview,a,drag and function(done,index)
+			if a~=(demo or A) then return end
+			if target then
+				local g=S.GraphicsDraft(layer(demo)).s
+				for _,key in ipairs({"size","x","y","distance","copyOffsets"}) do target.s[key]=g[key] end
+				if done then U.refreshArt() end
+				preview()
+			else
+				changed()
+				if done then
+					if page==3 and not simple then layerNo=index end
+					refresh()
+				else preview() end
+			end
+		end or nil)
 		if big then
 			local visual=layerNo==0 and S.miniPreview or S.miniPreview.extras[layerNo]
 			grip:ClearAllPoints()
@@ -750,7 +765,8 @@ local function build()
 		if not target then return end
 		U.closeArt()
 		if apply then
-			S.ApplyGraphics(layer(),target.s)
+			S.ApplyGraphics(layer(demo),target.s)
+			for k,v in pairs(demo) do A[k]=v end
 			changed()
 		end
 		target,demo,tab=nil,nil,nil
@@ -767,11 +783,11 @@ local function build()
 		U.openArt(art,key,target,artChanged)
 		U.mark(art.look,key=="look");U.mark(art.layout,key=="layout")
 		artNote:SetText(key=="look" and L("Choose a picture. Hover to enlarge it. Apply returns to your draft.","Bild anklicken. Zum Vergrößern mit der Maus darüberfahren. Übernehmen führt zum Entwurf zurück.") or
-			L("Drag the preview or edit X and Y. Mirror and rotation apply to artwork.","Vorschau ziehen oder X und Y ändern. Spiegelung und Drehung gelten für Grafiken."))
+			L("Drag a picture to move it. Scroll to resize. Group edits all pictures together.","Bild ziehen, mit dem Mausrad skalieren. Gruppe ändert alle Bilder gemeinsam."))
 		artChanged()
 	end
 	art.look=U.button(art,L("Graphics","Grafik"),155,8,-12,function() openArt("look") end)
-	art.layout=U.button(art,L("Layout","Anordnung"),155,170,-12,function() openArt("layout") end)
+	art.layout=U.button(art,L("Position","Platzieren"),155,170,-12,function() openArt("layout") end)
 	art.cancel=U.button(art,L("Cancel","Abbrechen"),131,447,-12,function() finishArt(false) end)
 	art.apply=U.button(art,L("Apply","Übernehmen"),150,586,-12,function() finishArt(true) end)
 	w.graphics=btn(L("Graphics","Grafik"),8,8,116,function() openArt("look") end)
@@ -888,13 +904,15 @@ local function build()
 			end
 			U.mark(cards.original,a.view=="original")
 			U.mark(cards.art,a.view=="art")
-			ns.artworkColor(cards.art.pic,g,1)
-			cards.art.pic:SetBlendMode(ns.artworkBlend(g,ns.TEXTURES[g.texture]))
+			local preset=ns.TEXTURES[g.texture]
+			local path=preset and preset.path or ns.picturePath(g.texture)
+			cards.art.pic:SetTexture(path)
+			ns.paintArt(cards.art.pic,cards.art,path,g,1,ns.artworkBlend(g,preset))
 			changed();diagnose()
 		end
 		f.tint:Refresh();f.tint:Show()
 		if n==15 then
-			local slot=field(12,L("Blend mode","Blendmodus"))
+			local slot=field(12,L("Blend mode / Effect","Blendmodus / Effekt"))
 			if not slot.blend then slot.blend=U.blendRow(w,500,-297) end
 			slot.blend.get=f.tint.get
 			slot.blend.update=f.tint.update
@@ -917,11 +935,12 @@ local function build()
 				local icon=kind=="icon" and ns.resolveIcon(g)
 				local picture=kind=="original" and base and base.s or g.s
 				if kind=="original" and base and picture.display=="icon" then icon=ns.resolveIcon(base) end
-				if kind=="art" then
-					ns.artworkColor(b.pic,picture,1)
-					b.pic:SetBlendMode(ns.artworkBlend(picture,ns.TEXTURES[picture.texture]))
-				end
 				local preset=ns.TEXTURES[picture.texture]
+				if kind=="art" then
+					local path=preset and preset.path or ns.picturePath(picture.texture)
+					ns.paintArt(b.pic,b,path,picture,1,ns.artworkBlend(picture,preset))
+					icon=path
+				end
 				b.pic:SetTexture(icon or (preset and preset.path) or "Interface\\Icons\\INV_Misc_QuestionMark")
 			end
 		end
@@ -950,7 +969,7 @@ local function build()
 			note:SetText(L("Use + Layer to combine text and artwork. X and Y offset this layer from the main alert.","Mit + Ebene kombinierst du Text und Grafik. X und Y verschieben zusätzliche Ebenen relativ zum Hauptalarm."))
 		else
 			button(7,L("Appearance","Aussehen"),A.view=="icon" and L("Choose icon…","Symbol auswählen …") or L("Choose picture…","Bild auswählen …"),function() openArt("look") end)
-			button(8,L("Position and copies","Position und Kopien"),L("Layout and mirror…","Anordnung und Spiegelung …"),function() openArt("layout") end)
+			button(8,L("Position and copies","Position und Kopien"),L("Move and resize…","Verschieben und skalieren …"),function() openArt("layout") end)
 			entry(10,L("Size in px","Größe in px"),A,"size")
 			if base then button(11,L("Reset","Zurücksetzen"),L("Use original layout","Originallayout laden"),resetLook) end
 			if A.view=="icon" then entry(12,L("Spell ID · 0 = auto","Zauber-ID · 0 = auto"),A,"icon") end
@@ -961,15 +980,21 @@ local function build()
 		pick(9,"Animation",A,"animation",S.animations)
 		if #A.rules>1 then pick(A.view=="text" and 11 or 13,L("Display source","Datenquelle"),A,"source",list(#A.rules),describe) end
 	end
+	local showLinks=false
 	local function positionPage()
 		if A.view=="art" or A.view=="original" or A.view=="icon" then
-			button(12,L("Copies and mirror","Kopien und Spiegelung"),L("Edit layout…","Anordnung ändern …"),function() openArt("layout") end)
+			button(5,L("Copies and mirror","Kopien und Spiegelung"),L("Position pictures…","Bilder platzieren …"),function() openArt("layout") end)
 		end
-		entry(4,L("Group name","Gruppenname"),A,"group",40)
-		pick(5,L("Arrangement","Anordnung"),A,"layout",S.layouts)
-		entry(6,L("Priority 0–999","Priorität 0–999"),A,"priority")
+		button(4,L("On screen","Im Spiel"),L("Place with mouse","Mit Maus platzieren"),U.focusPosition)
+		local links=showLinks
+		button(6,L("Other alerts","Weitere Alarme"),links and L("Hide settings","Details ausblenden") or L("Link alerts…","Alarme verbinden …"),function() showLinks=not showLinks;refresh() end)
 		entry(7,L("Horizontal (X)","Horizontal (X)"),A,"x");entry(8,L("Vertical (Y)","Vertikal (Y)"),A,"y");entry(9,L("Scale %","Skalierung %"),A,"scale")
-		entry(10,L("Gap","Abstand"),A,"gap")
+		note:SetText(L("Drag a picture to move it. Scroll to resize. Use Next to reach overlapping pictures.","Bild ziehen, mit dem Mausrad skalieren. Mit Weiter erreichst du auch verdeckte Bilder."))
+		if not links then return end
+		entry(10,L("Group name","Gruppenname"),A,"group",40)
+		pick(13,L("Arrangement","Anordnung"),A,"layout",S.layouts)
+		entry(14,L("Priority 0–999","Priorität 0–999"),A,"priority")
+		entry(15,L("Gap","Abstand"),A,"gap")
 		local groups,keys={},{}
 		for _,other in ipairs(S.Data()) do
 			if other.class==A.class and other.group~="" and not groups[other.group] then
@@ -982,7 +1007,7 @@ local function build()
 				A.x,A.y,A.scale,A.layout,A.gap=b.x,b.y,b.scale,b.layout,b.gap
 			end)
 		end
-		note:SetText(L("Drag the preview. A shared group name links position and scale. Largest priority first.","Ziehe die Vorschau. Gleicher Gruppenname verbindet Position und Größe. Höchste Priorität zuerst."))
+		note:SetText(L("Drag to move. Scroll to resize. Group edits this alert. A shared name links separate alerts.","Ziehen verschiebt, Mausrad skaliert. Gruppe gilt für diesen Alarm. Ein gemeinsamer Name verbindet mehrere Alarme."))
 	end
 	local function loadPage()
 		pick(4,L("Environment","Umgebung"),A,"area",S.areas)
@@ -1173,7 +1198,7 @@ local function build()
 	selectDraft=function(a,i)
 		A,index,rule,effect,page,mock,dirty,confirm,permit=S.EditCopy(a),i,1,1,1,{},false,nil,false
 		simple=false
-		layerNo,meterPage=0,1
+		layerNo,meterPage,showLinks=0,1,a.group~=""
 		inherited,A.native=A.native,nil
 		if S.View(A)=="original" and A.view~="original" then A.visual,A.view,A.text=A.classic,"original","" end
 		permit=i~=nil and S.chatAllowed==S.Data()[i]
