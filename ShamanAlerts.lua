@@ -465,6 +465,7 @@ local ALERT_DEFS = {
 	{
 		key = "maelstrom",
 		class = "SHAMAN",
+		maxStacks = 5,
 		title = L["Maelstrom Weapon"],
 		kind = "stacks",
 		unit = "player",
@@ -2493,9 +2494,9 @@ local function getPreview(alert)
 	return preview
 end
 
-local function applyPreview(alert)
+local function applyPreview(alert, stacks)
 	local preview = getPreview(alert)
-	local settings = alert.s
+	local settings = stacks and ns.visualSettings(alert) or alert.s
 	local spots, offsetX, offsetY, width, height = previewBounds(settings)
 	preview:SetSize(width, height)
 	preview:ClearAllPoints()
@@ -2510,9 +2511,15 @@ local function applyPreview(alert)
 		graphic.back:ClearAllPoints()
 		graphic.back:SetSize(spot.size or settings.size, spot.size or settings.size)
 		graphic.back:SetPoint("CENTER", preview, "CENTER", spot.x - offsetX, spot.y - offsetY)
-		styleGraphic(graphic, alert, spot, true)
-		graphic.back:Show()
-		graphic.main:Show()
+		local visible=not stacks or stacks>=spotThreshold(settings,index,#spots)
+		if visible then
+			styleGraphic(graphic, alert, spot, true)
+		else
+			ns.hideArtLayers(graphic.main)
+			if graphic.caption then graphic.caption:Hide() end
+		end
+		graphic.back:SetShown(visible)
+		graphic.main:SetShown(visible)
 	end
 	for index = #spots + 1, #preview.graphics do
 		preview.graphics[index].back:Hide()
@@ -5956,12 +5963,12 @@ local function onAuraChanged()
 	for _, alert in ipairs(alerts) do
 		if alert.def.kind == "stacks" then
 			local stacks = readStacks(alert)
-			local settings = alert.s
+			local settings = ns.visualSettings(alert)
 			alert.lastStacks = stacks
 			-- Notfall-Anzeige, falls der Client keinen AuraContainer hat.
 			if state.containerOK == false and ns.alertEnabled(alert) and classOK(alert) and state.moving ~= alert and not alert.testing then
-				local show = stacks ~= nil and stacks >= settings.threshold
-				if show then applyPreview(alert) end
+				local show = stacks ~= nil and stacks >= spotThreshold(settings,1,#computeSpots(settings))
+				if show then applyPreview(alert,stacks) end
 				getPreview(alert):SetShown(show)
 			end
 		end

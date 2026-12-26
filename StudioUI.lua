@@ -777,6 +777,9 @@ local function build()
 		if not target then
 			target=S.GraphicsDraft(layer())
 			demo=S.Copy(A)
+			-- Only the primary stack rule drives progressive artwork. Cancel discards the demo.
+			local rule=demo.rules[1]
+			if layerNo==0 and rule.kind=="stacks" and rule.op==">=" then target.stackRule=rule end
 			art:Show()
 		end
 		tab=key

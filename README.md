@@ -128,6 +128,8 @@ Use the top-right **Normal** and **Advanced** buttons to switch editors. In Adva
 
 In both editors, **None** keeps the original picture colors. Pick a swatch or click **+** for a custom color. The tint preserves shading, including on multicolored pictures. For artwork, **Auto** keeps the original blend setting, **Normal** preserves dark details, and **Additive** makes the picture glow against the game world. A star beside **Advanced** marks a pending draft for this alert.
 
+For Maelstrom Weapon, choose **Position → Quick layouts → One icon per stack**. Each stack adds a spell icon to the arc above your character, up to five. In Advanced, open **Graphics → Position**, then apply and save.
+
 Open **Position** and choose **Place with mouse** for an unobstructed view. Drag a picture to move it or scroll over it to resize. **Individual** changes one copy or layer, **Group** changes the whole alert, and **Next** brings overlapping pictures within reach. **Done** returns to the editor. In Advanced, apply picture changes and save the draft. Quick layouts replace custom copy offsets.
 
 **Grid** uses 8, 16, 32 or 64 UI units per square. **Snap** aligns a picture center or the group anchor to the grid. Hold Shift to bypass snapping. **Dimensions** shows width × height and the center coordinates of each element, relative to the center of the screen. These guides are only visible during mouse placement.

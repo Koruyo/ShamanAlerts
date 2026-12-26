@@ -639,4 +639,46 @@ assert(S.Data()[idx].native and ns.alertEnabled(linked))
 assert(S.Commit(idx,nil) and not S.Linked(linked,S.Owner()))
 assert(ns.alertEnabled(linked)==linked.s.enabled)
 assert(ns.commands.advanced==ns.commands.erweitert)
+-- The Maelstrom shortcut must build the same five-step arc in either editor.
+do
+	if ns.setEditClass then ns.setEditClass("SHAMAN") end
+	local m=assert(ns.alerts.maelstrom)
+	ns.SelectAlert(m,"layout")
+	local preset=assert(view.presets.stacks)
+	assert(preset:IsShown())
+	local s=m.s
+	s.x,s.y,s.threshold,s.perStack=11,-12,3,false
+	local saved=S.Copy(s)
+	local schedule=ns.scheduleBuild
+	ns.scheduleBuild=function(owner) assert(owner==m) end
+	click(preset)
+	ns.scheduleBuild=schedule
+	assert(s.x==11 and s.y==-12 and equal(s.color,saved.color) and s.sound==saved.sound)
+	assert(s.display=="icon" and s.perStack and s.threshold==5 and s.count==5)
+	assert(s.layout=="top" and s.size==36 and s.distance==140 and s.spread==20)
+	local spots=ns.computeSpots(s)
+	assert(#spots==5)
+	for i=1,5 do assert(ns.studioGraphics.threshold(s,i,5)==i) end
+	for _,count in ipairs({0,1,2,3,4,5,4,0}) do
+		ns.applyPreview(m,count)
+		for i=1,5 do assert(m.preview.graphics[i].main:IsShown()==(i<=count)) end
+	end
+	for k in pairs(s) do s[k]=nil end
+	for k,v in pairs(saved) do s[k]=v end
+	local studio=S.Open(S.Extend(m,"SHAMAN"))
+	studio.switch(3)
+	click(studio.graphics);click(studio.art.layout)
+	assert(preset:IsShown())
+	click(preset);click(studio.art.cancel)
+	assert(studio.draft.rules[1].value==3 and not studio.draft.graphics)
+	click(studio.graphics);click(studio.art.layout)
+	click(preset);click(studio.art.apply)
+	local a=assert(S.Import(assert(S.Export(studio.draft))))
+	assert(a.rules[1].value==5 and a.graphics.perStack and a.view=="icon")
+	assert(equal(s,saved))
+	for count=1,5 do
+		assert(S.Preview(a,{count}))
+		for i=1,5 do assert(S.preview.graphics[i].main:IsShown()==(i<=count)) end
+	end
+end
 io.write("Normal / Advanced checks passed for ",total," alerts\n")

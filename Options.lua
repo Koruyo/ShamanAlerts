@@ -3523,7 +3523,38 @@ local function createFrame()
 		reset.Refresh=function() reset:SetEnabled(next(cur().copyOffsets or {})~=nil) end
 		view.resetCopies=reset
 		widgets[#widgets+1]=reset
-		addText(place,tr("Choose a layout, then drag the pictures on screen. Scroll to resize.","Vorlage wählen, dann Bilder im Spiel ziehen. Das Mausrad ändert die Größe."),skin.font("GameFontDisableSmall"),left,-161,270)
+		local function stackCount()
+			local target=view.graphicTarget or selected
+			local maximum=target.def.maxStacks
+			if target.def.kind~="stacks" or type(maximum)~="number" or maximum<2 or maximum>8 then return end
+			if view.graphicTarget and not target.stackRule then return end
+			return maximum
+		end
+		local stacks=addButton(place,tr("One icon per stack","Ein Symbol pro Stapel"),267,left,-161,function()
+			local count=stackCount()
+			if not count then return end
+			local s=cur()
+			s.display,s.iconSpell,s.icon="icon","",false
+			s.layout,s.count,s.threshold,s.perStack="top",count,count,true
+			s.size,s.distance,s.spread,s.copyOffsets=36,140,20,{}
+			if view.graphicTarget then view.graphicTarget.stackRule.value=count
+			else selected.lastStacks=nil end
+			changed();ns.RefreshOptions()
+		end)
+		stacks.visibleIf=function() return stackCount()~=nil end
+		stacks.Refresh=function()
+			local s=cur()
+			local n=stackCount()
+			markChosen(stacks,s.display=="icon" and s.layout=="top" and s.count==n and s.perStack and s.threshold==n)
+			stacks.tipBody=tr("Adds one spell icon per stack on an arc above you. Full at %d stacks. Resets individual offsets and sizes.",
+				"Pro Stapel erscheint ein Zaubersymbol im Bogen über dir. Voll bei %d Stapeln. Setzt einzelne Abstände und Größen zurück."):format(n)
+		end
+		tip(stacks,"")
+		view.presets.stacks=stacks
+		widgets[#widgets+1]=stacks
+		local hint=addText(place,tr("Choose a layout, then drag the pictures on screen. Scroll to resize.","Vorlage wählen, dann Bilder im Spiel ziehen. Das Mausrad ändert die Größe."),skin.font("GameFontDisableSmall"),left,-161,270)
+		hint.visibleIf=function() return not stackCount() end
+		widgets[#widgets+1]=hint
 	end
 	local function setLayout(key)
 		if cur().layout~=key then cur().copyOffsets={} end
