@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.87.2
+- In the Fire Nova overview, enable the new single-boss option to show Fire Nova and its fire totem reminder even below your minimum enemy count. Other targets keep their usual limits. The option is off by default.
+
 ## 2.87.1
 - Fix overlapping controls when opening Advanced for the first time. Edit stacks, effects and arc shapes directly in the Effects tab in both editors.
 

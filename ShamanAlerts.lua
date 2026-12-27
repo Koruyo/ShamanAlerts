@@ -803,6 +803,7 @@ local ALERT_DEFS = {
 			-- Seit 2.79.4: Auf einen Boss erst ab drei Gegnern (der Boss zählt mit). Allein auf den Boss kostete die
 			-- Feuernova in langen Kämpfen ohne Weisheits-Buffs auch mit der Mana-Schwelle etwa 2 % Schaden.
 			bossEnemies = 3,
+			novaOnBoss = false, -- explicit exception for Fire Nova and its totem hint
 			-- Seit 2.79.6: Ab zwei Gegnern steht sie nicht mehr hinter Sturmschlag und den Schocks zurück. In den
 			-- Listen der Sim steht die Feuernova gegen mehrere Gegner vorne, gegen einen ganz hinten.
 			frontEnemies = 2,
@@ -5227,6 +5228,14 @@ function ns.othersCooling(alert)
 	return false
 end
 
+-- The player's boss exception applies only to a living hostile boss target.
+function ns.novaBossTarget()
+	local nova=alerts.firenova
+	return nova and nova.s.novaOnBoss and targetIsBoss()
+		and plain(UnitExists("target"),false) and plain(UnitCanAttack("player","target"),false)
+		and not plain(UnitIsDeadOrGhost("target"),true)
+end
+
 function conditionMet(alert)
 	if ns.Studio and not ns.Studio.Allowed(alert) then return false end
 	local combat = inCombat()
@@ -5248,8 +5257,9 @@ function conditionMet(alert)
 	-- stellt, sähe sonst in jedem Kampf ein Totem-Bild, das er nicht zuordnen kann.
 	local fireAlert = alert.def.kind == "totem" and alert.def.element == 1
 	if (alert.s.needFireTotem or fireAlert) and db and not db.fireTotemUsed and ns.Totems and ns.Totems.IsActive(1) == true then db.fireTotemUsed = true end
+	local bossNova=(alert.key=="firenova" or fireAlert) and not inverted and ns.novaBossTarget()
 	if hintTotem or fireAlert then
-		if not (db and db.fireTotemUsed) then return false end
+		if not bossNova and not (db and db.fireTotemUsed) then return false end
 		-- "Nur bei genug Mana": Das gilt auch für das Totem, zu dem der Hinweis auffordert.
 		if alert.s.needUsable and ns.fireTotemAffordable() == false then return false end
 	end
@@ -5274,7 +5284,7 @@ function conditionMet(alert)
 	if ready and alert.s.needRange and spellInRange(alert) == false then return false end
 	-- Angriffsreichweite: ohne Ziel oder außer Reichweite des weitesten Schadenszaubers unsichtbar
 	if alert.s.needReach and ns.inReach() == false then return false end
-	if ready and alert.s.needEnemies then
+	if ready and alert.s.needEnemies and not bossNova then
 		local enemies = nearbyEnemies(alert.s.enemyRange)
 		if enemies ~= nil and enemies < (alert.s.minEnemies or 3) then return false end
 	end
@@ -5292,13 +5302,13 @@ function conditionMet(alert)
 			if plain(UnitExists("target"), false) and plain(UnitCanAttack("player", "target"), false) and not plain(UnitIsDeadOrGhost("target"), false) then
 				near = unitWithin("target", yards)
 			end
-			if near == false or (near == nil and enemies ~= nil) then return false end
+			if near == false or (near == nil and enemies ~= nil and not bossNova) then return false end
 		end
 	end
 	-- Höchstens auf so vielen Zielen zugleich: Tragen schon so viele andere Gegner den Debuff, fragt der Fehlt-Alarm nicht.
 	if alert.def.kind == "missing" and alert.def.unit == "target" and not inverted and ns.targetsFull(alert, true) then return false end
 	-- Als Elementar erst ab so vielen Gegnern: In dessen Liste der Sim steht die Feuernova nur gegen mehrere Ziele.
-	if ready and (alert.s.eleEnemies or 0) > 0 and ns.currentSpec() == "elemental" then
+	if ready and not bossNova and (alert.s.eleEnemies or 0) > 0 and ns.currentSpec() == "elemental" then
 		local enemies = nearbyEnemies(alert.s.enemyRange)
 		if enemies ~= nil and enemies < alert.s.eleEnemies then return false end
 	end
@@ -5307,7 +5317,7 @@ function conditionMet(alert)
 	-- "Ziel wechseln": nur solange ein anderer Gegner im Umkreis den Debuff nicht trägt
 	if ready and alert.def.spreadOf and not ns.spreadWanted(alert) then return false end
 	-- Ist das Ziel ein Boss: erst ab so vielen Gegnern im Umkreis. Verrät das Spiel die Zahl nicht, gilt das nicht.
-	if ready and (alert.s.bossEnemies or 0) > 0 and targetIsBoss() then
+	if ready and not bossNova and (alert.s.bossEnemies or 0) > 0 and targetIsBoss() then
 		local enemies = nearbyEnemies(alert.s.enemyRange)
 		if enemies ~= nil and enemies < alert.s.bossEnemies then return false end
 	end
@@ -7500,7 +7510,9 @@ local function printStatus(rest)
 				local boss = targetIsBoss()
 				msg(L["  Always against bosses: %s (target is a boss right now: %s)."], yesNo(true), boss == nil and L["unknown"] or yesNo(boss))
 			end
-			if (settings.bossEnemies or 0) > 0 then
+			if settings.novaOnBoss and alert.key=="firenova" then
+				msg(ns.Studio.L("  Fire Nova also on a single boss.","  Feuernova auch bei einem einzelnen Boss."))
+			elseif (settings.bossEnemies or 0) > 0 then
 				local boss = targetIsBoss()
 				msg(L["  Against a boss only from %d enemies (target is a boss right now: %s)."], settings.bossEnemies, boss == nil and L["unknown"] or yesNo(boss))
 			end

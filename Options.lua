@@ -3148,6 +3148,17 @@ function view.buildHome(home)
  entries[#entries+1]={"gallery",tr("Compare styles","Grafikstile vergleichen"),tr("Preview artwork for multiple spells","Vorschau für mehrere Zauber"),"galerie grafikstile klassisch modern schlicht wow"}
  local cards={}
  local group,offset=1,0
+ local keep=sink
+ sink={list={},changed=function() end}
+ home.bossNova=tip(addCheck(home,tr("Show Fire Nova and totem reminder on single bosses","Feuernova und Totemhinweis auch bei einem einzelnen Boss"),8,-460,
+  function() return selected.s.novaOnBoss end,
+  function(value)
+   if selected.key~="firenova" then return end
+   selected.s.novaOnBoss=value
+   changed()
+  end),tr("Ignore minimum enemy counts for a boss target. Mana, range and cooldown rules still apply. Other targets keep their usual limits.",
+   "Beim Bossziel entfällt die Mindestzahl an Gegnern. Mana, Reichweite und Abklingzeit gelten weiterhin. Bei normalen Gegnern bleibt die Mindestzahl erhalten."))
+ sink=keep
  local search
  local function go(key)
   if not key then return end
@@ -3189,6 +3200,13 @@ function view.buildHome(home)
   local query=fold(search:GetText() or ""):match("^%s*(.-)%s*$")
   local find=query~=""
   local kind=selected.def.kind
+  local showBoss=selected.key=="firenova" and (group==1 or find)
+  if showBoss and find then
+   local words="boss bosse bossen bosses einzelner einzelnen single feuernova fire nova totem feuertotem totemhinweis reminder"
+   for word in query:gmatch("%S+") do if not words:find(word,1,true) then showBoss=false;break end end
+  end
+  home.bossNova:SetShown(showBoss);home.bossNova.label:SetShown(showBoss)
+  if showBoss then home.bossNova:Refresh() end
   if home.previous==selected and home.query==query and home.group==group and home.offset==offset and home.kind==kind and home.class==(ns.viewClass and ns.viewClass() or "SHAMAN") then return end
   home.previous,home.query,home.group,home.offset,home.kind,home.class=selected,query,group,offset,kind,(ns.viewClass and ns.viewClass() or "SHAMAN")
   local stack=kind=="stacks" or kind=="combo"
@@ -3202,6 +3220,9 @@ function view.buildHome(home)
      or tr("Fill order, final stack, count and glow","Füllreihenfolge, letzter Stapel, Zahl und Leuchten")
    elseif e[1]=="rules" and stack then
     hint=tr("Set the number of stacks for a full alert","Stapelzahl für die volle Anzeige festlegen")
+   end
+   if e[1]=="order" and selected.key=="firenova" then
+    hint=tr("Priority and minimum enemies on bosses","Priorität und Gegnerzahl bei Bossen")
    end
    local match=(i<=8)==(group==1)
    if find then
@@ -3222,7 +3243,7 @@ function view.buildHome(home)
    b:SetShown(e~=nil)
    if e then b.title:SetText(e[2]);b.desc:SetText(e[3]) end
   end
-  empty:SetShown(#results==0)
+  empty:SetShown(#results==0 and not showBoss)
   markChosen(own,not find and group==1);markChosen(global,not find and group==2)
   clear:SetShown(find);prev:SetShown(offset>0);following:SetShown(#results>offset+8)
   heading:SetText(find and (tr("Results in all settings","Treffer in allen Einstellungen").."  ·  "..#results)
