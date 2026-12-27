@@ -146,7 +146,7 @@ local function build()
 		end
 	end
 	local pages={ L("Triggers","Auslöser"),L("Conditions","Bedingungen"),L("Display","Anzeige"),L("Position","Platzieren"),
-		L("Filters","Filter"),L("Actions","Aktionen"),"Test",L("Share","Teilen") }
+		L("Filters","Filter"),L("Sound & chat","Ton & Chat"),"Test",L("Share","Teilen") }
 	local function switch(i)
 		if confirm then tell(dirty and L("Unsaved changes","Ungespeicherte Änderungen") or "") end
 		page=i; confirm=nil; simple=false

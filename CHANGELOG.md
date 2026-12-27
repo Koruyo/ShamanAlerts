@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.87.0
+- Create alerts from a spell name, link or active aura on one page. Open existing alerts, undo a change in the stack preview and review artwork selections before applying them.
+- Find alert and addon settings from a searchable overview. Group stack effects, counters and timers with the preview. Keep equipment and help separate from display settings.
+
 ## 2.86.0
 - Compare spell artwork during setup. Add 96 soft arcs and 208 geometric designs while retaining existing artwork and profiles.
 - Preview stack stages, customize the final stack, and create alerts from equipment and enchantment spells.

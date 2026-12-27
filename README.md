@@ -114,15 +114,19 @@ The preview follows your learned spells and enabled alerts. Custom priorities st
 
 German and English were written by the author. The other languages were translated by machine, and spell names may differ from the game client in places. Corrections are welcome as an issue or pull request; each language is one file in `Locales/`.
 
+## Finding settings
+
+Select an alert and open **Overview**. Search across the alert and addon settings or select **Addon and bars** for shared options. For Maelstrom Weapon, use **When to show** to set the threshold and **Stacks and effects** for the fill order, glow, count and timer. Choose **One icon per stack** directly in the stack preview. **Undo** restores your last change in this panel. Adjust placement under **Position**.
+
 ## Choosing artwork
 
-Open `/sha styles` to compare eight styles for each spell. Select an arc thumbnail to preview 16 shapes in six colors. Choose individual spells or apply a column to the filtered list. Review the selection before applying it. Classic keeps the original simple artwork available.
+Open `/sha styles` to compare eight styles for each spell. Select an arc thumbnail to preview 16 shapes in six colors. Choose individual spells or apply a column to the filtered list. Use **Review selection** to see just the spells you selected. Click the X beside a spell to leave its artwork unchanged. Classic keeps the original simple artwork available.
 
 ## Advanced alerts
 
 The quick tour opens once after the update. Try changing the example stack count, switching between a bar and an icon, or recoloring a picture. Examples leave your alerts untouched. Replay it under **Help & diagnostics** or select **All pages** for the full tour.
 
-Choose **+ New alert** and then **Normal** or **Advanced**. Both appear in the same list. Click an alert to edit it or right-click to enable or disable it. An **A** marks advanced alerts (**E** in German). Search by name, spell ID, item ID or “advanced”.
+Choose **+ New alert**, enter a spell name, ID or link and choose when to display it. **Create alert** makes a normal alert. **Edit in Advanced** opens a draft with the same trigger. If the spell is already tracked, you can open the existing alert instead. Both appear in the same list. Click an alert to edit it or right-click to enable or disable it. An **A** marks advanced alerts (**E** in German). Search by name, spell ID, item ID or “advanced”.
 
 Click **Advanced** on a regular alert to keep its original settings, including class filters, timers, sounds and placement. Additional AND filters restrict visibility. Edits that switch to independent evaluation require explicit confirmation. **Normal** shows fewer controls while keeping all rules in effect. **Original** restores the saved classic settings after confirmation.
 
@@ -134,7 +138,7 @@ In both editors, **None** keeps the original picture colors. Pick a swatch or cl
 
 For Maelstrom Weapon, choose **Position → Quick layouts → One icon per stack**. Each stack adds a spell icon to the arc above your character, up to five. In Advanced, open **Graphics → Position**, then apply and save.
 
-In **Position → Fill order**, select Original, Left to right, Right to left, Outside in or Center out. Vertical layouts automatically use Top to bottom and Bottom to top. The numbers show when each piece appears. Use **Final stack** to make the last piece glow or pulse. For five copies, turn on **One more copy per stack**. For one picture made of five parts, place it once and let the parts fill. Original order and no highlight are the defaults.
+In **Stacks and effects → Fill order**, select Original, Left to right, Right to left, Outside in or Center out. Vertical layouts automatically use Top to bottom and Bottom to top. The numbers show when each piece appears. Use **Final stack** to make the last piece glow or pulse. For five copies, turn on **One more copy per stack**. For one picture made of five parts, place it once and let the parts fill. Original order and no highlight are the defaults.
 
 Open **Position** and choose **Place with mouse** for an unobstructed view. Drag a picture to move it or scroll over it to resize. **Individual** changes one copy or layer, **Group** changes the whole alert, and **Next** brings overlapping pictures within reach. **Done** returns to the editor. In Advanced, apply picture changes and save the draft. Quick layouts replace custom copy offsets.
 
@@ -149,7 +153,7 @@ Under **Display**, select **Icon** and enable **Cooldown ring**, or choose **Bar
 3. Add up to twelve triggers. AND binds more tightly than OR. **Value only** provides data to a condition or display without affecting visibility. **Display source** chooses which trigger supplies the icon and text. Unreadable values stay unknown.
 4. **Conditions** change color, size, spell icon, animation or sound. The last matching condition wins. The display can be an icon, a bar, a ring, text or artwork. Text supports `{name}`, `{value}`, `{time}`, `{stacks}`, `{unit}`, `{id}` and `{percent}`.
 5. Drag the preview on **Layout**. Alerts of the same class and group share position, layout, gap and scale. Row and column close gaps automatically. **Highest priority** shows one alert. Ties use list order.
-6. **Load** limits the alert to a specialization, environment, exact zone, learned spell or equipped item. **Actions** controls sound and local notifications. Group chat must be authorized explicitly for one saved alert. It is limited to once a minute outside combat. Saving another alert, reloading or loading a profile clears authorization.
+6. **Load** limits the alert to a specialization, environment, exact zone, learned spell or equipped item. **Sound & chat** controls sound and local notifications. Group chat must be authorized explicitly for one saved alert. It is limited to once a minute outside combat. Saving another alert, reloading or loading a profile clears authorization.
 7. Test with sliders before enabling and saving. Test values never run actions. The live line shows load restrictions, the first failed comparison, possible conflicts and average evaluation time for active rules when profiling is available. You can undo or redo up to 15 advanced edits per session. Loading a profile clears this history.
 8. Use a full profile to preserve all native settings and class-specific triggers. **Share** exports one independent alert as `AL1:` text. Imports open as disabled drafts without chat or group membership. Full profiles include up to 80 advanced alerts. Older profiles without advanced settings leave existing advanced alerts alone.
 

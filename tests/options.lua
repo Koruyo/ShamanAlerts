@@ -141,6 +141,74 @@ query(search, "potion major")
 assert(rows[1].alert == ns.alerts.use_manapotion)
 search.scripts.OnEscapePressed(search)
 assert(search:GetText() == "")
+do
+ local home=assert(window.view.tabFrames.home)
+ local function press(b) b.scripts.OnClick(b) end
+ local current=ns.state.moving
+ ns.SelectAlert(ns.alerts.maelstrom,"home")
+ local saved=profiles.Export()
+ assert(home:IsShown() and home.cards[1].key=="look")
+ press(home.global);assert(home.cards[1].key=="totems")
+ query(home.search,"font")
+ assert(home.cards[1].key=="general")
+ query(home.search,"profile")
+ assert(home.cards[1].key=="profiles")
+ query(home.search,"xyz-1234567")
+ assert(not home.cards[1].key)
+ press(home.own)
+ query(home.search,"5 icons")
+ assert(home.cards[1].key=="effects")
+ query(home.search,"symbol pro stapel")
+ assert(home.cards[1].key=="effects")
+ query(home.search,"timer")
+ assert(home.cards[1].key=="effects")
+ press(home.cards[1])
+ assert(ns.Proc.panel:IsShown() and ns.Proc.panel.target==ns.alerts.maelstrom)
+ local build=ns.scheduleBuild
+ ns.scheduleBuild=function(a) assert(a==ns.alerts.maelstrom) end
+ local panel=ns.Proc.panel
+ assert(panel.icons:IsShown())
+ press(panel.icons)
+ assert(panel.stackRow:IsShown() and ns.alerts.maelstrom.s.count==5)
+ press(panel.undo)
+ assert(profiles.Export()==saved)
+ press(panel.fields.last)
+ assert(#ns.skin.menu.entries==6)
+ press(ns.skin.menu.rows[4])
+ assert(ns.alerts.maelstrom.s.proc.last==4)
+ press(panel.undo)
+ press(panel.close)
+ ns.scheduleBuild=build
+ home.search.scripts.OnEscapePressed(home.search)
+ assert(profiles.Export()==saved)
+ local spell=ns.quickSpell
+ local creator=window.view.createPage
+ ns.quickSpell=function(v)
+  if tonumber(v)==408505 then return {name="Test",id=408505,icon=1} end
+ end
+ press(window.view.newAlert)
+ assert(creator:IsShown() and creator.index==1 and not creator.spell)
+ query(creator.input,"|cff00ff00|Hspell:408505|h[Test]|h|r")
+ assert(creator.spell and creator.match==ns.alerts.maelstrom)
+ press(creator.triggers[10])
+ assert(creator.index==10 and creator.stacks:IsShown())
+ press(creator.more)
+ assert(#ns.skin.menu.entries==5)
+ press(ns.skin.menu.rows[2])
+ assert(creator.index==6 and not creator.stacks:IsShown())
+ press(creator.existing)
+ assert(ns.state.moving==ns.alerts.maelstrom)
+ window.view.openQuick(408505)
+ assert(creator.index==2)
+ query(creator.input,"no spell")
+ assert(not creator.spell and not creator.existing:IsShown())
+ press(creator.cancel)
+ ns.quickSpell=spell
+ assert(profiles.Export()==saved)
+ ns.SelectAlert(current,"home")
+ press(home.cards[1])
+ assert(window.view.tabFrames.look:IsShown())
+end
 local thumb
 for _, f in ipairs(frames) do
 	if f.loadedPath and f.key then thumb = f break end

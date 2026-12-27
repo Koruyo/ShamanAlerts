@@ -482,7 +482,7 @@ local function choices(a,col)
    if k:sub(1,#prefix+#key+1)==prefix..key.."_" then take(k) end
   end
   if #out==0 then
-   local c=ns.TEXTURE_CATEGORIES[({3,2,1})[col]].keys
+   local c=ns.TEXTURE_CATEGORIES[({5,2,1})[col]].keys
    take(c[family(a)%#c+1])
   end
  elseif col==4 then
@@ -529,34 +529,56 @@ local function gallery()
  search:SetPoint("TOPLEFT",f,"TOPLEFT",31,-88);search:SetSize(284,28);search:SetAutoFocus(false)
  f.search=search
  local note=text(f,328,94,260)
- local counts=text(f,24,612,500)
+ local counts=text(f,24,612,244)
+ local function className(c)
+  return c=="*" and L("All classes","Alle Klassen") or c=="ALL" and L("General","Allgemein") or (LOCALIZED_CLASS_NAMES_MALE or {})[c] or c
+ end
+ local empty=text(f,96,334,720,"GameFontNormal")
+ empty:SetJustifyH("CENTER")
+ empty:SetText(L("No matches. Clear the search or choose a different class.","Keine Treffer. Suche leeren oder eine andere Klasse wählen."))
+ local function variants(a,col)
+  local cache=f.variants[a]
+  if not cache then cache={};f.variants[a]=cache end
+  if not cache[col] then cache[col]=choices(a,col) end
+  return cache[col]
+ end
  local function matches()
   local l={}
   local q=search:GetText():lower()
   for _,a in ipairs(f.all) do
    local c=a.def.class or "ALL"
-   if (f.class=="*" or f.class==c) and (a.def.title.." "..a.key):lower():find(q,1,true) then l[#l+1]=a end
+   if (not f.review or f.pending[a.key]) and (f.class=="*" or f.class==c) and (a.def.title.." "..a.key):lower():find(q,1,true) then l[#l+1]=a end
   end
   return l
  end
  local function paint()
+  if not next(f.pending) then f.review=false end
   local l=matches()
+  empty:SetShown(#l==0)
   f.pages=math.max(1,math.ceil(#l/7));f.page=math.max(1,math.min(f.page,f.pages))
   note:SetText(L("Search spells","Zauber suchen").."   ·   "..#l)
   local count=0
   for _ in pairs(f.pending) do count=count+1 end
   counts:SetText(L("Page","Seite").." "..f.page.." / "..f.pages.."    ·    "..count.." "..L("selected","ausgewählt"))
   f.prev:SetEnabled(f.page>1);f.next:SetEnabled(f.page<f.pages)
-  f.classButton:SetText(f.class=="*" and L("All classes","Alle Klassen") or f.class=="ALL" and L("General","Allgemein") or (LOCALIZED_CLASS_NAMES_MALE or {})[f.class] or f.class)
+  f.classButton:SetText(className(f.class).."   ▾")
+  f.classButton:SetShown(#classes>2)
+  f.reviewButton:SetEnabled(count>0)
+  f.reviewButton:SetText(f.review and L("Show all spells","Alle Zauber anzeigen") or L("Review selection","Auswahl prüfen"))
+  f.apply:SetEnabled(count>0)
+  f.apply:SetText(count>0 and L("Apply","Übernehmen").." ("..count..")" or L("Apply","Übernehmen"))
+  f.clear:SetEnabled(count>0)
+  f.clearSearch:SetShown(search:GetText()~="")
   for i,r in ipairs(rows) do
    local a=l[(f.page-1)*7+i];r.a=a
    r.name:SetText(a and a.def.title or "")
+   r.remove:SetShown(a~=nil and f.pending[a.key]~=nil)
    r.now:SetShown(a~=nil)
    if a then r.now:SetTexture(iconFor(a,f.pending[a.key] or (a.s.display=="icon" and "icon" or a.s.texture))) end
    for col,b in ipairs(r) do
     b:SetShown(a~=nil)
     if a then
-     local list=choices(a,col)
+     local list=variants(a,col)
      local current=f.pending[a.key] or (a.s.display=="icon" and "icon" or a.s.texture)
      local index=1
      for j,k in ipairs(list) do if k==current then index=j;break end end
@@ -574,18 +596,32 @@ local function gallery()
  f.paint=paint
  search:SetScript("OnTextChanged",function() if f.all then f.page=1;paint() end end)
  search:SetScript("OnEscapePressed",function(self) self:SetText("");self:ClearFocus() end)
- f.classButton=button(f,"",590,88,194,function()
-  for i,c in ipairs(classes) do if c==f.class then f.class=classes[i%#classes+1];break end end
-  f.page=1;paint()
+ f.clearSearch=button(f,"X",318,88,26,function() search:SetText("");search:ClearFocus();f.page=1;paint() end)
+ note:ClearAllPoints();note:SetPoint("TOPLEFT",f,"TOPLEFT",356,-94);note:SetWidth(225)
+ f.classButton=button(f,"",590,88,194,function(self)
+  local list={}
+  for i,c in ipairs(classes) do
+   list[i]={text=className(c),checked=function() return f.class==c end,pick=function() f.class=c;f.page=1;paint() end}
+  end
+  ns.skin.showMenu(self,list)
+ end)
+ f.reviewButton=button(f,"",274,606,212,function()
+  f.review=not f.review
+  f.class="*";f.page=1;search:SetText("");search:ClearFocus();paint()
+ end)
+ f:SetScript("OnHide",function()
+  search:ClearFocus()
+  if ns.skin.menu then ns.skin.menu:Hide() end
+  if P.arcPicker then P.arcPicker:Hide() end
  end)
  f.prev=button(f,"<",796,88,44,function() f.page=f.page-1;paint() end)
  f.next=button(f,">",846,88,44,function() f.page=f.page+1;paint() end)
  f:EnableMouseWheel(true);f:SetScript("OnMouseWheel",function(_,dir) f.page=f.page-dir;paint() end)
- button(f,L("Clear selection","Auswahl löschen"),22,133,204,function() f.pending={};paint() end)
+ f.clear=button(f,L("Clear selection","Auswahl zurücksetzen"),22,133,204,function() f.pending={};paint() end)
  for j,label in ipairs(styles) do
   button(f,label,240+(j-1)*82,133,80,function()
    for _,a in ipairs(matches()) do
-    local k=choices(a,j)[1]
+    local k=variants(a,j)[1]
     if k then f.pending[a.key]=k end
    end
    paint()
@@ -593,7 +629,16 @@ local function gallery()
  end
  for i=1,7 do
   local y=163+(i-1)*61
-  local r={name=text(f,73,y+13,156)}
+  local r={name=text(f,69,y+13,132)}
+  r.remove=button(f,"X",204,y+15,26,function()
+   if r.a then f.pending[r.a.key]=nil;paint() end
+  end)
+  r.remove:SetScript("OnEnter",function(self)
+   GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+   GameTooltip:SetText(L("Keep the original artwork for this spell","Für diesen Zauber die bisherige Grafik behalten"))
+   GameTooltip:Show()
+  end)
+  r.remove:SetScript("OnLeave",function() GameTooltip:Hide() end)
   rows[i]=r
   r.now=f:CreateTexture(nil,"ARTWORK");r.now:SetSize(40,40);r.now:SetPoint("TOPLEFT",f,"TOPLEFT",22,-y-9)
   for col=1,#styles do
@@ -610,7 +655,7 @@ local function gallery()
    b:SetScript("OnClick",function(self,which)
     if not r.a or #self.list==0 then return end
     local key=r.a.key
-    if col==1 then P.pickArc(f,r.a,f.pending[key],function(k) f.pending[key]=k;paint() end);return end
+    if col==1 then P.pickArc(f,r.a,f.pending[key] or self.list[self.index],function(k) f.pending[key]=k;paint() end);return end
     local idx=self.index
     if f.pending[key]==self.list[idx] then idx=(idx-1+(which=="RightButton" and -1 or 1))%#self.list+1 end
     f.pending[key]=self.list[idx];paint()
@@ -633,7 +678,7 @@ local function gallery()
   if locked() or f.db~=ns.db.alerts then return end
   for _,a in ipairs(f.all) do
    local k=f.pending[a.key]
-   if k then
+   if k and k~=(a.s.display=="icon" and "icon" or a.s.texture) then
     local s=ns.db.alerts[a.key]
     if not s then s=copy(a.def.defaults);ns.db.alerts[a.key]=s end
     P.select(s,k)
@@ -644,6 +689,7 @@ local function gallery()
   if ns.state.moving then ns.applyPreview(ns.state.moving) end
  end)
  function f.begin()
+  f.review=false;f.variants={}
   f.page,f.pending,f.all,f.db=1,{},allAlerts(),ns.db.alerts
   f.class="*";classes={"*"}
   local seen={}
@@ -669,7 +715,6 @@ local faq={
  {L("Profiles","Profile"),L("Save your current profile before changing a whole class. Copy look leaves triggers, sounds and positions alone.","Vor Klassenänderungen das Profil speichern. Aussehen kopieren behält Auslöser, Ton und Position bei.")},
  {L("Reset","Zurücksetzung"),L("Stormstrike glows if it becomes ready before its observed cooldown ends. Secret cooldowns cannot be checked.","Sturmschlag leuchtet bei vorzeitiger Bereitschaft. Verborgene Abklingzeiten sind nicht prüfbar.")}
 }
-local tabs={{"display",L("Display","Anzeige")},{"style",L("Style","Stil")},{"gear",L("Equipment","Ausrüstung")},{"help",L("Help","Hilfe")}}
 local function track(f,a)
  local s=a.s
  local total=math.min(10,math.max(1,s.threshold or 1))
@@ -692,7 +737,7 @@ local function track(f,a)
    for j=1,parts do
     local mode=final and 1 or p.mode or 1
     local visible=n>=ns.studioGraphics.threshold(g,i,#spots,spot,j,parts) or (mode>1 and not g.perStack and parts==1)
-    if n>=(p.start or 1) and (visible or p.ghost==1) then
+    if n>=math.min(total,p.start or 1) and (visible or p.ghost==1) then
      used=used+1
      local sample=f.samples[used]
      if not sample then
@@ -722,6 +767,40 @@ local function track(f,a)
  end
  for i=used+1,#f.samples do f.samples[i].clip:Hide() end
 end
+-- The position editor and the effects preview share one stack layout.
+function P.stackCount(a)
+ local n=a.def.maxStacks
+ if a.def.kind~="stacks" or type(n)~="number" or n<2 or n>8 then return end
+ if not a.stackRule and ns.alerts[a.key]~=a then return end
+ return n
+end
+function P.stackIcons(a)
+ local n=P.stackCount(a)
+ if not n then return end
+ local s=a.s
+ s.display,s.iconSpell,s.icon="icon","",false
+ s.layout,s.count,s.threshold,s.perStack="top",n,n,true
+ s.size,s.distance,s.spread,s.copyOffsets=36,140,20,{}
+ -- A former single-picture fill or replacement must not hide the icons.
+ if s.proc then
+  s.proc=copy(s.proc)
+  s.proc.mode,s.proc.last,s.proc.start=nil,nil,nil
+  if not next(s.proc) then s.proc=nil end
+ end
+ if a.stackRule then a.stackRule.value=n else a.lastStacks=nil end
+ return true
+end
+-- Limit undo to this editor's fields. Never restore unrelated alert rules.
+local effectKeys={"proc","timer","icon","iconSpell","beforeArc","distance","spread","threshold","stackOrder"}
+for _,list in ipairs({P.arcFields,appearance}) do
+ for _,key in ipairs(list) do effectKeys[#effectKeys+1]=key end
+end
+local function snapshot(a)
+ local out={}
+ for _,key in ipairs(effectKeys) do out[key]=copy(a.s[key]) end
+ if a.stackRule then out.rule=a.stackRule.value end
+ return out
+end
 local function make()
  local f=panel("ProcPanel",690,574)
  f.rows,f.samples,f.counts={},{},{}
@@ -731,11 +810,23 @@ local function make()
  f.message=text(f,24,542,642,"GameFontNormal")
  f.arcButton=button(f,L("Soft arcs","Weiche Bögen"),392,14,164,function() end)
  f.close=button(f,L("Done","Fertig"),564,14,100,function() f:Hide() end)
- for i,t in ipairs(tabs) do
-  f[t[1]]=button(f,t[2],24+(i-1)*162,54,154,function()
-   f.page=t[1];f.query:SetText("");f.index=1;f.confirm=nil;f.refresh()
-  end)
- end
+ f.stackRow=P.makeStackRow(f)
+ f.icons=button(f,L("One icon per stack","Ein Symbol pro Stapel"),268,54,222,function()
+  if not locked() and P.stackIcons(f.target) then f.save();f.refresh() end
+ end)
+ f.undo=button(f,L("Undo","Rückgängig"),500,54,164,function()
+  if locked() or not f.previous then return end
+  local a=f.target
+  for _,key in ipairs(effectKeys) do a.s[key]=copy(f.previous[key]) end
+  if a.stackRule then a.stackRule.value=f.previous.rule else a.lastStacks=nil end
+  f.extra=nil
+  f.save(true);f.refresh()
+ end)
+ f.copyLook=button(f,"",24,54,234,function()
+  f.page=f.page=="display" and "style" or "display"
+  f.query:SetText("");f.query:ClearFocus();f.index=1;f.confirm=nil;f.refresh()
+ end)
+ f.section=text(f,24,57,642,"GameFontNormal")
  for i=1,10 do f.counts[i]=f:CreateFontString(nil,"OVERLAY","GameFontNormal") end
  f.query=CreateFrame("EditBox",nil,f,"InputBoxTemplate")
  f.query:SetAutoFocus(false);f.query:SetSize(375,28);f.query:SetPoint("TOPLEFT",f,"TOPLEFT",32,-92)
@@ -744,7 +835,11 @@ local function make()
  f.prev=button(f,"<",431,92,42,function() f.index=math.max(1,f.index-1);f.refresh() end)
  f.next=button(f,">",479,92,42,function() f.index=f.index+1;f.refresh() end)
  f.action=button(f,"",529,92,137,function() if f.go then f.go() end end)
- f:SetScript("OnHide",function(self) self.query:ClearFocus() end)
+ f:SetScript("OnHide",function(self)
+  self.query:ClearFocus()
+  if ns.skin.menu then ns.skin.menu:Hide() end
+  if P.arcPicker then P.arcPicker:Hide() end
+ end)
  return f
 end
 local function row(f,x,y,width,label,fn)
@@ -752,79 +847,118 @@ local function row(f,x,y,width,label,fn)
  local b=f.rows[f.used]
  if not b then b=button(f,"",x,y,width,fn);f.rows[f.used]=b end
  b:ClearAllPoints();b:SetPoint("TOPLEFT",f,"TOPLEFT",x,-y);b:SetWidth(width)
+ b:SetEnabled(true);b:RegisterForClicks("LeftButtonUp")
  b:SetText(label);b:SetScript("OnClick",fn)
  b:SetScript("OnMouseWheel",nil);b:EnableMouseWheel(false)
  b:Show()
  return b
 end
 local function display(f,a)
- local s=a.s
- local kind=a.def.kind
+ local s,kind=a.s,a.def.kind
  local p=s.proc or {}
  local stack=kind=="stacks" or kind=="combo"
- if stack then track(f,a) else
-  f.detail:SetText(L("Edit the selected alert. Use Style to copy its appearance.","Bearbeite den Alarm. Unter Stil kannst du das Aussehen übertragen."))
+ local timer=kind=="stacks" or (kind=="active" or kind=="missing") and ns.showsPresent(a) or kind=="ready" and ns.inverted(a)
+ local multi=false
+ if stack then
+  track(f,a)
+  f.stackRow:Refresh()
+  multi=f.stackRow:IsShown()
+ else
+  f.detail:SetText(L("Changes are saved immediately for this alert.","Änderungen gelten sofort für diesen Alarm."))
  end
- f.arcButton:SetShown(true)
+ f.arcButton:Show()
  f.arcButton:SetScript("OnClick",function()
   P.pickArc(f,a,s.texture,function(k) P.select(s,k);f.save();f.refresh() end)
  end)
+ local y=stack and (multi and 268 or 218) or 154
  local num=0
  local function set(k,v)
   if locked() then return end
   if k=="start" then v=math.min(v,s.threshold) end
+  if k=="icon" then s.icon=v==1;f.save();f.refresh();return end
+  if p[k]==v and k~="timer" then return end
   p=copy(p);p[k]=v;s.proc=p
   if k=="timer" and not stack then s.timer=v==1 end
   f.save();f.refresh()
  end
- local function field(key,title,default,choices,step)
+ local function field(key,title,default,options,step)
   local v=p[key] or default
-  local value=choices and choices[v] or v
+  local lo,hi=unpack(settings[key])
+  if key=="start" then hi=math.min(hi,s.threshold);v=math.min(v,hi) end
   local function bump(delta)
-   if choices then set(key,(v-settings[key][1]+delta)%#choices+settings[key][1])
-   else set(key,math.min(settings[key][2],math.max(settings[key][1],v+delta*(step or 1)))) end
+   if options then set(key,(v-lo+delta)%#options+lo)
+   else set(key,math.min(hi,math.max(lo,v+delta*(step or 1)))) end
   end
-  local b=row(f,24+(num%2)*326,stack and 218+math.floor(num/2)*34 or 164+math.floor(num/2)*34,316,
-   title.."    |cff70d8ff"..tostring(value).."|r",function(_,which) bump(which=="RightButton" and -1 or 1) end)
+  local x,top=24+(num%2)*326,y+math.floor(num/2)*32
+  local label=title.."   |cff70d8ff"..tostring(options and options[v] or v).."|r"
+  local b=row(f,x,top,options and 316 or 244,options and label.."   ▾" or label,function(self,which)
+   if not options or which=="RightButton" then bump(which=="RightButton" and -1 or 1);return end
+   local entries={}
+   for i,title in ipairs(options) do
+    local value=lo+i-1
+    entries[i]={text=title,checked=function() return value==v end,pick=function() set(key,value) end}
+   end
+   ns.skin.showMenu(self,entries)
+  end)
+  f.fields[key]=b
   b:RegisterForClicks("LeftButtonUp","RightButtonUp")
-  b:EnableMouseWheel(true);b:SetScript("OnMouseWheel",function(_,delta) bump(delta>0 and 1 or -1) end)
+  b:EnableMouseWheel(true);b:SetScript("OnMouseWheel",function(_,d) bump(d>0 and 1 or -1) end)
+  if not options then
+   row(f,x+248,top,32,"-",function() bump(-1) end):SetEnabled(v>lo)
+   row(f,x+284,top,32,"+",function() bump(1) end):SetEnabled(v<hi)
+  end
   num=num+1
  end
- local toggle={[0]=L("Off","Aus"),[1]=L("On","An")}
  local function switch(k,label,default)
-  local b=p[k] or default or 0
-  local r=row(f,24+(num%2)*326,(stack and 218 or 164)+math.floor(num/2)*34,316,label.."    |cff70d8ff"..toggle[b].."|r",function() set(k,1-b) end)
-  r:RegisterForClicks("LeftButtonUp")
+  local v=p[k]
+  if v==nil then v=default or 0 end
+  if k=="timer" and not stack then v=s.timer and 1 or 0 end
+  local status=v==1 and "|cff70e6b0"..L("On","An") or "|cffaaaaaa"..L("Off","Aus")
+  row(f,24+(num%2)*326,y+math.floor(num/2)*32,316,label.."    "..status.."|r",function() set(k,1-v) end)
   num=num+1
  end
  if stack then
-  field("mode",L("Fill","Füllung"),1,{L("Original","Original"),L("Brighter","Heller"),"→","←","↑","↓"})
-  switch("ghost",L("Empty steps","Leere Stufen"))
-  field("start",L("Start at","Ab Stapel"),1,nil,1)
-  field("last",L("At maximum","Bei Maximum"),1,{L("Keep","Behalten"),L("Icon","Symbol"),L("Bolt","Blitz"),L("Ring","Ring"),L("Wings","Flügel"),L("Star","Stern")})
-  if (p.last or 1)>1 then
-   field("side",L("Final size","Endgröße"),140,nil,5)
-   field("dx","X · "..L("Maximum","Maximum"),0,nil,5)
-   field("dy","Y · "..L("Maximum","Maximum"),0,nil,5)
-  end
-  switch("number",L("Stack count","Stapelzahl"))
-  if p.number==1 then
-   field("font",L("Number size","Zahlengröße"),26)
-   field("nx","X · "..L("Count","Zahl"),0,nil,5);field("ny","Y · "..L("Count","Zahl"),0,nil,5)
-  end
+  if multi or (p.mode or 1)>1 or (p.start or 1)>1 then field("start",L("Show from stack","Bild ab Stapel"),1) end
+  if multi then switch("ghost",L("Dim empty slots","Leere Plätze andeuten")) end
+  if not multi or (p.mode or 1)>1 then field("mode",L("Fill picture","Bild füllen"),1,{L("Default","Standard"),L("Brighten","Aufhellen"),L("From left","Von links"),L("From right","Von rechts"),L("From bottom","Von unten"),L("From top","Von oben")}) end
+  switch("number",L("Show count","Stapelzahl anzeigen"))
+  if kind=="stacks" then switch("icon",L("Extra buff icon","Zusätzliches Buffsymbol"),s.icon and 1 or 0) end
  end
- field("edge",L("Screen glow","Bildschirmrand"),1,{L("Off","Aus"),L("Ice","Eis"),L("Fire","Feuer"),L("Violet","Violett"),L("Jade","Jade")})
- if a.key=="stormstrike" then switch("reset",L("Highlight early reset","Frühen Reset hervorheben")) end
- if kind=="stacks" or (kind=="active" or kind=="missing") and ns.showsPresent(a) or kind=="ready" and ns.inverted(a) then
-  switch("timer",L("Time left","Restzeit"),s.timer and 1 or 0)
-  if p.timer==1 or (not stack and s.timer and not p.timer) then
-   field("timeSize",L("Time size","Zeitgröße"),16)
-   field("tx","X · "..L("Time","Zeit"),0,nil,5);field("ty","Y · "..L("Time","Zeit"),stack and -38 or -2,nil,5)
-  end
+ if timer then switch("timer",L("Show time left","Restzeit anzeigen")) end
+ if stack then
+  field("last",L("Full stacks","Bei voller Zahl"),1,{L("Same picture","Gleiches Bild"),L("Icon","Symbol"),L("Bolt","Blitz"),L("Ring","Ring"),L("Wings","Flügel"),L("Star","Stern")})
  end
- f.hint:SetText(L("Click or scroll to adjust. Right-click goes back one step.","Klicken oder scrollen zum Ändern. Rechtsklick geht einen Schritt zurück."))
+ field("edge",L("Screen glow","Randlicht"),1,{L("Off","Aus"),L("Ice","Eis"),L("Fire","Feuer"),L("Violet","Violett"),L("Jade","Jade")})
+ if a.key=="stormstrike" then switch("reset",L("Glow on early reset","Bei früher Bereitschaft leuchten")) end
+ y=y+math.ceil(num/2)*32+4
+ num=0
+ local last=stack and (p.last or 1)>1
+ local number=stack and p.number==1
+ local time=timer and ((stack and p.timer==1) or (not stack and s.timer))
+ if last or number or time then
+  local function detail(key,title,prefix,size,default,dy)
+   local open=f.extra==key
+   row(f,24+num*216,y,210,(open and "−  " or "+  ")..title,function()
+    f.extra=not open and key or nil;f.refresh()
+   end)
+   num=num+1
+   if open then
+    local prev,top=num,y
+    y=y+32;num=0
+    field(size,L("Size","Größe"),default,nil,size=="side" and 5 or 1)
+    field(prefix.."x",L("Horizontal","Waagerecht"),0,nil,5)
+    field(prefix.."y",L("Vertical","Senkrecht"),dy,nil,5)
+    num,y=prev,top
+   end
+  end
+  if number then detail("count",L("Adjust count","Zahl anpassen"),"n","font",26,0) end
+  if time then detail("time",L("Adjust timer","Zeit anpassen"),"t","timeSize",16,stack and -38 or -2) end
+  if last then detail("last",L("Adjust final picture","Endbild anpassen"),"d","side",140,0) end
+ end
+ f.hint:SetText(stack and L("The preview shows each stack. Screen glow appears at full stacks.","Die Vorschau zeigt jeden Stapel. Das Randlicht erscheint bei voller Stapelzahl.") or
+  L("Screen glow lights up the edges of your screen while the alert is active.","Das Randlicht leuchtet am Bildschirmrand, solange der Alarm aktiv ist."))
+ f.message:SetText(L("Choose a value from the list. Undo reverts your last change here.","Wert in der Liste auswählen. „Rückgängig“ widerruft die letzte Änderung hier."))
 end
-
 
 local function listPage(f,a)
  local page=f.page
@@ -905,16 +1039,33 @@ function P.open(a,page,save,parent)
  f:SetParent(parent or UIParent)
  f:SetFrameLevel((parent or UIParent):GetFrameLevel()+32)
  f:ClearAllPoints();f:SetPoint("CENTER",UIParent,"CENTER")
- f.save=save or function() ns.scheduleBuild(a);ns.RefreshOptions(true) end
+ local update=save or function() ns.scheduleBuild(a) end
+ local editing=page==nil or page=="display" or page=="style"
+ f.previous=nil
+ f.baseline=editing and snapshot(a) or nil
+ function f.save(undo)
+  if undo then f.previous=nil else f.previous=f.baseline end
+  f.baseline=snapshot(a)
+  update()
+  ns.RefreshOptions(true)
+  f.undo:SetEnabled(f.previous~=nil)
+ end
+ f.target,f.extra=a,nil
  f.page=page or "display"
- f.title:SetText(a.def.title or addon)
+ f.title:SetText(f.page=="gear" and L("Equipment","Ausrüstung") or f.page=="help" and L("Help","Hilfe") or a.def.title or addon)
  f.query:SetText("");f.index=1;f.confirm=nil
  function f.refresh()
+  f.fields={}
   f.arcButton:Hide();f.used=0;f.message:SetText("");f.detail:SetText("")
   for _,b in ipairs(f.rows) do b:Hide() end
   for _,sample in ipairs(f.samples) do sample.clip:Hide() end
   for _,t in ipairs(f.counts) do t:Hide() end
-  for _,t in ipairs(tabs) do f[t[1]]:SetEnabled(f.page~=t[1]) end
+  f.stackRow:Hide()
+  f.icons:SetShown(f.page=="display" and P.stackCount(a)~=nil)
+  f.undo:SetShown(editing);f.undo:SetEnabled(f.previous~=nil)
+  f.copyLook:SetShown(f.page=="display" or f.page=="style")
+  f.copyLook:SetText(f.page=="display" and L("Copy look from…","Aussehen kopieren von …") or L("Back to effects","Zurück zu Effekten"))
+  f.section:SetText(f.page=="gear" and L("Create an equipment alert","Alarm für Ausrüstung erstellen") or f.page=="help" and L("Search help","Hilfe durchsuchen") or "")
   for _,w in ipairs({f.query,f.prev,f.next,f.action}) do w:SetShown(f.page~="display") end
   if f.page=="display" then display(f,a) else listPage(f,a) end
  end
@@ -1120,14 +1271,17 @@ function P.phase(parent,a,n,scale,token,offsetX,offsetY,remaining)
   if n>=math.min(s.threshold,p.start or 1) then P.sample(step,a,n,scale) end
   if n==s.threshold then P.edges(step,p.edge) end
   P.labels(step,a,n,0,0)
-  if p.timer==1 and remaining then
+  if p.timer==1 then
    step.clockText=step:CreateFontString(nil,"OVERLAY","GameFontHighlightLarge")
    step.clockText:SetPoint("CENTER",step,"CENTER",p.tx or 0,p.ty or -38)
    ns.applyFont(step.clockText,p.timeSize or 16)
   end
  end
- if step.clockText then step.clockText:SetText(remaining and math.ceil(remaining) or "") end
- step:Show()
+ if step.clockText then
+  local seconds=remaining and math.ceil(remaining) or ""
+  if step.seconds~=seconds then step.clockText:SetText(seconds);step.seconds=seconds end
+ end
+ if old~=step or not step:IsShown() then step:Show() end
  parent.procStep=step
  return true
 end

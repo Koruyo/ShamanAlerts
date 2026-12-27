@@ -43,7 +43,7 @@ local frame
 local widgets = {}
 local browser = { category = 1, page = 1 }
 local selected -- der Alarm, dessen Einstellungen das Fenster zeigt
-local activePage, activeTab = "alerts", "look"
+local activePage, activeTab = "alerts", "home"
 local pages = {} -- Name der Seite -> Frame
 local view = {} -- Teile des Fensters, die beim Auffrischen gebraucht werden
 local totemFrame, createTotemFrame -- weiter unten
@@ -51,7 +51,6 @@ local totemFrame, createTotemFrame -- weiter unten
 local function cur() return (view.graphicTarget or selected).s end
 
 local function changed()
-	if view.stackRow then view.stackRow:Refresh() end
 	if view.graphicTarget then view.graphicChanged();return end
 	ns.applyPreview(selected)
 	ns.scheduleBuild(selected)
@@ -311,6 +310,7 @@ function skin.showMenu(owner, entries)
 		return
 	end
 	menu.owner, menu.entries, menu.offset = owner, entries, 0
+	menu:SetFrameLevel(owner:GetFrameLevel()+16)
 	for index, entry in ipairs(entries) do
 		if entry.checked ~= nil and entry.checked() then menu.offset = index - math.floor(skin.MENU_ROWS / 2) end
 	end
@@ -1109,14 +1109,14 @@ function view.focusPosition()
 	mask.refreshGrid()
 end
 
-function view.stackControls(place)
+function ns.Proc.makeStackRow(place)
 	local tr=ns.Studio.L
 	local row=CreateFrame("Frame",nil,place)
-	row:SetPoint("TOPLEFT",place,"TOPLEFT",0,-287)
-	row:SetSize(746,43)
-	view.stackRow=row
+	row:SetPoint("TOPLEFT",place,"TOPLEFT",24,-218)
+	row:SetSize(642,43)
+	local function cur() return place.target.s end
 	local function stackAlert()
-		local target=view.graphicTarget or selected
+		local target=place.target
 		return target and (target.def.kind=="stacks" or target.def.kind=="combo")
 	end
 	local function field(key,x,width,label,choices,help)
@@ -1127,7 +1127,7 @@ function view.stackControls(place)
 		end
 		local function selectValue(value)
 			cur()[key]=value
-			changed()
+			place.save();place.refresh()
 		end
 		local b=addButton(row,"",width,x,-17,function() selectValue(choices[index()%#choices+1][1]) end)
 		addDropdown(b,function() return choices end,function() return choices[index()][1] end,selectValue)
@@ -1144,11 +1144,10 @@ function view.stackControls(place)
 		{{"off",tr("Off","Aus")},{"glow",tr("Glow","Leuchten")},{"pulse",tr("Pulse","Pulsieren")}},
 		tr("Highlights only the last piece when the stack threshold is reached.",
 			"Hebt beim Erreichen der Stapelschwelle nur das letzte Teil hervor."))
-	row.axis=addText(row,"",nil,414,0,320)
-	row.sequence=addText(row,"",skin.font("GameFontHighlightSmall"),414,-21,326)
+	row.axis=addText(row,"",nil,404,0,238)
+	row.sequence=addText(row,"",skin.font("GameFontHighlightSmall"),404,-21,238)
 	function row:Refresh()
 		if not stackAlert() then self:Hide();return end
-		self:Show()
 		local s=cur()
 		local spots=ns.computeSpots(s)
 		local points=ns.stackPoints(s,spots[1])
@@ -1158,14 +1157,11 @@ function view.stackControls(place)
 		local vertical=ns.stackVertical(points)
 		order[2][2]=vertical and tr("Top to bottom","Oben nach unten") or tr("Left to right","Links nach rechts")
 		order[3][2]=vertical and tr("Bottom to top","Unten nach oben") or tr("Right to left","Rechts nach links")
+		self:SetShown(multi)
 		self.order:SetEnabled(multi)
 		self.order.dropdown:SetEnabled(multi)
 		self.order:Refresh();self.finish:Refresh()
-		if not multi then
-			self.axis:SetText(tr("Single picture","Einzelbild"))
-			self.sequence:SetText(tr("Use parts or one copy per stack.","Teilgrafik oder eine Kopie pro Stapel wählen."))
-			return
-		end
+		if not multi then return end
 		ns.planStacks(s,spots,parts)
 		local indices,labels={},{}
 		for i=1,#points do indices[i]=i end
@@ -1177,7 +1173,7 @@ function view.stackControls(place)
 		self.axis:SetText(vertical and tr("Top to bottom","Von oben nach unten") or tr("Left to right","Von links nach rechts"))
 		self.sequence:SetText(table.concat(labels,#points>8 and "  " or "     "))
 	end
-	widgets[#widgets+1]=row
+	return row
 end
 
 function view.positionInputs(place, position)
@@ -1939,12 +1935,13 @@ end
 -------------------------------------------------------------------------------
 
 local TABS = {
+	{ key = "home", name = ns.Studio.L("Overview","Übersicht") },
 	{ key = "look", name = L["Graphics"] },
 	{ key = "layout", name = ns.Studio.L("Position","Platzieren") },
 	{ key = "rules", name = L["Conditions"] },
-	{ key = "order", name = L["Rotation"] },
+	{ key = "order", name = L["Priority"] },
 	{ key = "sound", name = L["Sound"] },
-	{ key = "aura", name = L["Spell & aura"] },
+	{ key = "aura", name = ns.Studio.L("Spell","Zauber") },
 }
 local PAGES = {
 	{ key = "totems", name = L["Totem bar"] },
@@ -2045,10 +2042,10 @@ end
 
 -- Zeigt die gewählte Seite: die Alarme oder eine der übrigen Seiten.
 local function showPage(key)
+	if ns.Proc.panel then ns.Proc.panel:Hide() end
 	if view.graphicTarget and key~="studio" then view.closeArt() end
 	ns.stopSample()
 	if key then
-		if view.quick then view.quick:Hide() end
 		activePage = key
 		if view.search then view.search:ClearFocus() end
 	end
@@ -2233,7 +2230,7 @@ local function selectAlert(alert,normal)
 		ns.Studio.Open(nil,alert.studio)
 		return
 	end
-	if view.quick then view.quick:Hide() end
+	if ns.Proc.panel then ns.Proc.panel:Hide() end
 	if view.search then view.search:ClearFocus() end
 	selected = alert or ns.alerts[1]
 	activePage = "alerts"
@@ -2395,6 +2392,7 @@ function tour.steps()
 			text = L["At the top you see what the chosen alert does. The checkbox on the right switches it on or off; its settings are kept."] },
 	}
 	local tabTexts = {
+		home=ns.Studio.L("Search all settings here or choose what to change for this alert.","Suche hier in allen Einstellungen oder wähle aus, was du an diesem Alarm ändern möchtest."),
 		look = L["Graphics: the picture of the alert, its size, colour and opacity. Instead of a picture it can show the icon of the spell."],
 		layout = L["Layout: where the graphic stands around your character. While this window is open you can also drag the graphic with the mouse."],
 		rules = L["Conditions: when the alert may appear, for example only in combat, only with a target, below a health value or only in one specialization."],
@@ -2443,11 +2441,11 @@ function tour.quickSteps()
 				..tr("Try combining icons, bars and text in one alert. Your alerts stay unchanged.",
 					"Probiere aus, wie du Symbol, Balken und Text kombinierst. Deine Alarme bleiben unverändert.")},
 		{title=tr("Create an alert","Alarm anlegen"),rect={SIDE_X-3,y+3,SIDE_W-76,28},
-			text=tr("Use + New alert for a new spell. Choose Normal for a single reminder or Advanced for more rules. To edit an existing alert, click its name on the left.",
-				"Unter „+ Neuer Alarm“ wählst du Normal für einen einfachen Hinweis oder Erweitert für mehrere Regeln. Einen vorhandenen Alarm öffnest du links mit einem Klick auf den Namen.")},
+			text=tr("Click an alert on the left. Overview lets you search settings for this alert and the entire addon. Use + New alert to start a new one.",
+				"Wähle links einen Alarm. In der Übersicht findest du seine Einstellungen und die Suche für das ganze Addon. Mit „+ Neuer Alarm“ legst du einen Alarm an.")},
 		{title=tr("When to alert","Wann erscheint er?"),example="stacks",
-			text=tr("In Triggers, choose stacks. In this example the bar turns red at five stacks. Click 1, 3 or 5 to try it.",
-				"Wähle unter Auslöser die Stapel. Hier färbt eine Bedingung den Balken bei fünf Stapeln rot. Klicke zum Testen auf 1, 3 oder 5.")},
+			text=tr("Choose When to show for the stack threshold. Under Stacks and effects, change how they appear. Try 1, 3 or 5 below.",
+				"Unter „Wann anzeigen?“ legst du die Stapelzahl fest. Unter „Stapel und Effekte“ änderst du die Darstellung. Teste unten 1, 3 oder 5.")},
 		{title=tr("Choose a display","Anzeige auswählen"),example="style",
 			text=tr("Try the buttons below. Under Display, choose Icon for a cooldown ring. Use + Layer to combine an icon and a bar.",
 				"Probiere unten die Anzeigen aus. Den Cooldown-Kreis findest du unter Anzeige bei Symbol. Mit „+ Ebene“ kombinierst du Symbol und Balken.")},
@@ -2730,137 +2728,180 @@ function view.receiveSpell()
 end
 
 function view.openQuick(id)
-	if not view.quick then
-		local box = CreateFrame("Frame", nil, frame)
-		box:Hide()
-		box:SetSize(474, 306)
-		box:SetPoint("CENTER", frame, "CENTER", 0, 0)
-		box:SetFrameLevel(frame:GetFrameLevel() + 100)
-		box:EnableMouse(true)
-		skin.window(box)
-		view.quick = box
-		box.heading = addText(box, "", skin.font("GameFontNormal"), 12, -6)
-		addText(box, L["Drag a spell here or enter its name or ID."], nil, 16, -38, 440)
-		local icon = box:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(44, 44)
-		icon:SetPoint("TOPLEFT", box, "TOPLEFT", 16, -60)
-		local status = addText(box, "", nil, 72, -88, 380)
-		local function resolve()
-			local input = (box.input:GetText() or ""):match("^%s*(.-)%s*$")
-			local spell = box.live
-			if spell and input ~= tostring(spell.id) then box.live, spell = nil, nil end
-			if not spell then spell = ns.quickSpell(input) end
-			box.spell = spell
-			icon:SetTexture(spell and spell.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-			status:SetText(spell and (spell.name .. "  ·  " .. spell.id) or (input == "" and "" or L["Spell not found. Try its ID."]))
-			box.create:SetEnabled(spell ~= nil)
-		end
-		local function choose(index)
-			box.index = index
-			local rule = ns.quickRules[index]
-			box.rule:SetText(rule.label)
-			box.stacks:SetShown(rule.kind == "stacks")
-			box.stacks.label:SetShown(rule.kind == "stacks")
-			box.stacks:Refresh()
-			box.sound.label:SetText(L["Sound"] .. " – " .. rule.event)
-		end
-		box.input = addEditBox(box, 202, 68, -60, resolve)
-		box.input:SetMaxLetters(100)
-		box.input:SetScript("OnTextChanged", resolve)
-		box.input:SetScript("OnEscapePressed", function() box:Hide() end)
-		local function drop()
-			local spellID = view.cursorSpell()
-			if spellID then
-				box.live = nil
-				box.input:SetText(tostring(spellID))
-				resolve()
-				if box.spell and ClearCursor then ClearCursor() end
-			end
-		end
-		box.input:SetScript("OnReceiveDrag", drop)
-		box.input:SetScript("OnMouseDown", drop)
-		box:SetScript("OnReceiveDrag", drop)
-		box.scan = addButton(box, L["Current auras"], 166, 292, -60, function(self)
-			local entries = ns.quickAuras()
-			if not entries or #entries == 0 then
-				ns.msg(entries and L["No readable auras found."] or L["Auras are restricted right now (combat). Please scan out of combat."])
-				return
-			end
-			local rows = {}
-			for _, entry in ipairs(entries) do
-				local label = ns.quickRules[entry.rule].label
-				rows[#rows + 1] = { text = label .. " · " .. entry.name .. " (" .. entry.id .. ")", pick = function()
-					if not box:IsShown() then return end
-					box.live = entry
-					choose(entry.rule)
-					box.input:SetText(tostring(entry.id))
-					resolve()
-				end }
-			end
-			skin.showMenu(self, rows)
-		end)
-		box.rule = addButton(box, "", 442, 16, -124, function() choose(box.index % #ns.quickRules + 1) end)
-		addDropdown(box.rule, function()
-			local list = {}
-			for index, rule in ipairs(ns.quickRules) do list[index] = { index, rule.label } end
-			return list
-		end, function() return box.index end, choose)
-		local keep = sink
-		sink = { list = {}, changed = function() end }
-		box.stacks = addSlider(box, "QuickStacks", L["Appears from stacks"], 278, -182, 1, 10, 1,
-			tostring, function() return box.threshold end, function(value) box.threshold = value end)
-		box.sound = addCheck(box, "", 14, -154, function() return false end, function() end)
-		box.combat = addCheck(box, L["Show in combat only"], 14, -180, function() return false end, function() end)
-		sink = keep
-		addText(box, L["You can change the icon, sound and conditions afterwards."], skin.font("GameFontDisableSmall"), 16, -219, 440)
-		box.create = addButton(box, "Normal", 144, 16, -266, function()
-			if not box.spell then return end
-			local alert = ns.quickAlert(box.spell, box.index, box.sound:GetChecked(), box.combat:GetChecked(), box.threshold)
-			if alert then
-				box:Hide()
-				ns.SelectAlert(alert, "look")
-			end
-		end)
-		addButton(box, L["Close"], 128, 330, -266, function() box:Hide() end)
-		addButton(box, ns.Studio.L("Advanced","Erweitert"), 144, 170, -266, function()
-			if not ns.Studio then return end
-			local a
-			if box.spell then
-				a = ns.Studio.New(box.spell.name, box.spell.id)
-				a.class = box.class or a.class
-				local preset, r = ns.quickRules[box.index], a.rules[1]
-				r.unit = preset.target and "target" or "player"
-				r.mine = preset.mine == true
-				if preset.kind == "ready" then r.kind = preset.invert and "cooldown" or "ready"
-				elseif preset.kind == "stacks" then r.kind, r.value = "stacks", box.threshold or 3
-				else
-					r.kind = preset.harmful and "debuff" or "buff"
-					if preset.kind == "missing" then r.op, r.value = "=", 0 end
-				end
-				if box.combat:GetChecked() then a.rules[2] = ns.Studio.Trigger("combat") end
-				if box.sound:GetChecked() then a.sound = 1 end
-			end
-			box:Hide()
-			ns.Studio.Open(a)
-		end)
-		box:SetScript("OnHide", function()
-			box.input:ClearFocus()
-			if skin.menu then skin.menu:Hide() end
-		end)
-		box.choose, box.resolve = choose, resolve
-	end
-	local box = view.quick
-	box.live = nil
-	box.heading:SetText(L["New from spell"])
-	box.sound:SetChecked(false)
-	box.combat:SetChecked(false)
-	box.threshold = 3
-	box.choose(id and 2 or 1)
-	box.input:SetText(id and tostring(id) or "")
-	box.resolve()
-	box:Show()
-	if not id then box.input:SetFocus() end
-	if id and box.spell and ClearCursor then ClearCursor() end
+ local box=view.createPage
+ box.class=ns.viewClass and ns.viewClass() or "SHAMAN"
+ box.live=nil
+ box.sound:SetChecked(false)
+ box.combat:SetChecked(false)
+ box.threshold=3
+ box.choose(id and 2 or 1)
+ box.input:SetText(id and tostring(id) or "")
+ box.resolve()
+ showPage("create")
+ if not id then box.input:SetFocus() end
+ if id and box.spell and ClearCursor then ClearCursor() end
+end
+
+-- One form for the sidebar, spellbook drops and the normal editor.
+function view.buildCreator(box)
+ local tr=ns.Studio.L
+ view.createPage=box
+ addText(box,L["+ New alert"],skin.font("GameFontNormalLarge"),8,-10)
+ addHeader(box,tr("1. Choose a spell","1. Zauber auswählen"),8,-60,728)
+ addText(box,tr("Drag a spell here, paste its link or enter its name or ID.","Zauber hierher ziehen, Link einfügen oder Name bzw. ID eingeben."),nil,8,-88,712)
+ local icon=box:CreateTexture(nil,"ARTWORK")
+ icon:SetSize(48,48);icon:SetPoint("TOPLEFT",box,"TOPLEFT",8,-116)
+ local status=addText(box,"",nil,72,-148,420)
+ box.existing=addButton(box,"",236,498,-146,function()
+  local a=box.match
+  if a and ((a.studio and ns.Studio.Data()[a.studio]==a.s) or ns.alerts[a.key]==a) then ns.SelectAlert(a,"home") end
+ end)
+ local function resolve()
+  local input=(box.input:GetText() or ""):match("^%s*(.-)%s*$")
+  local key=input:match("|Hspell:(%d+)") or input:match("^spell:(%d+)$") or input
+  if box.live and key~=tostring(box.live.id) then box.live=nil end
+  local spell=box.live or ns.quickSpell(key)
+  box.spell=spell
+  icon:SetTexture(spell and spell.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+  status:SetText(spell and (spell.name.."  ·  "..spell.id) or (input=="" and "" or L["Spell not found. Try its ID."]))
+  box.simple:SetEnabled(spell~=nil)
+  box.advanced:SetEnabled(spell~=nil or input=="")
+  box.match=nil
+  if spell then
+   for _,a in ipairs(ns.alerts) do
+    if (not a.def.class or a.def.class==box.class) and view.matchesID(a,spell.id,"spell") then
+     box.match=a;break
+    end
+   end
+  end
+  if spell and not box.match then
+   for i,a in ipairs(ns.Studio.Data()) do
+    if a.class==box.class then
+     for _,rule in ipairs(a.rules) do
+      if rule.id==spell.id and (rule.kind=="buff" or rule.kind=="debuff" or rule.kind=="stacks" or rule.kind=="ready" or rule.kind=="cooldown" or rule.kind=="cast") then
+       box.match={studio=i,s=a,def={class=a.class,title=a.name}}
+       break
+      end
+     end
+     if box.match then break end
+    end
+   end
+  end
+  box.existing:SetShown(box.match~=nil)
+  if box.match then box.existing:SetText(tr("Open existing alert","Vorhandenen Alarm öffnen")) end
+  box.simple:SetText(box.match and tr("Create another alert","Weiteren Alarm erstellen") or tr("Create alert","Alarm erstellen"))
+  box.help:SetText(box.match and tr("An alert already tracks this spell. Open it above or create another one.","Für diesen Zauber gibt es schon einen Alarm. Öffne ihn oben oder erstelle einen weiteren.")
+   or tr("Create a normal alert now. Use Advanced to combine rules, bars or text.","„Alarm erstellen“ genügt für eine Regel. Unter „Erweitert“ kannst du Regeln, Balken und Text kombinieren."))
+  box.advanced:SetText(spell and tr("Edit in Advanced","Erweitert bearbeiten") or tr("Start empty in Advanced","Erweitert ohne Vorlage"))
+ end
+ box.input=addEditBox(box,396,68,-116,resolve)
+ box.input:SetMaxLetters(255)
+ box.input:SetScript("OnTextChanged",resolve)
+ box.input:SetScript("OnEscapePressed",function(self)
+  if self:GetText()~="" then self:SetText("");resolve() else showPage("alerts") end
+ end)
+ local function drop()
+  local id=view.cursorSpell()
+  if not id then return end
+  box.live=nil;box.input:SetText(tostring(id));resolve()
+  if box.spell and ClearCursor then ClearCursor() end
+ end
+ box.input:SetScript("OnReceiveDrag",drop)
+ box.input:SetScript("OnMouseDown",drop)
+ box:EnableMouse(true)
+ box:SetScript("OnReceiveDrag",drop)
+ addHeader(box,tr("2. When should the alert appear?","2. Wann soll der Alarm erscheinen?"),8,-198,728)
+ box.triggers={}
+ local function choose(index)
+  box.index=index
+  local rule=ns.quickRules[index]
+  for k,b in pairs(box.triggers) do markChosen(b,k==index) end
+  local other=not box.triggers[index]
+  markChosen(box.more,other)
+  box.more:SetText(other and rule.label or tr("More triggers…","Weitere Auslöser …"))
+  box.stacks:SetShown(rule.kind=="stacks");box.stacks.label:SetShown(rule.kind=="stacks")
+  box.stacks:Refresh()
+  box.sound.label:SetText(L["Sound"].." · "..rule.event)
+ end
+ local labels={tr("Buff active on me","Buff bei mir aktiv"),tr("Buff missing on me","Buff fehlt mir"),tr("At a stack count","Ab einer Stapelzahl"),tr("Spell ready","Zauber bereit"),tr("On cooldown","Abklingzeit läuft")}
+ for i,index in ipairs({1,4,10,3,2}) do
+  local b=addButton(box,labels[i],234,8+(i-1)%3*246,-232-math.floor((i-1)/3)*36,function() choose(index) end)
+  b:SetHeight(29);box.triggers[index]=b
+ end
+ box.more=addButton(box,"",234,500,-268,function(self)
+  local rows={}
+  for k,rule in ipairs(ns.quickRules) do
+   if not box.triggers[k] then rows[#rows+1]={text=rule.label,pick=function() choose(k) end} end
+  end
+  skin.showMenu(self,rows)
+ end)
+ box.more:SetHeight(29)
+ box.scan=addButton(box,tr("Choose an active aura","Aktiven Effekt auswählen"),236,498,-116,function(self)
+  local entries=ns.quickAuras()
+  if not entries or #entries==0 then
+   status:SetText(entries and L["No readable auras found."] or L["Auras are restricted right now (combat). Please scan out of combat."])
+   return
+  end
+  local rows={}
+  for _,entry in ipairs(entries) do
+   rows[#rows+1]={text=ns.quickRules[entry.rule].label.." · "..entry.name.." ("..entry.id..")",pick=function()
+    if not box:IsShown() then return end
+    box.live=entry;choose(entry.rule);box.input:SetText(tostring(entry.id));resolve()
+   end}
+  end
+  skin.showMenu(self,rows)
+ end)
+ local keep=sink
+ sink={list={},changed=function() end}
+ box.stacks=addSlider(box,"QuickStacks",L["Appears from stacks"],510,-342,1,10,1,tostring,function() return box.threshold end,function(value) box.threshold=value end)
+ box.sound=addCheck(box,"",8,-312,function() return false end,function() end)
+ box.combat=addCheck(box,L["Show in combat only"],8,-343,function() return false end,function() end)
+ sink=keep
+ addHeader(box,tr("3. Create your alert","3. Alarm anlegen"),8,-397,728)
+ box.help=addText(box,"",nil,8,-426,718)
+ local function valid()
+  return not ns.Studio.Locked() and box.class==(ns.viewClass and ns.viewClass() or "SHAMAN")
+ end
+ box.simple=addButton(box,"",234,8,-472,function()
+  if not valid() or not box.spell then return end
+  local alert=ns.quickAlert(box.spell,box.index,box.sound:GetChecked(),box.combat:GetChecked(),box.threshold)
+  if alert then ns.SelectAlert(alert,"home") end
+ end)
+ box.advanced=addButton(box,"",234,254,-472,function()
+  if not valid() or (not box.spell and box.input:GetText():find("%S")) then return end
+  local a=box.spell and ns.Studio.New(box.spell.name,box.spell.id) or ns.Studio.New()
+  a.class=box.class
+  if box.spell then
+   local preset,r=ns.quickRules[box.index],a.rules[1]
+   r.unit=preset.target and "target" or "player"
+   r.mine=preset.mine==true
+   if preset.kind=="ready" then r.kind=preset.invert and "cooldown" or "ready"
+   elseif preset.kind=="stacks" then r.kind,r.value="stacks",box.threshold
+   else
+    r.kind=preset.harmful and "debuff" or "buff"
+    if preset.kind=="missing" then r.op,r.value="=",0 end
+   end
+   if box.combat:GetChecked() then a.rules[2]=ns.Studio.Trigger("combat") end
+   if box.sound:GetChecked() then a.sound=1 end
+  end
+  ns.Studio.Open(a)
+ end)
+ box.cancel=addButton(box,L["Cancel"],148,586,-472,function() showPage("alerts") end)
+ for _,b in ipairs({box.simple,box.advanced,box.cancel}) do b:SetHeight(30) end
+ addHeader(box,tr("Other ways to start","Weitere Möglichkeiten"),8,-552,728)
+ addButton(box,tr("Equipment or enchant","Ausrüstung oder Verzauberung"),234,8,-585,function()
+  ns.Proc.open(selected or ns.alerts[1],"gear",nil,box)
+ end)
+ addButton(box,tr("Import advanced alert","Erweiterten Alarm importieren"),234,254,-585,function()
+  local editor=ns.Studio.Open()
+  if editor then editor.switch(8) end
+ end)
+ addButton(box,tr("Empty normal alert","Leerer normaler Alarm"),234,500,-585,function() if valid() then ns.commands.new("") end end)
+ box:SetScript("OnHide",function()
+  box.input:ClearFocus()
+  if skin.menu then skin.menu:Hide() end
+ end)
+ box.choose,box.resolve=choose,resolve
 end
 
 function view.buildLayers(window)
@@ -3073,6 +3114,126 @@ function view.buildLayers(window)
 	view.layerGap = gapUnderCursor
 end
 
+-- Task-based entry point. The cards navigate to the existing editors and never
+-- keep copies of settings. Search also includes destinations outside the alert.
+function view.buildHome(home)
+ local tr=ns.Studio.L
+ local function fold(s)
+  return s:lower():gsub("Ä","ä"):gsub("Ö","ö"):gsub("Ü","ü"):gsub("ä","ae"):gsub("ö","oe"):gsub("ü","ue"):gsub("ß","ss")
+ end
+ local entries={
+  {"look",tr("Choose artwork","Bild auswählen"),tr("Icon, artwork, size, tint and animation","Symbol, Grafik, Größe, Farbe und Animation"),"texture textur bild grafik colour color opacity deckkraft transparenz blend leuchten neon groesse größe"},
+  {"layout",tr("Move and arrange","Verschieben und anordnen"),tr("Drag, mirror, rotate or arrange copies","Mit der Maus platzieren, spiegeln, drehen"),"position layout grid raster kopien anordnung bogen platzieren x y"},
+  {"effects",tr("Display effects","Anzeigeeffekte"),tr("Screen glow, timers and artwork","Randlicht, Restzeit und Bögen"),"effekte effects procs stil kopieren copy style soft arcs bögen timer rand"},
+  {"rules",tr("When to show","Wann anzeigen?"),tr("Combat, target and thresholds","Kampf, Ziel und Schwellenwerte"),"conditions bedingungen mana leben health target spec skillung stapel stacks schwelle"},
+  {"sound",tr("Choose a sound","Ton auswählen"),tr("Listen to samples and change the sound","Sound anhören, ändern oder ausschalten"),"audio tonsignal stumm mute lautstärke"},
+  {"aura",tr("Spell or buff","Zauber oder Buff"),tr("Choose the spell or aura to track","Überwachten Zauber oder Aura festlegen"),"spell id debuff auslöser trigger"},
+  {"order",tr("Set priority","Priorität festlegen"),tr("Decide which alert takes precedence","Welcher Alarm hat Vorrang?"),"rotation rangfolge reihenfolge priority"},
+  {"advanced",tr("Advanced rules","Erweiterte Regeln"),tr("Combine triggers, layers and actions","Auslöser, Ebenen und Aktionen kombinieren"),"advanced erweitert regeln balken text bedingungen nachricht filter layers bar"},
+ }
+ local descriptions={
+  totems={tr("Spells and cooldowns","Zauber und Abklingzeiten"),"cooldown totem leiste"},
+  buffs={tr("Missing buffs and consumables","Fehlende Buffs und Verbrauchsgüter"),"essen food buff flask raid"},
+  shopping={tr("Prepare for your next raid","Für den nächsten Raid einkaufen"),"einkauf buy shopping"},
+  supplies={tr("Check what is in your bags","Tascheninhalt und Vorräte prüfen"),"taschen bestand consumables"},
+  general={tr("Fonts, hotkeys, minimap and window","Schrift, Tasten, Minikarte und Fenster"),"schriftgröße font size minimap hotkeys skalierung hintergrund"},
+  profiles={tr("Save, import or share settings","Sichern, importieren oder weitergeben"),"export import profil backup teilen"},
+  help={tr("Tour and troubleshooting","Tour und Fehlersuche"),"hilfe debug diagnose status"},
+ }
+ for _,p in ipairs(PAGES) do
+  local info=descriptions[p.key]
+  entries[#entries+1]={p.key,p.name,info[1],info[2],p}
+ end
+ entries[#entries+1]={"gallery",tr("Compare styles","Grafikstile vergleichen"),tr("Preview artwork for multiple spells","Vorschau für mehrere Zauber"),"galerie grafikstile klassisch modern schlicht wow"}
+ local cards={}
+ local group,offset=1,0
+ local search
+ local function go(key)
+  if not key then return end
+  search:ClearFocus()
+  if key=="gallery" then ns.Proc.welcome(true)
+  elseif key=="effects" then ns.Proc.open(selected,"display",changed,home)
+  elseif key=="advanced" then view.studio:Click()
+  elseif view.tabFrames[key] then
+   ns.stopSample();activeTab=key;ns.RefreshOptions(true)
+  else showPage(key) end
+ end
+ local function scope(g)
+  group,offset=g,0
+  search:SetText("");search:ClearFocus();home.paint()
+ end
+ local own=addButton(home,tr("This alert","Dieser Alarm"),150,0,0,function() scope(1) end)
+ local global=addButton(home,tr("Addon and bars","Addon und Leisten"),172,156,0,function() scope(2) end)
+ addText(home,tr("Find setting","Einstellung suchen"),nil,351,-5,130)
+ search=addEditBox(home,224,480,0,function() go(cards[1].key) end)
+ home.search,home.cards,home.global,home.own=search,cards,global,own
+ search:SetMaxLetters(60)
+ local clear=addButton(home,"X",26,720,0,function() scope(group) end)
+ local heading=addText(home,"",skin.font("GameFontNormal"),0,-49,620)
+ local prev=addButton(home,"<",42,654,-42,function() offset=0;home.paint() end)
+ local following=addButton(home,">",42,704,-42,function() offset=8;home.paint() end)
+ for i=1,8 do
+  local b=CreateFrame("Button",nil,home)
+  cards[i]=b
+  b:SetSize(366,82)
+  b:SetPoint("TOPLEFT",home,"TOPLEFT",(i-1)%2*380,-78-math.floor((i-1)/2)*94)
+  skin.fill(b,"BACKGROUND",.11,.21,.31,.52)
+  skin.fill(b,"HIGHLIGHT",.32,.68,.94,.18)
+  b.title=addText(b,"",skin.font("GameFontNormal"),16,-15,310)
+  b.desc=addText(b,"",skin.font("GameFontHighlightSmall"),16,-41,328)
+  addText(b,">",skin.font("GameFontHighlight"),340,-31)
+  b:SetScript("OnClick",function(self) go(self.key) end)
+ end
+ local empty=addText(home,tr("No results. Try a short word like “sound” or “timer”.","Keine Treffer. Versuche ein kurzes Wort wie „Ton“ oder „Zeit“."),nil,0,-98,690)
+ function home.paint()
+  local query=fold(search:GetText() or ""):match("^%s*(.-)%s*$")
+  local find=query~=""
+  local kind=selected.def.kind
+  if home.previous==selected and home.query==query and home.group==group and home.offset==offset and home.kind==kind and home.class==(ns.viewClass and ns.viewClass() or "SHAMAN") then return end
+  home.previous,home.query,home.group,home.offset,home.kind,home.class=selected,query,group,offset,kind,(ns.viewClass and ns.viewClass() or "SHAMAN")
+  local stack=kind=="stacks" or kind=="combo"
+  local results={}
+  for i,e in ipairs(entries) do
+   local title,hint=e[2],e[3]
+
+   if e[1]=="effects" and stack then
+    title=tr("Stacks and effects","Stapel und Effekte")
+    hint=ns.Proc.stackCount(selected) and tr("One icon per stack, fill order and glow","Ein Symbol pro Stapel, Reihenfolge und Leuchten")
+     or tr("Fill order, final stack, count and glow","Füllreihenfolge, letzter Stapel, Zahl und Leuchten")
+   elseif e[1]=="rules" and stack then
+    hint=tr("Set the number of stacks for a full alert","Stapelzahl für die volle Anzeige festlegen")
+   end
+   local match=(i<=8)==(group==1)
+   if find then
+    local words=fold(title.." "..hint.." "..e[4].." "..e[1])
+    if stack and e[1]=="effects" then
+     words=words.." stacks stapel stack pulsieren reihenfolge fuellen fuellung volle voll letzter letztes letzte zaehler count glow pulse finish restzeit"
+     if ns.Proc.stackCount(selected) then words=words.." symbol symbole pro icon icons bogen "..selected.def.maxStacks end
+    end
+    match=true
+    for word in query:gmatch("%S+") do if not words:find(word,1,true) then match=false;break end end
+   end
+   if match then results[#results+1]={e[1],title,hint} end
+  end
+  if offset>=#results then offset=0 end
+  for i,b in ipairs(cards) do
+   local e=results[offset+i]
+   b.key=e and e[1]
+   b:SetShown(e~=nil)
+   if e then b.title:SetText(e[2]);b.desc:SetText(e[3]) end
+  end
+  empty:SetShown(#results==0)
+  markChosen(own,not find and group==1);markChosen(global,not find and group==2)
+  clear:SetShown(find);prev:SetShown(offset>0);following:SetShown(#results>offset+8)
+  heading:SetText(find and (tr("Results in all settings","Treffer in allen Einstellungen").."  ·  "..#results)
+   or group==1 and tr("What would you like to change?","Was möchtest du ändern?") or tr("Settings for the entire addon","Einstellungen für das gesamte Addon"))
+ end
+ search:SetScript("OnTextChanged",function() offset=0;home.paint() end)
+ search:SetScript("OnEscapePressed",function() scope(group) end)
+ home:SetScript("OnHide",function() search:ClearFocus() end)
+ home.reset=function() scope(1) end
+end
+
 local function createFrame()
 	skin.modern = ns.db ~= nil and ns.db.optionsStyle == "modern"
 	if skin.modern then skin.readTheme() end
@@ -3225,14 +3386,14 @@ local function createFrame()
 	end
 	local listEnd = LIST_TOP - MAX_ROWS * ROW_H
 	view.createSearch(window, listEnd)
-	view.newAlert = tip(addButton(window, L["+ New alert"], SIDE_W - 82, SIDE_X, listEnd, function() showPage("create") end),
+	view.newAlert = tip(addButton(window, L["+ New alert"], SIDE_W - 82, SIDE_X, listEnd, function() view.openQuick() end),
 		L["Creates your own alert for any buff, debuff or spell. Kind, name and looks are set on the right afterwards."])
 
 	view.newAlert:SetScript("OnReceiveDrag", view.receiveSpell)
 
 	-- Die übrigen Seiten stehen unter einer Überschrift, die wie die der Gruppen aussieht.
 	local pagesHeading = addRow(window, listEnd - 26, function() end)
-	pagesHeading.heading:SetText(L["More pages"])
+	pagesHeading.heading:SetText(ns.Studio.L("Addon and bars","Addon und Leisten"))
 	pagesHeading.heading:Show()
 	pagesHeading.rule:Show()
 	pagesHeading.dot:Hide()
@@ -3241,6 +3402,7 @@ local function createFrame()
 	pagesHeading:EnableMouse(false)
 	view.pagesHeading = pagesHeading
 	view.backToAlert = tip(addButton(window, "‹  " .. L["Back to alerts"], SIDE_W, SIDE_X, listEnd - 24, function()
+		activeTab="home";view.tabFrames.home.reset()
 		if not view.revealSelection() then view.resetSearch() end
 		selectAlert(selected)
 	end), "", L["Back to alerts"])
@@ -3265,35 +3427,7 @@ local function createFrame()
 	create:Hide()
 	pages.create = create
 	local tr = ns.Studio.L
-	addText(create,L["+ New alert"],skin.font("GameFontNormalLarge"),14,-20)
-	addText(create,tr("Start with Normal. You can switch editors at any time.","Starte mit Normal. Du kannst jederzeit zu Erweitert wechseln."),nil,14,-53,690)
-	local function card(x,label,description,action)
-		local panel=CreateFrame("Frame",nil,create)
-		panel:SetPoint("TOPLEFT",create,"TOPLEFT",x,-94)
-		panel:SetSize(348,206)
-		skin.fill(panel,"BACKGROUND",0,0,0,.22)
-		skin.edge(panel,skin.accent(.4))
-		addText(panel,label,skin.font("GameFontNormalLarge"),18,-18)
-		addText(panel,description,nil,18,-55,306)
-		return addButton(panel,label,308,18,-156,action)
-	end
-	create.simple = card(14,tr("Normal","Normal"),tr("Track one spell. For example, show an icon when a buff is missing.","Überwache einen Zauber. Zeige zum Beispiel ein Symbol, wenn ein Buff fehlt."),function() ns.commands.new("") end)
-	create.advanced = card(376,tr("Advanced","Erweitert"),tr("Combine rules and displays. For example, show a bar that turns red at five stacks.","Kombiniere Regeln und Anzeigen. Zeige zum Beispiel einen Balken, der bei fünf Stapeln rot wird."),function()
-		local a=ns.Studio.New()
-		a.class="SHAMAN"
-		ns.Studio.Open(a)
-	end)
-	create.spell = addButton(create,L["New from spell"],348,14,-326, function() view.openQuick() end)
-	create.spell:SetScript("OnReceiveDrag", view.receiveSpell)
-	addButton(create,tr("Import advanced alert","Erweiterten Alarm importieren"),348,376,-326,function()
-		local editor=ns.Studio.Open()
-		if editor then editor.switch(8) end
-	end)
-	addButton(create,tr("Equipment & enchants","Ausrüstung & Verzauberungen"),348,14,-357,function()
-		ns.Proc.open(selected or ns.alerts[1],"gear",nil,create)
-	end)
-	addButton(create,L["Cancel"],150,14,-390,function() showPage("alerts") end)
-	view.createPage = create
+	view.buildCreator(create)
 
 	view.title = addText(page, "", skin.font("GameFontNormalLarge"), 0, -8)
 	view.kind = page:CreateFontString(nil, "ARTWORK", skin.font("GameFontDisableSmall"))
@@ -3344,6 +3478,7 @@ local function createFrame()
 		local button = addButton(page, tab.name, tabWidth, (index - 1) * (tabWidth + 4), -66, function()
 			if activeTab ~= tab.key then ns.stopSample() end
 			activeTab = tab.key
+			if activeTab=="home" then view.tabFrames.home.reset() end
 			ns.RefreshOptions()
 		end)
 		button.tabKey = tab.key
@@ -3360,6 +3495,7 @@ local function createFrame()
 		tabFrames[tab.key] = content
 	end
 	view.tabFrames = tabFrames
+	view.buildHome(tabFrames.home)
 	local tabLine = page:CreateTexture(nil, "ARTWORK")
 	if skin.modern then tabLine:SetColorTexture(1, 1, 1, 0.1) else tabLine:SetColorTexture(skin.accent(0.35)) end
 	tabLine:SetSize(CONTENT_W, 1)
@@ -3388,24 +3524,15 @@ local function createFrame()
 		return items
 	end,function() return ns.motion(cur()) end,setMotion)
 	widgets[#widgets+1]=view.motion
-	tip(addCheck(look, L["Buff icon with stack count"], 0, -136,
-		function() return cur().icon end,
-		function(value)
-			cur().icon = value
-			changed()
-		end, "stacks"), L["Also shows the icon of the buff with the number of stacks."])
-	-- Restzeit: bei "ist aktiv", umgekehrt auch bei "fehlt" (Aura) und "Zauber bereit" (Abklingzeit)
-	tip(addCheck(look, L["Time left below the graphic"], 0, -136,
-		function() return cur().timer end,
-		function(value)
-			cur().timer = value
-			changed()
-		end), L["Shows below the graphic how long the aura still lasts. With the reversed display of a \"spell ready\" alert it is the time left of the cooldown."]).visibleIf = function()
-			-- "ist aktiv" zeigt sie von sich aus, "fehlt" und "Zauber bereit" nur umgekehrt
-			local kind = (view.graphicTarget or selected).def.kind
-			if kind == "active" then return cur().invert ~= true end
-			return (kind == "missing" or kind == "ready") and cur().invert == true
-		end
+	view.effects=addButton(look,"",292,0,-136,function()
+		ns.Proc.open(view.graphicTarget or selected,"display",changed,look)
+	end)
+	function view.effects:Refresh()
+		local kind=(view.graphicTarget or selected).def.kind
+		local stack=kind=="stacks" or kind=="combo"
+		self:SetText(stack and ns.Studio.L("Stacks and effects","Stapel und Effekte") or ns.Studio.L("Display effects","Anzeigeeffekte"))
+	end
+	widgets[#widgets+1]=view.effects
 
 	local displayButton = tip(addButton(look, "", 292, 0, -172, function()
 		cur().display = cur().display == "icon" and "texture" or "icon"
@@ -3433,9 +3560,6 @@ local function createFrame()
 		return region
 	end
 	addHeader(look, L["Picture"], 320, 0, BROWSER_W)
-	addButton(look,ns.Studio.L("Style & procs","Stil & Procs"),146,CONTENT_W-146,3,function()
-		ns.Proc.open(view.graphicTarget or selected,"display",changed,look)
-	end)
 	local browserView = addTextureBrowser(look, 320, -24)
 	view.pictureThumbs = browserView.thumbs
 	for _, region in ipairs(browserView.regions) do inTextureGroup(region) end
@@ -3602,22 +3726,10 @@ local function createFrame()
 		view.resetCopies=reset
 		widgets[#widgets+1]=reset
 		local function stackCount()
-			local target=view.graphicTarget or selected
-			local maximum=target.def.maxStacks
-			if target.def.kind~="stacks" or type(maximum)~="number" or maximum<2 or maximum>8 then return end
-			if view.graphicTarget and not target.stackRule then return end
-			return maximum
+			return ns.Proc.stackCount(view.graphicTarget or selected)
 		end
 		local stacks=addButton(place,tr("One icon per stack","Ein Symbol pro Stapel"),267,left,-161,function()
-			local count=stackCount()
-			if not count then return end
-			local s=cur()
-			s.display,s.iconSpell,s.icon="icon","",false
-			s.layout,s.count,s.threshold,s.perStack="top",count,count,true
-			s.size,s.distance,s.spread,s.copyOffsets=36,140,20,{}
-			if view.graphicTarget then view.graphicTarget.stackRule.value=count
-			else selected.lastStacks=nil end
-			changed();ns.RefreshOptions()
+			if ns.Proc.stackIcons(view.graphicTarget or selected) then changed();ns.RefreshOptions() end
 		end)
 		stacks.visibleIf=function() return stackCount()~=nil end
 		stacks.Refresh=function()
@@ -3702,16 +3814,12 @@ local function createFrame()
 		end), L["Mirrors the picture horizontally."]).visibleIf = textureMode
 
 	addHeader(place, L["Position"], 0, -206, CONTENT_W)
-	addButton(place,ns.Studio.L("Display & procs","Anzeige & Procs"),192,CONTENT_W-192,-193,function()
-		ns.Proc.open(view.graphicTarget or selected,"display",changed,place)
-	end)
 	local position = addText(place, "", nil, 0, -230, 350)
 	position.Refresh = function(self)
 		self:SetText(ns.Studio.L("Group center   X %d   Y %d","Gruppenmitte   X %d   Y %d"):format(cur().x, cur().y))
 	end
 	widgets[#widgets + 1] = position
 	view.positionInputs(place, position)
-	view.stackControls(place)
 	view.artEnd=#widgets
 	-- Gemeinsame Lage: Wer sie teilt, bekommt ein Häkchen; wer sie vorgibt, eine Zeile mit den Namen.
 	local function shareTitle()
@@ -5631,7 +5739,6 @@ local function createFrame()
 		if not (ns.db.firstLook and C_Timer and C_Timer.After) then tour.welcome() end
 	end)
 	window:SetScript("OnHide", function()
-		if view.quick then view.quick:Hide() end
 		if ns.Proc.panel then ns.Proc.panel:Hide() end
 		tour.stop()
 		ns.stopSample()
@@ -5698,7 +5805,9 @@ function ns.RefreshOptions(relocate)
 	view.info.tipTitle = selected.def.title
 	view.info.tipBody = STATE_TEXT[state] .. (description ~= "" and "\n\n" .. description or "")
 	view.infoHint.tipTitle, view.infoHint.tipBody = view.info.tipTitle, view.info.tipBody
+	if activePage=="alerts" and activeTab=="home" then view.tabFrames.home.paint() end
 	for _, button in ipairs(view.tabs) do
+		button:SetShown(activeTab~="home")
 		local chosen = button.tabKey == activeTab
 		markChosen(button, chosen) -- der offene Reiter leuchtet und ist unterstrichen
 		button.underline:SetShown(chosen)
@@ -5721,6 +5830,7 @@ end
 function ns.SelectAlert(alert, tab)
 	if view.resetSearch and (view.query ~= "" or view.enabledOnly ~= nil) then view.resetSearch() end
 	if tab then activeTab = tab end -- ein neuer eigener Alarm braucht zuerst seinen Zauber
+	if tab=="home" and view.tabFrames then view.tabFrames.home.reset() end
 	if selected ~= nil or frame then selectAlert(alert) end
 end
 

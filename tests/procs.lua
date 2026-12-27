@@ -23,6 +23,16 @@ gallery.page=1;gallery.paint()
 click(gallery.rows[1][1])
 click(P.arcPicker.hues[2]);click(P.arcPicker.cells[10])
 assert(gallery.pending[gallery.rows[1].a.key]=="aura_10_2")
+local first=gallery.rows[1].a.key
+local last=gallery.all[#gallery.all].key
+gallery.pending[last]="icon"
+gallery.paint()
+click(gallery.reviewButton)
+assert(gallery.review and gallery.pages==1 and not gallery.rows[3].a)
+click(gallery.rows[1].remove)
+assert(not gallery.pending[first] and gallery.pending[last] and gallery.rows[1].a.key==last)
+click(gallery.rows[1].remove)
+assert(not next(gallery.pending) and not gallery.review and gallery.pages>1)
 click(gallery.cancel)
 assert(initial==ns.Profiles.Export())
 assert(not P.welcome())
@@ -69,7 +79,12 @@ assert(#f.samples>0)
 for i=1,6 do m.s.proc.mode=i;f.refresh() end
 click(f.arcButton);click(P.arcPicker.cells[5])
 assert(m.s.texture:match("^aura_5_"))
-for _,id in ipairs({"style","help","gear","display"}) do click(f[id]) end
+click(f.copyLook);assert(f.page=="style")
+click(f.copyLook);assert(f.page=="display")
+for _,id in ipairs({"help","gear","display"}) do
+ P.open(m,id)
+ assert(f.copyLook:IsShown()==(id=="display"))
+end
 click(f.close)
 ns.state.class="SHAMAN"
 local create, combat, registered, alpha = CreateFrame,false,{},nil

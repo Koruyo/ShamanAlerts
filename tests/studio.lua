@@ -652,7 +652,8 @@ do
 	local schedule=ns.scheduleBuild
 	ns.scheduleBuild=function(owner) assert(owner==m) end
 	click(preset)
-	local row=assert(view.stackRow)
+	click(view.effects)
+	local row=assert(ns.Proc.panel.stackRow)
 	local function advance(b) (b.step or b.scripts.OnClick)(b) end
 	assert(row:IsShown())
 	local function checkArc(order,expected)
@@ -713,6 +714,7 @@ do
 	end
 	for k in pairs(s) do s[k]=nil end
 	for k,v in pairs(saved) do s[k]=v end
+	click(ns.Proc.panel.close)
 	local studio=S.Open(S.Extend(m,"SHAMAN"))
 	studio.switch(3)
 	click(studio.graphics);click(studio.art.layout)
@@ -720,9 +722,9 @@ do
 	click(preset);click(studio.art.cancel)
 	assert(studio.draft.rules[1].value==3 and not studio.draft.graphics)
 	click(studio.graphics);click(studio.art.layout)
-	click(preset)
+	click(preset);click(view.effects)
 	advance(row.order);advance(row.order);advance(row.order);advance(row.finish)
-	click(studio.art.apply)
+	click(ns.Proc.panel.close);click(studio.art.apply)
 	local a=assert(S.Import(assert(S.Export(studio.draft))))
 	assert(a.graphics.stackOrder=="inward" and a.graphics.stackFinish=="glow")
 	a.graphics.stackOrder="invalid";assert(not S.Valid(a));a.graphics.stackOrder="inward"
