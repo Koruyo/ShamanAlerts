@@ -91,9 +91,24 @@ combat=true
 assert(not S.Commit(1,b) and not S.Open())
 combat=false
 local w=assert(S.Open(b))
+-- Check the initial render before any tab click can hide overlapping widgets.
+local function checkFields()
+	for n,f in pairs(w.fields) do
+		local visible=0
+		for _,key in ipairs({"edit","button","choice","slider","tint","blend"}) do
+			if f[key] and f[key]:IsShown() then visible=visible+1 end
+		end
+		assert(visible==(f.label:IsShown() and 1 or 0),
+			("page %d, field %d has %d visible controls"):format(w.page,n,visible))
+	end
+end
+checkFields()
+assert(w.fields[1].edit:IsShown() and w.fields[2].button:IsShown() and w.fields[3].choice:IsShown())
 for i,tab in ipairs(w.tabs) do
 	tab.scripts.OnClick(tab)
 	assert(w.page==i)
+	checkFields()
+	if i==7 then assert(w.fields[4].slider:IsShown()) end
 end
 w.save.scripts.OnClick(w.save)
 w.save.scripts.OnClick(w.save)
@@ -653,7 +668,7 @@ do
 	ns.scheduleBuild=function(owner) assert(owner==m) end
 	click(preset)
 	click(view.effects)
-	local row=assert(ns.Proc.panel.stackRow)
+	local row=assert(view.tabFrames.effects.editor.stackRow)
 	local function advance(b) (b.step or b.scripts.OnClick)(b) end
 	assert(row:IsShown())
 	local function checkArc(order,expected)
@@ -714,17 +729,23 @@ do
 	end
 	for k in pairs(s) do s[k]=nil end
 	for k,v in pairs(saved) do s[k]=v end
-	click(ns.Proc.panel.close)
+	click(view.tabs[1])
 	local studio=S.Open(S.Extend(m,"SHAMAN"))
 	studio.switch(3)
 	click(studio.graphics);click(studio.art.layout)
 	assert(preset:IsShown())
-	click(preset);click(studio.art.cancel)
+	click(preset);click(studio.art.effects)
+	local inline=view.tabFrames.effects.editor
+	click(inline.arcButton);click(inline.picker.cells[2])
+	assert(view.graphicTarget.s.texture:match("^aura_2_"))
+	click(studio.art.cancel)
+	assert(not inline:IsShown() and equal(s,saved))
 	assert(studio.draft.rules[1].value==3 and not studio.draft.graphics)
 	click(studio.graphics);click(studio.art.layout)
-	click(preset);click(view.effects)
+	click(preset);click(studio.art.effects)
+	assert(view.tabFrames.effects.editor.target==view.graphicTarget)
 	advance(row.order);advance(row.order);advance(row.order);advance(row.finish)
-	click(ns.Proc.panel.close);click(studio.art.apply)
+	click(studio.art.apply)
 	local a=assert(S.Import(assert(S.Export(studio.draft))))
 	assert(a.graphics.stackOrder=="inward" and a.graphics.stackFinish=="glow")
 	a.graphics.stackOrder="invalid";assert(not S.Valid(a));a.graphics.stackOrder="inward"

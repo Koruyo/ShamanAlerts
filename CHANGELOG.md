@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.87.1
+- Fix overlapping controls when opening Advanced for the first time. Edit stacks, effects and arc shapes directly in the Effects tab in both editors.
+
 ## 2.87.0
 - Create alerts from a spell name, link or active aura on one page. Open existing alerts, undo a change in the stack preview and review artwork selections before applying them.
 - Find alert and addon settings from a searchable overview. Group stack effects, counters and timers with the preview. Keep equipment and help separate from display settings.

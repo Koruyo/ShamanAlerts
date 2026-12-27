@@ -163,10 +163,12 @@ do
  query(home.search,"timer")
  assert(home.cards[1].key=="effects")
  press(home.cards[1])
- assert(ns.Proc.panel:IsShown() and ns.Proc.panel.target==ns.alerts.maelstrom)
+ local host=window.view.tabFrames.effects
+ assert(host:IsShown() and host.editor:IsShown() and host.editor.target==ns.alerts.maelstrom)
+ assert(host.editor.host==host and not host.editor.close:IsShown())
  local build=ns.scheduleBuild
  ns.scheduleBuild=function(a) assert(a==ns.alerts.maelstrom) end
- local panel=ns.Proc.panel
+ local panel=host.editor
  assert(panel.icons:IsShown())
  press(panel.icons)
  assert(panel.stackRow:IsShown() and ns.alerts.maelstrom.s.count==5)
@@ -177,7 +179,18 @@ do
  press(ns.skin.menu.rows[4])
  assert(ns.alerts.maelstrom.s.proc.last==4)
  press(panel.undo)
- press(panel.close)
+ local lockdown=InCombatLockdown
+ InCombatLockdown=function() return true end
+ host.scripts.OnEvent(host,"PLAYER_REGEN_DISABLED")
+ assert(not panel:IsShown())
+ InCombatLockdown=lockdown
+ host.scripts.OnEvent(host,"PLAYER_REGEN_ENABLED")
+ assert(panel:IsShown())
+ ns.SelectAlert(ns.alerts.clearcast)
+ assert(panel.target==ns.alerts.clearcast and not panel.stackRow:IsShown())
+ ns.SelectAlert(ns.alerts.maelstrom)
+ assert(panel.target==ns.alerts.maelstrom)
+ press(window.view.tabs[1]);assert(not host:IsShown() and not panel:IsShown())
  ns.scheduleBuild=build
  home.search.scripts.OnEscapePressed(home.search)
  assert(profiles.Export()==saved)

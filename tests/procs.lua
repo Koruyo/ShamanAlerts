@@ -74,18 +74,21 @@ S.ApplyGraphics(adv,g.s)
 assert(adv.graphics.proc and adv.graphics.proc.nx==40)
 local checked=assert(S.Import(S.Export(adv)))
 assert(checked.graphics.proc.edge==3)
-local f=P.open(m,"display",function() end)
+local host=CreateFrame("Frame",nil,UIParent)
+local f=P.open(m,"display",function() end,host)
 assert(#f.samples>0)
 for i=1,6 do m.s.proc.mode=i;f.refresh() end
-click(f.arcButton);click(P.arcPicker.cells[5])
+click(f.arcButton);assert(f.picker~=P.arcPicker);click(f.picker.cells[5])
 assert(m.s.texture:match("^aura_5_"))
 click(f.copyLook);assert(f.page=="style")
 click(f.copyLook);assert(f.page=="display")
-for _,id in ipairs({"help","gear","display"}) do
- P.open(m,id)
- assert(f.copyLook:IsShown()==(id=="display"))
+assert(f==host.editor and not f.close:IsShown() and not f.picker:IsShown())
+f:Hide()
+for _,id in ipairs({"help","gear"}) do
+ local separate=P.open(m,id)
+ assert(separate~=f and not separate.copyLook:IsShown())
+ click(separate.close)
 end
-click(f.close)
 ns.state.class="SHAMAN"
 local create, combat, registered, alpha = CreateFrame,false,{},nil
 function InCombatLockdown() return combat end

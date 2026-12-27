@@ -801,12 +801,23 @@ local function snapshot(a)
  if a.stackRule then out.rule=a.stackRule.value end
  return out
 end
-local function make()
- local f=panel("ProcPanel",690,574)
+local function make(host)
+ local f
+ if host then
+  -- Same content coordinates as the lists, with the window header omitted.
+  f=CreateFrame("Frame",nil,host)
+  f.host=host
+  f:SetSize(690,555)
+  f:SetPoint("TOP",host,"TOP",0,51)
+  f:Hide()
+ else
+  f=panel("ProcPanel",690,574)
+ end
  f.rows,f.samples,f.counts={},{},{}
  f.title=text(f,24,18,362,"GameFontNormalLarge")
  f.hint=text(f,24,505,642)
  f.detail=text(f,24,102,642)
+ f.sourceHint=text(f,24,142,642)
  f.message=text(f,24,542,642,"GameFontNormal")
  f.arcButton=button(f,L("Soft arcs","Weiche Bögen"),392,14,164,function() end)
  f.close=button(f,L("Done","Fertig"),564,14,100,function() f:Hide() end)
@@ -826,6 +837,13 @@ local function make()
   f.page=f.page=="display" and "style" or "display"
   f.query:SetText("");f.query:ClearFocus();f.index=1;f.confirm=nil;f.refresh()
  end)
+ if host then
+  f.title:Hide();f.close:Hide()
+  local function at(b,x,width)
+   b:ClearAllPoints();b:SetPoint("TOPLEFT",f,"TOPLEFT",x,-54);b:SetWidth(width)
+  end
+  at(f.copyLook,24,180);at(f.icons,212,182);at(f.arcButton,402,140);at(f.undo,550,116)
+ end
  f.section=text(f,24,57,642,"GameFontNormal")
  for i=1,10 do f.counts[i]=f:CreateFontString(nil,"OVERLAY","GameFontNormal") end
  f.query=CreateFrame("EditBox",nil,f,"InputBoxTemplate")
@@ -838,7 +856,7 @@ local function make()
  f:SetScript("OnHide",function(self)
   self.query:ClearFocus()
   if ns.skin.menu then ns.skin.menu:Hide() end
-  if P.arcPicker then P.arcPicker:Hide() end
+  if self.picker then self.picker:Hide() end
  end)
  return f
 end
@@ -864,7 +882,7 @@ local function display(f,a)
   f.stackRow:Refresh()
   multi=f.stackRow:IsShown()
  else
-  f.detail:SetText(L("Changes are saved immediately for this alert.","Änderungen gelten sofort für diesen Alarm."))
+  f.detail:SetText(f.target==ns.alerts[f.target.key] and L("Changes apply immediately to this alert.","Änderungen gelten sofort für diesen Alarm.") or L("Apply to keep these changes in your draft.","Mit Übernehmen bleiben die Änderungen im Entwurf."))
  end
  f.arcButton:Show()
  f.arcButton:SetScript("OnClick",function()
@@ -957,7 +975,7 @@ local function display(f,a)
  end
  f.hint:SetText(stack and L("The preview shows each stack. Screen glow appears at full stacks.","Die Vorschau zeigt jeden Stapel. Das Randlicht erscheint bei voller Stapelzahl.") or
   L("Screen glow lights up the edges of your screen while the alert is active.","Das Randlicht leuchtet am Bildschirmrand, solange der Alarm aktiv ist."))
- f.message:SetText(L("Choose a value from the list. Undo reverts your last change here.","Wert in der Liste auswählen. „Rückgängig“ widerruft die letzte Änderung hier."))
+ f.message:SetText("")
 end
 
 local function listPage(f,a)
@@ -985,7 +1003,9 @@ local function listPage(f,a)
     f.message:SetText(L("Updated alerts","Geänderte Alarme").." · "..n)
    end)
   end
-  row(f,24,140,642,L("Compare all spell pictures","Alle Zaubergrafiken vergleichen"),function() f:Hide();P.welcome(true) end)
+  f.sourceHint:SetText(L("Select an alert to use its artwork here.","Wähle einen Alarm aus, um sein Aussehen zu übernehmen."))
+  f.sourceHint:Show()
+  if ns.alerts[a.key]~=a then f.action:Hide();f.go=nil end
   for _,other in ipairs(ns.alerts) do
    if other~=a and other.s then
     local source=ns.visualSettings(other)
@@ -1033,14 +1053,29 @@ local function listPage(f,a)
  f.message:SetText(L("Page","Seite").." "..f.index.." / "..pages.."     ·     "..#rows.." "..L("results","Treffer"))
 end
 function P.open(a,page,save,parent)
- if not a or not a.s or locked() then return end
- local f=P.panel or make()
- P.panel=f
- f:SetParent(parent or UIParent)
- f:SetFrameLevel((parent or UIParent):GetFrameLevel()+32)
- f:ClearAllPoints();f:SetPoint("CENTER",UIParent,"CENTER")
- local update=save or function() ns.scheduleBuild(a) end
+ if not a or not a.s then return end
  local editing=page==nil or page=="display" or page=="style"
+ local f
+ if editing then
+  if not parent then return end
+  if locked() then
+   if parent.editor then parent.editor:Hide() end
+   return
+  end
+  f=parent.editor or make(parent)
+  parent.editor=f
+  if f:IsShown() and f.target==a and f.settings==a.s then return f end
+  if f.picker then f.picker:Hide() end
+  f.settings=a.s
+ else
+  if locked() then return end
+  f=P.panel or make()
+  P.panel=f
+  f:SetParent(parent or UIParent)
+  f:SetFrameLevel((parent or UIParent):GetFrameLevel()+32)
+  f:ClearAllPoints();f:SetPoint("CENTER",UIParent,"CENTER")
+ end
+ local update=save or function() ns.scheduleBuild(a) end
  f.previous=nil
  f.baseline=editing and snapshot(a) or nil
  function f.save(undo)
@@ -1056,6 +1091,7 @@ function P.open(a,page,save,parent)
  f.query:SetText("");f.index=1;f.confirm=nil
  function f.refresh()
   f.fields={}
+  f.sourceHint:Hide()
   f.arcButton:Hide();f.used=0;f.message:SetText("");f.detail:SetText("")
   for _,b in ipairs(f.rows) do b:Hide() end
   for _,sample in ipairs(f.samples) do sample.clip:Hide() end
@@ -1064,7 +1100,7 @@ function P.open(a,page,save,parent)
   f.icons:SetShown(f.page=="display" and P.stackCount(a)~=nil)
   f.undo:SetShown(editing);f.undo:SetEnabled(f.previous~=nil)
   f.copyLook:SetShown(f.page=="display" or f.page=="style")
-  f.copyLook:SetText(f.page=="display" and L("Copy look from…","Aussehen kopieren von …") or L("Back to effects","Zurück zu Effekten"))
+  f.copyLook:SetText(f.page=="display" and L("Copy look…","Stil kopieren …") or L("Back to effects","Zurück zu Effekten"))
   f.section:SetText(f.page=="gear" and L("Create an equipment alert","Alarm für Ausrüstung erstellen") or f.page=="help" and L("Search help","Hilfe durchsuchen") or "")
   for _,w in ipairs({f.query,f.prev,f.next,f.action}) do w:SetShown(f.page~="display") end
   if f.page=="display" then display(f,a) else listPage(f,a) end
@@ -1154,26 +1190,36 @@ function P.comboAlpha(a,points,getAlpha)
 end
 
 function P.pickArc(parent,a,current,save)
- local f=P.arcPicker
+ local inline=parent.host~=nil
+ local f=parent.picker
  if not f then
-  f=panel("Arcs",768,630)
-  P.arcPicker=f
+  if inline then
+   f=CreateFrame("Frame",nil,parent)
+   f:SetSize(742,500)
+   f:SetPoint("TOP",parent.host,"TOP")
+   f:EnableMouse(true)
+   ns.skin.fill(f,"BACKGROUND",.035,.055,.08,1)
+  else
+   f=panel("Arcs",768,630)
+   P.arcPicker=f
+  end
+  parent.picker=f
   f.title=text(f,20,20,660,"GameFontNormalLarge")
   f.hues,f.cells={},{}
-  button(f,L("Back","Zurück"),644,15,104,function() f:Hide() end)
+  button(f,L("Back","Zurück"),inline and 622 or 644,15,104,function() f:Hide() end)
   for j,hue in ipairs(arcHues) do
-   f.hues[j]=button(f,hue,20+122*(j-1),58,117,function() f.hue=j;f.paint() end)
+   f.hues[j]=button(f,hue,20+(inline and 118 or 122)*(j-1),58,inline and 112 or 117,function() f.hue=j;f.paint() end)
   end
   for i,title in ipairs(arcNames) do
    local b=CreateFrame("Button",nil,f)
    f.cells[i]=b
-   b:SetPoint("TOPLEFT",f,"TOPLEFT",20+(i-1)%4*183,-98-math.floor((i-1)/4)*131)
-   b:SetSize(177,126)
+   b:SetPoint("TOPLEFT",f,"TOPLEFT",20+(i-1)%4*(inline and 177 or 183),-98-math.floor((i-1)/4)*(inline and 100 or 131))
+   b:SetSize(inline and 171 or 177,inline and 96 or 126)
    b.bg=b:CreateTexture(nil,"BACKGROUND");b.bg:SetAllPoints(b)
-   b.scene=b:CreateTexture(nil,"BORDER");b.scene:SetPoint("TOP");b.scene:SetSize(104,104)
+   b.scene=b:CreateTexture(nil,"BORDER");b.scene:SetPoint("TOP");b.scene:SetSize(inline and 74 or 104,inline and 74 or 104)
    b.scene:SetTexture(media.."preview.png")
-   b.image=b:CreateTexture(nil,"ARTWORK");b.image:SetPoint("TOP");b.image:SetSize(106,106)
-   local label=text(b,0,105,177,"GameFontHighlightSmall");label:SetJustifyH("CENTER");label:SetText(title)
+   b.image=b:CreateTexture(nil,"ARTWORK");b.image:SetPoint("TOP");b.image:SetSize(inline and 76 or 106,inline and 76 or 106)
+   local label=text(b,0,inline and 76 or 105,inline and 171 or 177,"GameFontHighlightSmall");label:SetJustifyH("CENTER");label:SetText(title)
    b:SetScript("OnEnter",function(self) self.bg:SetColorTexture(.14,.28,.44,.75) end)
    b:SetScript("OnLeave",function() f.paint() end)
    b:SetScript("OnClick",function() f.save(arc(i,f.hue));f:Hide() end)
@@ -1187,8 +1233,8 @@ function P.pickArc(parent,a,current,save)
    end
   end
  end
- f:SetParent(parent);f:SetFrameLevel(parent:GetFrameLevel()+20)
- f:ClearAllPoints();f:SetPoint("CENTER",UIParent,"CENTER")
+ f:SetFrameLevel(parent:GetFrameLevel()+20)
+ if not inline then f:SetParent(parent);f:ClearAllPoints();f:SetPoint("CENTER",UIParent,"CENTER") end
  f.save,f.key=save,current or a.s.texture
  local _,hue=recommended(a)
  f.hue=tonumber(tostring(f.key):match("^aura_%d+_(%d+)$")) or hue

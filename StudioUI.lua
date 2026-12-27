@@ -232,6 +232,15 @@ local function build()
 			tell(L("Saved","Gespeichert").." · "..A.name)
 		else tell(L("Check fields or limit (80).","Felder oder Limit (80) prüfen.")) end
 	end)
+	-- Fields are created lazily, after the page refresh has cleared existing ones.
+	-- Start new fields in the same state so only the requested control appears.
+	local function clearField(f)
+		if f.tint then f.tint:Hide();f.tint.get=nil end
+		if f.blend then f.blend:Hide() end
+		f.update,f.slide,f.acceptID=nil,nil,nil
+		f.edit:ClearFocus()
+		f.edit:Hide();f.label:Hide();f.button:Hide();f.slider:Hide();f.choice:Hide()
+	end
 	local function field(n,label)
 		local f=fields[n]
 		if not f then
@@ -281,6 +290,7 @@ local function build()
 				local t=f.slider[suffix] or _G[addon.."StudioTest"..n..suffix]
 				if t and type(t)=="table" then t:SetText("") end
 			end
+			clearField(f)
 		end
 		f.label:SetText(label)
 		f.label:SetTextColor(.7,.82,.95)
@@ -784,13 +794,15 @@ local function build()
 		end
 		tab=key
 		U.openArt(art,key,target,artChanged)
-		U.mark(art.look,key=="look");U.mark(art.layout,key=="layout")
-		artNote:SetText(key=="look" and L("Choose a picture. Hover to enlarge it. Apply returns to your draft.","Bild anklicken. Zum Vergrößern mit der Maus darüberfahren. Übernehmen führt zum Entwurf zurück.") or
+		U.mark(art.look,key=="look");U.mark(art.layout,key=="layout");U.mark(art.effects,key=="effects")
+		artNote:SetText(key=="effects" and L("Apply to keep the effects in your draft. Cancel discards the changes.","Mit Übernehmen bleiben die Effekte im Entwurf. Abbrechen verwirft die Änderungen.") or key=="look" and L("Choose a picture. Hover to enlarge it. Apply returns to your draft.","Bild anklicken. Zum Vergrößern mit der Maus darüberfahren. Übernehmen führt zum Entwurf zurück.") or
 			L("Drag a picture to move it. Scroll to resize. Group edits all pictures together.","Bild ziehen, mit dem Mausrad skalieren. Gruppe ändert alle Bilder gemeinsam."))
 		artChanged()
 	end
-	art.look=U.button(art,L("Graphics","Grafik"),155,8,-12,function() openArt("look") end)
-	art.layout=U.button(art,L("Position","Platzieren"),155,170,-12,function() openArt("layout") end)
+	art.look=U.button(art,L("Graphics","Grafik"),124,8,-12,function() openArt("look") end)
+	art.layout=U.button(art,L("Position","Platzieren"),124,140,-12,function() openArt("layout") end)
+	w.openEffects=function() openArt("effects") end
+	art.effects=U.button(art,L("Effects","Effekte"),130,272,-12,w.openEffects)
 	art.cancel=U.button(art,L("Cancel","Abbrechen"),131,447,-12,function() finishArt(false) end)
 	art.apply=U.button(art,L("Apply","Übernehmen"),150,586,-12,function() finishArt(true) end)
 	w.graphics=btn(L("Graphics","Grafik"),8,8,116,function() openArt("look") end)
@@ -1170,12 +1182,7 @@ local function build()
 		w.redo:SetEnabled(#S.redo>0)
 		heading:SetWordWrap(false)
 		heading:SetText(simple and "Normal" or L("Advanced","Erweitert"))
-		for _,f in pairs(fields) do
-			if f.tint then f.tint:Hide();f.tint.get=nil end
-			if f.blend then f.blend:Hide() end
-			f.update,f.slide=nil,nil
-			f.edit:ClearFocus(); f.edit:Hide();f.label:Hide();f.button:Hide();f.slider:Hide();f.choice:Hide()
-		end
+		for _,f in pairs(fields) do clearField(f) end
 		share:Hide();note:SetText("")
 		for _,card in pairs(cards) do card:Hide() end
 		for i,b in ipairs(tabs) do b:SetShown(not simple); U.mark(b,i==page) end

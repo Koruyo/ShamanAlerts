@@ -1937,6 +1937,7 @@ end
 local TABS = {
 	{ key = "home", name = ns.Studio.L("Overview","Übersicht") },
 	{ key = "look", name = L["Graphics"] },
+	{ key = "effects", name = ns.Studio.L("Effects","Effekte") },
 	{ key = "layout", name = ns.Studio.L("Position","Platzieren") },
 	{ key = "rules", name = L["Conditions"] },
 	{ key = "order", name = L["Priority"] },
@@ -3152,7 +3153,6 @@ function view.buildHome(home)
   if not key then return end
   search:ClearFocus()
   if key=="gallery" then ns.Proc.welcome(true)
-  elseif key=="effects" then ns.Proc.open(selected,"display",changed,home)
   elseif key=="advanced" then view.studio:Click()
   elseif view.tabFrames[key] then
    ns.stopSample();activeTab=key;ns.RefreshOptions(true)
@@ -3496,6 +3496,26 @@ local function createFrame()
 	end
 	view.tabFrames = tabFrames
 	view.buildHome(tabFrames.home)
+	local effects=tabFrames.effects
+	local waitText=addText(effects,ns.Studio.L("You can edit effects after combat.","Effekte kannst du nach dem Kampf bearbeiten."),nil,24,-30,650)
+	waitText:Hide()
+	effects:RegisterEvent("PLAYER_REGEN_DISABLED")
+	effects:RegisterEvent("PLAYER_REGEN_ENABLED")
+	local function syncCombat()
+		local locked=ns.Studio.Locked()
+		waitText:SetShown(locked)
+		if locked then
+			if effects.editor then effects.editor:Hide() end
+		elseif effects:IsVisible() then
+			ns.Proc.open(view.graphicTarget or selected,"display",changed,effects)
+		end
+	end
+	effects:SetScript("OnEvent",syncCombat)
+	effects:SetScript("OnShow",syncCombat)
+	effects:SetScript("OnHide",function(self)
+		if self.editor then self.editor:Hide() end
+	end)
+	effects:Hide()
 	local tabLine = page:CreateTexture(nil, "ARTWORK")
 	if skin.modern then tabLine:SetColorTexture(1, 1, 1, 0.1) else tabLine:SetColorTexture(skin.accent(0.35)) end
 	tabLine:SetSize(CONTENT_W, 1)
@@ -3525,7 +3545,12 @@ local function createFrame()
 	end,function() return ns.motion(cur()) end,setMotion)
 	widgets[#widgets+1]=view.motion
 	view.effects=addButton(look,"",292,0,-136,function()
-		ns.Proc.open(view.graphicTarget or selected,"display",changed,look)
+		if view.graphicTarget then
+			ns.Studio.window.openEffects()
+		else
+			activeTab="effects"
+			ns.RefreshOptions()
+		end
 	end)
 	function view.effects:Refresh()
 		local kind=(view.graphicTarget or selected).def.kind
@@ -5806,6 +5831,10 @@ function ns.RefreshOptions(relocate)
 	view.info.tipBody = STATE_TEXT[state] .. (description ~= "" and "\n\n" .. description or "")
 	view.infoHint.tipTitle, view.infoHint.tipBody = view.info.tipTitle, view.info.tipBody
 	if activePage=="alerts" and activeTab=="home" then view.tabFrames.home.paint() end
+	local effects=view.tabFrames.effects
+	if activePage=="alerts" and activeTab=="effects" then
+		ns.Proc.open(selected,"display",changed,effects)
+	elseif effects.editor then effects.editor:Hide() end
 	for _, button in ipairs(view.tabs) do
 		button:SetShown(activeTab~="home")
 		local chosen = button.tabKey == activeTab
@@ -6707,6 +6736,10 @@ do
 	function view.refreshArt(relocate)
 		local target=view.graphicTarget
 		if not target then return end
+		if browser.advanced=="effects" then
+			ns.Proc.open(target,"display",changed,view.tabFrames.effects)
+			return
+		end
 		if relocate and browser.advanced=="look" then locateSelection() end
 		local look=browser.advanced=="look"
 		for i=look and view.artStart or view.artSplit+1,look and view.artSplit or view.artEnd do
@@ -6726,6 +6759,7 @@ do
 		if skin.menu then skin.menu:Hide() end
 		if browser.search then browser.search:ClearFocus() end
 		local panel=view.tabFrames[browser.advanced]
+		if panel.editor then panel.editor:Hide() end
 		panel:Hide()
 		panel:ClearAllPoints()
 		panel:SetParent(pages.alerts)
