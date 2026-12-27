@@ -738,7 +738,7 @@ local function build()
 			if a~=(demo or A) then return end
 			if target then
 				local g=S.GraphicsDraft(layer(demo)).s
-				for _,key in ipairs({"size","x","y","distance","copyOffsets"}) do target.s[key]=g[key] end
+				for _,key in ipairs({"size","x","y","distance","copyOffsets","angle"}) do target.s[key]=g[key] end
 				if done then U.refreshArt() end
 				preview()
 			else

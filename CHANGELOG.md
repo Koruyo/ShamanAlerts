@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.86.0
+- Compare spell artwork during setup. Add 96 soft arcs and 208 geometric designs while retaining existing artwork and profiles.
+- Preview stack stages, customize the final stack, and create alerts from equipment and enchantment spells.
+- Use native aura displays for eligible advanced player buffs and stacks when counts are unavailable in combat.
+
 ## 2.85.4
 - Keep Maelstrom Weapon visible at half opacity in combat when the target is missing or out of range. Retry native stack display after login and support clients with aura slots but no aura groups.
 - Choose a fill direction for stacked copies and multipart artwork. Direction follows the layout automatically. The last piece can glow or pulse. Existing alerts retain their original sequence and effects.

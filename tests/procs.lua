@@ -1,0 +1,162 @@
+-- Run from the addon root, using synthetic profiles only.
+local ns,frames=dofile("tests/setup.lua")
+local P,S=ns.Proc,ns.Studio
+C_Timer={After=function(_,fn) fn() end}
+local function click(b,key) b.scripts.OnClick(b,key or "LeftButton") end
+local m=assert(ns.alerts.maelstrom)
+local initial=ns.Profiles.Export()
+local gallery=assert(P.welcome(true))
+assert(#gallery.all>=39)
+for i=1,gallery.pages do
+ gallery.page=i
+ gallery.paint()
+ for _,r in ipairs(gallery.rows) do
+  if r.a then
+   for col,b in ipairs(r) do
+    assert(#b.list>0 or col==6)
+    for _,key in ipairs(b.list) do assert(key=="icon" or ns.TEXTURES[key]) end
+   end
+  end
+ end
+end
+gallery.page=1;gallery.paint()
+click(gallery.rows[1][1])
+click(P.arcPicker.hues[2]);click(P.arcPicker.cells[10])
+assert(gallery.pending[gallery.rows[1].a.key]=="aura_10_2")
+click(gallery.cancel)
+assert(initial==ns.Profiles.Export())
+assert(not P.welcome())
+P.welcome(true)
+local save=S.Copy(m.s)
+gallery.pending.maelstrom="aura_1_1"
+click(gallery.apply)
+assert(m.s.layout=="center" and m.s.size==340 and m.s.texture=="aura_1_1")
+assert(m.s.sound==save.sound and m.s.enabled==save.enabled)
+P.select(m.s,"icon")
+assert(m.s.display=="icon" and m.s.size==save.size)
+P.select(m.s,"aura_2_1")
+assert(m.s.display=="texture" and m.s.size==340 and m.s.layout=="center")
+P.select(m.s,save.texture)
+assert(m.s.layout==save.layout and m.s.size==save.size and m.s.distance==save.distance)
+local count=0
+for k,t in pairs(ns.TEXTURES) do
+ if k:match("^line_") or k:match("^aura_") then
+  local path=t.path:match("(Media.*)"):gsub("\\","/")
+  local h=assert(io.open(path,"rb"))
+  assert(h:read(8)=="\137PNG\r\n\26\n")
+  h:close()
+  count=count+1
+ end
+end
+assert(count==304)
+local cfg={number=1,mode=4,ghost=1,last=4,edge=3,side=190,timer=1,nx=40,ny=-34}
+m.s.proc=cfg
+m.s.stackOrder="outward"
+m.s.stackFinish="glow"
+assert(not P.valid({edge=-1}) and not P.valid({start=99}) and not P.valid({a={}}))
+local exp=ns.Profiles.Export()
+assert(ns.Profiles.Import(exp))
+m=ns.alerts.maelstrom
+assert(m.s.proc and m.s.proc.side==190 and m.s.stackOrder=="outward" and m.s.stackFinish=="glow")
+local adv=S.FromAlert(m)
+local g=S.GraphicsDraft(adv)
+S.ApplyGraphics(adv,g.s)
+assert(adv.graphics.proc and adv.graphics.proc.nx==40)
+local checked=assert(S.Import(S.Export(adv)))
+assert(checked.graphics.proc.edge==3)
+local f=P.open(m,"display",function() end)
+assert(#f.samples>0)
+for i=1,6 do m.s.proc.mode=i;f.refresh() end
+click(f.arcButton);click(P.arcPicker.cells[5])
+assert(m.s.texture:match("^aura_5_"))
+for _,id in ipairs({"style","help","gear","display"}) do click(f[id]) end
+click(f.close)
+ns.state.class="SHAMAN"
+local create, combat, registered, alpha = CreateFrame,false,{},nil
+function InCombatLockdown() return combat end
+function UnitExists() return true end
+C_Secrets={ShouldAurasBeSecret=function() return combat end}
+function CreateFrame(kind,...)
+ local w=create(kind,...)
+ if kind=="AuraContainer" then
+  w.AddAuraSlot=function(_,key,filter,opt)
+   local b=create("Button")
+   function b:SetApplicationBar(bar,opts)
+    registered[key]=opts.maxApplications
+   end
+   function b:SetDurationText(t) registered.timer=true end
+   function b:SetApplicationCount(t) registered.number=true end
+   opt.initializeFrame(b)
+   return b
+  end
+  w.SetAlpha=function(self,v) self.testAlpha=v;alpha=v end
+ end
+ return w
+end
+ns.state.containerOK=nil
+assert(ns.flushBuild(m,true))
+assert(not m.initError,m.initError)
+assert(registered.phase1==5 and registered.finish==5 and registered.number and registered.timer and registered.edge4==5)
+local a=S.New("Test",408505)
+a.rules[1].kind,a.rules[1].value="stacks",5
+local proxy=assert(P.backup(a))
+assert(proxy.current.container.testAlpha==0)
+combat=true
+P.backupVisible(proxy,true)
+assert(proxy.current.container.testAlpha==0.5)
+ns.reachBand=function() return 1 end
+P.backupVisible(proxy,true)
+assert(proxy.current.container.testAlpha==1)
+P.backupVisible(proxy,false)
+assert(proxy.current.container.testAlpha==0)
+assert(not P.backup(a))
+combat=false
+ns.procRelease(proxy)
+a.rules[2]=S.Trigger("mana",0)
+assert(not P.backup(a))
+AnchorUtil={FlowLayoutAxis={Horizontal=1}}
+local buff=S.New("Crusader",20007)
+local backup=assert(P.backup(buff))
+assert(backup.current.visual and not backup.current.visual:IsShown())
+P.backupVisible(backup,true)
+assert(backup.current.visual:IsShown())
+ns.procRelease(backup)
+local active=ns.alerts.clearcast
+active.s.enabled=true
+active.s.proc={edge=3,tx=17,ty=-5,timeSize=20,timer=1}
+active.s.timer=true
+assert(ns.flushBuild(active,true))
+assert(not active.initError,active.initError)
+assert(active.current.screenEdge)
+local parent=create("Frame")
+for i=1,5 do
+ assert(P.phase(parent,m,i,1,cfg,0,0,6))
+end
+local full=parent.procStep
+assert(P.phase(parent,m,5,1,cfg,0,0,5) and parent.procStep==full)
+assert(not P.phase(parent,m,nil,1,cfg) and not full:IsShown())
+local storm=ns.alerts.stormstrike
+local fx=create("Frame")
+storm.current={resetFX=fx,frames={fx}}
+ns.internals.readySpell=function() return 17364 end
+C_Spell={GetSpellCooldown=function() return {startTime=100,duration=8} end}
+P.storm(storm,false,101)
+P.storm(storm,true,103)
+assert(fx:IsShown())
+P.storm(storm,true,105)
+assert(not fx:IsShown())
+P.storm(storm,false,106)
+P.storm(storm,true,108)
+assert(not fx:IsShown())
+GetInventoryItemID=function(_,slot) if slot==13 then return 99 end end
+C_Item={GetItemSpell=function() return "Test",100 end,GetItemNameByID=function() return "Test" end}
+assert(P.items()[1].id==100)
+assert(P.enchants()[1].id==20007)
+local before=ns.Profiles.Export()
+local all=P.welcome(true)
+for _,entry in ipairs(all.all) do all.pending[entry.key]=P.choices(entry,1)[1] end
+click(all.apply)
+for _,entry in ipairs(all.all) do assert(ns.db.alerts[entry.key].texture:match("^aura_")) end
+assert(ns.Profiles.Import(ns.Profiles.Export()))
+assert(ns.Profiles.Import(before))
+io.write("Proc tools OK · ",count," textures · ",#gallery.all," alerts\n")

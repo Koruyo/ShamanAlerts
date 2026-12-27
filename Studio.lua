@@ -87,8 +87,12 @@ local function rgb(c)
 end
 local function validGraphics(g)
 	local schema=defaults
-	if g.recolor~=nil or g.blendMode~=nil or g.artEffect~=nil or g.copyOffsets~=nil or g.stackOrder~=nil or g.stackFinish~=nil then
+	if g.proc~=nil or g.recolor~=nil or g.blendMode~=nil or g.artEffect~=nil or g.copyOffsets~=nil or g.stackOrder~=nil or g.stackFinish~=nil then
 		schema=copy(defaults)
+		if g.proc~=nil then
+			if not ns.Proc.valid(g.proc) then return false end
+			schema.proc={}
+		end
 		if g.stackOrder~=nil then
 			if not ns.stackOrders[g.stackOrder] then return false end
 			schema.stackOrder="original"
@@ -590,6 +594,7 @@ function S.GraphicsDraft(a)
 		g.recolor=S.View(a)=="original" and s.recolor==true
 	end
 	local source=a.graphics or s
+	g.proc=copy(source.proc)
 	g.stackOrder=ns.stackOrders[source.stackOrder] and source.stackOrder or "original"
 	g.stackFinish=ns.stackFinishes[source.stackFinish] and source.stackFinish or "off"
 	local offsets=source.copyOffsets
@@ -609,6 +614,7 @@ end
 function S.ApplyGraphics(a,g)
 	local settings={}
 	for key in pairs(defaults) do settings[key]=copy(g[key]) end
+	settings.proc=copy(g.proc)
 	settings.copyOffsets=copy(g.copyOffsets)
 	settings.stackOrder=g.stackOrder or "original"
 	settings.stackFinish=g.stackFinish or "off"
@@ -630,8 +636,10 @@ local function progressive(a,r)
 	local s=original.s
 	local preset=s.display~="icon" and ns.TEXTURES[s.texture]
 	local parts=preset and preset.parts or 1
+	if s.proc and s.proc.ghost==1 then return r.value end
 	if parts>1 then return parts end
 	if s.perStack then return #ns.computeSpots(s) end
+	if s.proc and ((s.proc.mode or 1)>1 or s.proc.ghost==1) then return r.value end
 end
 function S.Evaluate(a,mock)
 	local values,pass,term,unknown,blocked = {},false,true,false,nil
@@ -779,6 +787,16 @@ local function originalArt(f,original,a,values,e,scale,preview)
 	layer:Show()
 	-- Live settings are replaced on save. Drafts are mutable, so always repaint previews.
 	local phase=steps and stacks or 0
+	local decorated=s.proc and r.kind=="stacks" and s.threshold and not e and not preview
+	if decorated then
+		local value=values[1]
+		if ns.Proc.phase(layer,original,stacks,scale,a,0,0,value and value.left) then
+			for _,g in ipairs(f.graphics) do ns.hidePiece(g) end
+			layer.config=nil
+			local _,_,_,width,height=api.bounds(s)
+			return width*scale,height*scale
+		end
+	elseif layer.procStep then layer.procStep:Hide() end
 	if not preview and layer.config==a and layer.effect==e and layer.settings==s and layer.phase==phase then
 		return layer.width,layer.height
 	end
@@ -1331,7 +1349,9 @@ function S.PositionNormal(root,alert,spots)
 	controls(root,items,s.x,s.y,function(i,group,x,y,wheel,done)
 		if ns.state.moving~=alert or s~=alert.s then return end
 		if wheel or x~=0 or y~=0 then
-			if group or #spots==1 then
+			if wheel and IsShiftKeyDown and IsShiftKeyDown() and s.display~="icon" then
+				s.angle=((s.angle or 0)+wheel*15)%360
+			elseif group or #spots==1 then
 				if wheel then resize(s,wheel)
 				elseif ns.movePreview(alert,coord(s.x+x),coord(s.y+y)) then
 					alert.lastMove.x,alert.lastMove.y=startX,startY
@@ -1399,7 +1419,10 @@ function S.PositionAdvanced(root,a,update)
 		local item=items[n]
 		local l=S.Layer(a,item.index)
 		if wheel or x~=0 or y~=0 then
-			if group and #(a.layers or {})>0 then
+			if wheel and item.spot and IsShiftKeyDown and IsShiftKeyDown() then
+				local g=S.GraphicsDraft(l).s
+				if g.display~="icon" then g.angle=(g.angle+wheel*15)%360;S.ApplyGraphics(l,g) end
+			elseif group and #(a.layers or {})>0 then
 				if wheel then scaleAll(a,wheel) else translate(a,0,true,x,y) end
 			elseif (item.many and not group) or (item.spot and wheel) then
 				local g=S.GraphicsDraft(l).s
@@ -1569,6 +1592,7 @@ function S.Tick()
 					group[#group+1]=i
 				end
 			end
+			if st.backup then ns.Proc.backupVisible(st.backup,not st.reason and st.pass==nil) end
 			if started then st.ms = (st.ms or 0)*.9+(debugprofilestop()-started)*.1 end
 		end
 	end
@@ -1593,6 +1617,7 @@ local function onEvent(frame,event,unit,castID,id)
 end
 function S.Restart()
 	if not driver then return end
+	for _,st in pairs(S.state) do if st.backup then ns.procRelease(st.backup) end end
 	S.state,events,cache = {},{},{}
 	S.chatAllowed = nil
 	for _,f in pairs(frames) do f:Hide() end
@@ -1616,7 +1641,11 @@ function S.Restart()
 					end
 				else
 					if a.classic then replaced[a.classic]=true end
-					if a.enabled then S.state[i]={}; active=true end
+					if a.enabled then
+						local ok,backup=pcall(ns.Proc.backup,a)
+						S.state[i]={backup=ok and backup or nil}
+						active=true
+					end
 				end
 			end
 		end

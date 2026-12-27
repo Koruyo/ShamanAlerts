@@ -1517,7 +1517,7 @@ local function addTextureBrowser(parent, x, y)
 
 		thumb:SetScript("OnClick", function(self)
 			if not self.key then return end
-			cur().texture = self.key
+			ns.Proc.select(cur(),self.key)
 			ns.RefreshOptions()
 			changed()
 		end)
@@ -3289,6 +3289,9 @@ local function createFrame()
 		local editor=ns.Studio.Open()
 		if editor then editor.switch(8) end
 	end)
+	addButton(create,tr("Equipment & enchants","Ausrüstung & Verzauberungen"),348,14,-357,function()
+		ns.Proc.open(selected or ns.alerts[1],"gear",nil,create)
+	end)
 	addButton(create,L["Cancel"],150,14,-390,function() showPage("alerts") end)
 	view.createPage = create
 
@@ -3430,6 +3433,9 @@ local function createFrame()
 		return region
 	end
 	addHeader(look, L["Picture"], 320, 0, BROWSER_W)
+	addButton(look,ns.Studio.L("Style & procs","Stil & Procs"),146,CONTENT_W-146,3,function()
+		ns.Proc.open(view.graphicTarget or selected,"display",changed,look)
+	end)
 	local browserView = addTextureBrowser(look, 320, -24)
 	view.pictureThumbs = browserView.thumbs
 	for _, region in ipairs(browserView.regions) do inTextureGroup(region) end
@@ -3696,6 +3702,9 @@ local function createFrame()
 		end), L["Mirrors the picture horizontally."]).visibleIf = textureMode
 
 	addHeader(place, L["Position"], 0, -206, CONTENT_W)
+	addButton(place,ns.Studio.L("Display & procs","Anzeige & Procs"),192,CONTENT_W-192,-193,function()
+		ns.Proc.open(view.graphicTarget or selected,"display",changed,place)
+	end)
 	local position = addText(place, "", nil, 0, -230, 350)
 	position.Refresh = function(self)
 		self:SetText(ns.Studio.L("Group center   X %d   Y %d","Gruppenmitte   X %d   Y %d"):format(cur().x, cur().y))
@@ -4745,6 +4754,9 @@ local function createFrame()
 	addText(help, L["If an alert does not appear as expected: get into the situation where it goes wrong and click \"Record diagnostics\". For 30 seconds the addon writes down how it rates each alert. As soon as the chat says \"Diagnostics done\", type /reload. Only the /reload puts the recording on disk."],
 		nil, 0, -258, CONTENT_W)
 	addButton(help, L["Record diagnostics"], 190, 0, -316, function() ns.commands.debug("") end)
+	addButton(help,ns.Studio.L("Search help","Hilfe durchsuchen"),190,396,-316,function()
+		ns.Proc.open(selected or ns.alerts[1],"help",nil,help)
+	end)
 	addButton(help, L["Status to chat"], 190, 198, -316, function() ns.commands.status() end)
 
 	addHeader(help, L["Reset everything"], 0, -362, CONTENT_W)
@@ -4757,6 +4769,7 @@ local function createFrame()
 	addText(help, L["Walks you through the options window step by step and explains every page. It changes none of your settings."], nil, 0, -490, CONTENT_W)
 	local tourButton = addButton(help, L["Start the tour"], 190, 0, -514, function() tour.start() end)
 	tourButton.tourStart = true
+	addButton(help,ns.Studio.L("Compare artwork","Grafikstile vergleichen"),202,396,-514,function() ns.Proc.welcome(true) end)
 	addButton(help, L["What's new?"], 190, 198, -514, function() ns.ShowNews(true) end).newsButton = true
 
 	view.buildLayers(window)
@@ -5615,10 +5628,11 @@ local function createFrame()
 	window:SetScript("OnShow", function(self)
 		self:Raise()
 		showPage()
-		tour.welcome()
+		if not (ns.db.firstLook and C_Timer and C_Timer.After) then tour.welcome() end
 	end)
 	window:SetScript("OnHide", function()
 		if view.quick then view.quick:Hide() end
+		if ns.Proc.panel then ns.Proc.panel:Hide() end
 		tour.stop()
 		ns.stopSample()
 		if skin.menu then skin.menu:Hide() end
@@ -5719,6 +5733,7 @@ function ns.ToggleOptions(forceShow)
 	if forceShow or not frame:IsShown() then
 		if forceShow then activePage = "alerts" end
 		if frame:IsShown() then showPage() else frame:Show() end
+		if ns.db.firstLook and C_Timer and C_Timer.After then ns.Proc.welcome();return end
 		tour.welcome()
 		if not tour.active and ns.NewsPending and ns.NewsPending() then
 			-- 2.79.13: beim ersten Öffnen nach einem Update kurz sagen, was es Neues gibt

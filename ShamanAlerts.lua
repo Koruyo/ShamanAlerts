@@ -1887,6 +1887,7 @@ end
 
 -- Liefert die Stapelzahl, 0 wenn der Buff fehlt, oder nil wenn unbekannt.
 local function readStacks(alert)
+	if not alert.s or not alert.s.spellIDs then return nil end
 	local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
 	if not get or alert.def.unit ~= "player" then return nil end
 	local allReadable = true
@@ -2672,6 +2673,7 @@ local function applyPreview(alert, stacks)
 	local settings = stacks and ns.visualSettings(alert) or alert.s
 	local spots, offsetX, offsetY, width, height = previewBounds(settings)
 	local stacked=alert.def.kind=="stacks" or alert.def.kind=="combo"
+	local stepped=ns.Proc.phase(preview,{s=settings,def=alert.def},stacks,1,alert.buildToken or settings,offsetX,offsetY)
 	local preset=stacked and settings.display~="icon" and TEXTURES[settings.texture]
 	local parts=preset and preset.parts or 1
 	if stacked then ns.planStacks(settings,spots,parts) end
@@ -2699,7 +2701,7 @@ local function applyPreview(alert, stacks)
 					graphic.pieces[part-1]=piece
 				end
 			end
-			local visible=not stacks or stacks>=spotThreshold(settings,index,#spots,spot,part,parts)
+			local visible=not stepped and (not stacks or stacks>=spotThreshold(settings,index,#spots,spot,part,parts))
 			if visible then
 				styleGraphic(piece,alert,spot,true,parts>1 and preset.partPath:format(part) or nil,part)
 				piece.back:Show()
@@ -2716,6 +2718,8 @@ local function applyPreview(alert, stacks)
 		if g.pieces then for _,piece in ipairs(g.pieces) do ns.hidePiece(piece) end end
 	end
 	preview.texture = preview.textures[1]
+	ns.Proc.labels(preview,alert,stacks,offsetX,offsetY)
+	if stepped and preview.procCount then preview.procCount:Hide() end
 	if ns.Studio and ns.Studio.PositionNormal then ns.Studio.PositionNormal(preview,alert,spots) end
 end
 
@@ -2811,7 +2815,16 @@ local function buildStacks(alert)
 	local parts = preset and preset.parts or 1
 	alert.current.parts = parts
 	ns.planStacks(settings,spots,parts)
+	local function procHost(w,h,x,y)
+		local host=createLayoutFrame(UIParent)
+		host:SetSize(w,h)
+		host:SetPoint("CENTER",UIParent,"CENTER",x,y)
+		table.insert(alert.current.frames,host)
+		return host
+	end
+	local special = ns.Proc.stack(alert,settings,container,spellFilter(alert),spots,procHost)
 	for index, spot in ipairs(spots) do
+		if special then break end
 		local size=spot.size or settings.size
 		local step=size+STEP_GAP
 		local host = createLayoutFrame(UIParent)
@@ -3200,6 +3213,7 @@ local function buildPresence(alert)
 						local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 						text:SetPoint("TOP", button, "BOTTOM", 0, -2)
 						applyFont(text, db.font.timerSize)
+						ns.Proc.time(text,button,settings,db.font.timerSize)
 						button:SetDurationText(text)
 					end)
 					if not ok then alert.initError = alert.initError or tostring(err) end
@@ -3272,6 +3286,7 @@ local function buildPlain(alert)
 				text:ClearAllPoints()
 				text:SetPoint("TOP", visual, "BOTTOM", 0, -2)
 				applyFont(text, db.font.timerSize)
+				ns.Proc.time(text,visual,settings,db.font.timerSize)
 			end)
 			alert.current.cooldowns = alert.current.cooldowns or {}
 			table.insert(alert.current.cooldowns, cooldown)
@@ -4461,8 +4476,10 @@ function ns.applyReach(alert)
 		alert.lastReach = reach
 	end
 	-- dieselben Rahmen tragen auch das Ausblenden nach dem Kampf
+	if alert.def.kind=="stacks" and ns.Studio and not ns.Studio.Allowed(alert) then reach=0 end
 	local alpha = reach * (alert.fadeFactor or 1) * (alert.overlapFactor or 1) * (alert.behindFactor or 1)
 	if current.wrapAlpha == alpha then return end
+	if current.screenEdge then pcall(current.screenEdge.SetAlpha,current.screenEdge,alpha) end
 	current.wrapAlpha = alpha
 	if alert.def.kind == "stacks" then
 		-- Stapel-Alarme zeichnet das Spiel selbst: hier trägt der ganze Container die Deckkraft.
@@ -5421,6 +5438,7 @@ local function updateAlert(alert)
 		local hinting = hints ~= nil and show and not wants and ns.Totems ~= nil and ns.Totems.IsActive(1) == false
 		alert.hinting = hinting or nil
 		for _, visual in ipairs(visuals) do visual:SetShown(show and not wants and not hinting and (due or not (early and early[visual]))) end
+		if alert.current.screenEdge then alert.current.screenEdge:SetShown(show and not wants and not hinting) end
 		if hints then
 			for _, hint in ipairs(hints) do hint:SetShown(hinting) end
 		end
@@ -5439,6 +5457,7 @@ local function updateAlert(alert)
 			-- Sound in dem Moment, in dem der Zauber wirklich bereit ist
 			local isReady = met and ready == true and not unsure
 			local now = GetTime and GetTime() or 0
+			if alert.current.resetFX then ns.Proc.storm(alert,ready,now) end
 			if isReady and alert.readyShown == false and alert.s.sound == "added" and now - (alert.readySoundAt or 0) > 1 then
 				alert.readySoundAt = now
 				playAlertSound(alert)
@@ -6094,6 +6113,10 @@ function Build(alert, buildingAll)
 		disableCurrent(alert)
 		return false
 	end
+	if alert.current and ns.visualSettings(alert).proc then
+		local good,reason=pcall(ns.Proc.attach,alert,createLayoutFrame,spellFilter(alert),CONTAINER_TEMPLATE..","..HOST_TEMPLATE)
+		if not good then alert.initError=tostring(reason) end
+	end
 	if not buildingAll then
 		applyLayers()
 		updateConditions()
@@ -6163,10 +6186,14 @@ local function onAuraChanged()
 			local settings = ns.visualSettings(alert)
 			alert.lastStacks = stacks
 			-- Notfall-Anzeige, falls der Client keinen AuraContainer hat.
-			if not alert.current and (state.stackSlotsOK == false or alert.initError) and ns.alertEnabled(alert) and classOK(alert) and state.moving ~= alert and not alert.testing then
+			if not alert.current and (state.stackSlotsOK == false or alert.initError) and ns.alertEnabled(alert) and ns.Studio.Allowed(alert) and classOK(alert) and state.moving ~= alert and not alert.testing then
 				local preset=settings.display~="icon" and TEXTURES[settings.texture]
 				local total=preset and preset.parts or (settings.perStack and #computeSpots(settings) or 1)
-				local show = stacks ~= nil and stacks >= math.max(1,math.ceil(settings.threshold/total))
+				local p=settings.proc
+				local first=math.max(1,math.ceil(settings.threshold/total))
+				if p and (p.ghost==1 or (p.mode or 1)>1) then first=1 end
+				if p then first=math.max(first,math.min(settings.threshold,p.start or 1)) end
+				local show = stacks ~= nil and stacks >= first
 				if show then applyPreview(alert,stacks) end
 				getPreview(alert):SetShown(show)
 				alert.stackFallback = show
@@ -6335,6 +6362,7 @@ local function upgradeSettings(def, stored)
 end
 
 local function initSettings(def, stored)
+	if type(stored)=="table" and stored.proc~=nil and not ns.Proc.valid(stored.proc) then stored.proc=nil end
 	local settings = type(stored) == "table" and stored or {}
 	-- Old color pictures ignored RGB. Only migrate a deliberate tint on monochrome artwork.
 	if settings.copyOffsets and not ns.validOffsets(settings.copyOffsets) then settings.copyOffsets=nil end
@@ -6407,8 +6435,10 @@ function ns.loadRotation(values)
 end
 
 local function initDB()
+	local fresh = ShamanAlertsDB == nil or (type(ShamanAlertsDB)=="table" and not next(ShamanAlertsDB))
 	ShamanAlertsDB = type(ShamanAlertsDB) == "table" and ShamanAlertsDB or {}
 	db = ShamanAlertsDB
+	if fresh then db.firstLook=true end
 	db.alerts = type(db.alerts) == "table" and db.alerts or {}
 	db.custom = type(db.custom) == "table" and db.custom or {}
 	db.font = type(db.font) == "table" and db.font or {}
@@ -6497,6 +6527,7 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		state.loginAt = GetTime and GetTime() or 0
 		if ns.refreshAddedTitles then pcall(ns.refreshAddedTitles) end
 		initDB()
+		if ns.db.firstLook and C_Timer and C_Timer.After then C_Timer.After(1,function() ns.Proc.welcome() end) end
 		if ns.Minimap then pcall(ns.Minimap.Init) end
 		-- Auf anderen Klassen bleibt das Addon still.
 		local _, class = UnitClass("player")
@@ -7519,6 +7550,8 @@ local function printHelp()
 end
 
 local commands = {}
+commands.styles = function() ns.Proc.welcome(true) end
+commands.procs = function() ns.ToggleOptions(true); ns.Proc.open(ns.alerts.maelstrom or ns.alerts[1],"help") end
 
 commands.set = function(rest)
 	local alertText, field, value = rest:match("^(%S+)%s+(%S+)%s*(.-)$")
@@ -7996,6 +8029,7 @@ end
 local function cleanSettings(def, source)
 	local result = {}
 	if type(source) ~= "table" then return result end
+	ns.Proc.clean(source,result)
 	local function take(key, value)
 		local wanted = source[key]
 		if wanted == nil then
@@ -8183,6 +8217,18 @@ ns.commands = commands
 ns.FIELDS = FIELDS
 ns.afterChange = afterChange
 ns.applyFont = applyFont
+ns.procRelease = disableCurrent
+function ns.procBuild(proxy)
+	local stacks=proxy.def.kind=="stacks"
+	if inCombat() or not ensureContainerSupport(stacks) then return false end
+	local ok=pcall(stacks and buildStacks or buildPresence,proxy)
+	if ok and not stacks and proxy.s.proc then
+		ok=pcall(ns.Proc.attach,proxy,createLayoutFrame,spellFilter(proxy),CONTAINER_TEMPLATE..","..HOST_TEMPLATE)
+	end
+	if not ok or proxy.initError then disableCurrent(proxy);return false end
+	ns.Proc.backupVisible(proxy,false)
+	return true
+end
 ns.resolveFont = resolveFont
 ns.fontChoices = fontChoices
 ns.refreshTexts = refreshTexts

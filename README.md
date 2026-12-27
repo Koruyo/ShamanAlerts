@@ -114,6 +114,10 @@ The preview follows your learned spells and enabled alerts. Custom priorities st
 
 German and English were written by the author. The other languages were translated by machine, and spell names may differ from the game client in places. Corrections are welcome as an issue or pull request; each language is one file in `Locales/`.
 
+## Choosing artwork
+
+Open `/sha styles` to compare eight styles for each spell. Select an arc thumbnail to preview 16 shapes in six colors. Choose individual spells or apply a column to the filtered list. Review the selection before applying it. Classic keeps the original simple artwork available.
+
 ## Advanced alerts
 
 The quick tour opens once after the update. Try changing the example stack count, switching between a bar and an icon, or recoloring a picture. Examples leave your alerts untouched. Replay it under **Help & diagnostics** or select **All pages** for the full tour.
