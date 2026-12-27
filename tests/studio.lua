@@ -652,6 +652,54 @@ do
 	local schedule=ns.scheduleBuild
 	ns.scheduleBuild=function(owner) assert(owner==m) end
 	click(preset)
+	local row=assert(view.stackRow)
+	local function advance(b) (b.step or b.scripts.OnClick)(b) end
+	assert(row:IsShown())
+	local function checkArc(order,expected)
+		assert(s.stackOrder==order)
+		local places=ns.computeSpots(s)
+		ns.planStacks(s,places,1)
+		for count=1,5 do
+			ns.applyPreview(m,count)
+			for i,spot in ipairs(places) do
+				local rank=tonumber(expected:sub(6-i,6-i))
+				assert(rank==spot.rank)
+				assert(m.preview.graphics[i].main:IsShown()==(rank<=count))
+			end
+		end
+	end
+	advance(row.order);checkArc("forward","12345")
+	advance(row.order);checkArc("reverse","54321")
+	advance(row.order);checkArc("inward","13542")
+	advance(row.finish)
+	assert(s.stackFinish=="glow")
+	for _,count in ipairs({4,5,4}) do
+		ns.applyPreview(m,count)
+		local glow=m.preview.graphics[3].main.stackGlow
+		assert((glow and glow:IsShown() or false)==(count==5))
+	end
+	advance(row.finish)
+	assert(s.stackFinish=="pulse" and m.preview.graphics[3].main.stackPulse)
+	advance(row.order);checkArc("outward","42135")
+	assert(not m.preview.graphics[3].main.stackPulse and m.preview.graphics[1].main.stackPulse)
+	advance(row.finish);advance(row.order)
+	assert(s.stackFinish=="off" and not m.preview.graphics[1].main.stackPulse)
+	checkArc("original","54321")
+	local keep=S.Copy(s)
+	s.display,s.texture,s.layout,s.stackOrder,s.stackFinish="texture","parts_stormwing","center","inward","glow"
+	s.perStack=false
+	for _,count in ipairs({1,4,5,4}) do
+		ns.applyPreview(m,count)
+		local graphic=m.preview.graphics[1]
+		assert(graphic.main:IsShown()==(count==5))
+		assert((graphic.main.stackGlow and graphic.main.stackGlow:IsShown() or false)==(count==5))
+		local visible=graphic.main:IsShown() and 1 or 0
+		for _,p in ipairs(graphic.pieces) do if p.main:IsShown() then visible=visible+1 end end
+		assert(visible==count)
+	end
+	for k,v in pairs(keep) do s[k]=v end
+	ns.applyPreview(m)
+	for _,p in ipairs(m.preview.graphics[1].pieces) do assert(not p.main:IsShown()) end
 	ns.scheduleBuild=schedule
 	assert(s.x==11 and s.y==-12 and equal(s.color,saved.color) and s.sound==saved.sound)
 	assert(s.display=="icon" and s.perStack and s.threshold==5 and s.count==5)
@@ -672,13 +720,74 @@ do
 	click(preset);click(studio.art.cancel)
 	assert(studio.draft.rules[1].value==3 and not studio.draft.graphics)
 	click(studio.graphics);click(studio.art.layout)
-	click(preset);click(studio.art.apply)
+	click(preset)
+	advance(row.order);advance(row.order);advance(row.order);advance(row.finish)
+	click(studio.art.apply)
 	local a=assert(S.Import(assert(S.Export(studio.draft))))
+	assert(a.graphics.stackOrder=="inward" and a.graphics.stackFinish=="glow")
+	a.graphics.stackOrder="invalid";assert(not S.Valid(a));a.graphics.stackOrder="inward"
 	assert(a.rules[1].value==5 and a.graphics.perStack and a.view=="icon")
 	assert(equal(s,saved))
 	for count=1,5 do
 		assert(S.Preview(a,{count}))
-		for i=1,5 do assert(S.preview.graphics[i].main:IsShown()==(i<=count)) end
+		for i,rank in ipairs({2,4,5,3,1}) do
+			local t=S.preview.graphics[i].main
+			assert(t:IsShown()==(rank<=count))
+			assert((t.stackGlow and t.stackGlow:IsShown() or false)==(rank==5 and count==5))
+		end
 	end
+	local g=S.GraphicsDraft(a).s
+	g.display,g.layout,g.texture,g.stackFinish,g.flip="texture","center","parts_stormwing","pulse",false
+	g.perStack=false
+	S.ApplyGraphics(a,g)
+	for _,count in ipairs({1,4,5,4}) do
+		assert(S.Preview(a,{count}))
+		local middle=S.preview.graphics[1].main
+		assert(middle:IsShown()==(count==5) and (not not middle.stackPulse)==(count==5))
+	end
+	local totalParts=0
+	for key,t in pairs(ns.TEXTURES) do
+		if t.parts then
+			totalParts=totalParts+1
+			assert(#ns.partCenters[key]==2*t.parts,key)
+			g.texture,g.threshold=key,t.parts
+			for order in pairs(ns.stackOrders) do
+				g.stackOrder=order
+				for _,angle in ipairs({0,90,180,270}) do
+					g.angle=angle
+					for _,flip in ipairs({true,false}) do
+						g.flip=flip
+						local spots=ns.computeSpots(g)
+						ns.planStacks(g,spots,t.parts)
+						local seen={}
+						for j=1,t.parts do
+							local need=ns.studioGraphics.threshold(g,1,1,spots[1],j,t.parts)
+							assert(need>=1 and need<=t.parts and not seen[need])
+							seen[need]=true
+							assert((spots[1].finalPart==j)==(need==t.parts))
+							if order=="original" then assert(need==j) end
+						end
+					end
+				end
+			end
+		end
+	end
+	assert(totalParts>=34)
+	g.texture,g.angle,g.flip,g.stackOrder="parts_column",0,false,"forward"
+	local column=ns.computeSpots(g)
+	ns.planStacks(g,column,5)
+	assert(ns.stackVertical(ns.stackPoints(g,column[1])) and column[1].partRanks[5]==1)
+	g.angle=90
+	assert(not ns.stackVertical(ns.stackPoints(g,column[1])))
+	g.texture,g.angle,g.flip="parts_row",0,true
+	ns.planStacks(g,column,5)
+	assert(column[1].partRanks[2]==1 and column[1].partRanks[1]==5)
+	local vertical={{x=0,y=-60},{x=0,y=-20},{x=0,y=20},{x=0,y=60}}
+	g.perStack,g.stackOrder=true,"forward"
+	ns.planStacks(g,vertical,1)
+	assert(ns.stackVertical(vertical) and vertical[4].rank==1 and vertical[1].rank==4)
+	g.stackOrder="outward";ns.planStacks(g,vertical,1)
+	assert(vertical[3].rank==1 and vertical[2].rank==2 and vertical[4].rank==3 and vertical[1].rank==4)
+	io.write("Stack order checks passed for ",totalParts," multipart pictures\n")
 end
 io.write("Normal / Advanced checks passed for ",total," alerts\n")

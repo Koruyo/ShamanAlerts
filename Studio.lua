@@ -87,8 +87,16 @@ local function rgb(c)
 end
 local function validGraphics(g)
 	local schema=defaults
-	if g.recolor~=nil or g.blendMode~=nil or g.artEffect~=nil or g.copyOffsets~=nil then
+	if g.recolor~=nil or g.blendMode~=nil or g.artEffect~=nil or g.copyOffsets~=nil or g.stackOrder~=nil or g.stackFinish~=nil then
 		schema=copy(defaults)
+		if g.stackOrder~=nil then
+			if not ns.stackOrders[g.stackOrder] then return false end
+			schema.stackOrder="original"
+		end
+		if g.stackFinish~=nil then
+			if not ns.stackFinishes[g.stackFinish] then return false end
+			schema.stackFinish="off"
+		end
 		if g.copyOffsets~=nil then
 			if not ns.validOffsets(g.copyOffsets) then return false end
 			schema.copyOffsets={}
@@ -581,7 +589,10 @@ function S.GraphicsDraft(a)
 	else
 		g.recolor=S.View(a)=="original" and s.recolor==true
 	end
-	local offsets=(a.graphics or s).copyOffsets
+	local source=a.graphics or s
+	g.stackOrder=ns.stackOrders[source.stackOrder] and source.stackOrder or "original"
+	g.stackFinish=ns.stackFinishes[source.stackFinish] and source.stackFinish or "off"
+	local offsets=source.copyOffsets
 	if ns.validOffsets(offsets) then g.copyOffsets=copy(offsets) end
 	local mode=(a.graphics or s).blendMode
 	g.blendMode=ns.blendModes[mode] and mode or "AUTO"
@@ -599,6 +610,8 @@ function S.ApplyGraphics(a,g)
 	local settings={}
 	for key in pairs(defaults) do settings[key]=copy(g[key]) end
 	settings.copyOffsets=copy(g.copyOffsets)
+	settings.stackOrder=g.stackOrder or "original"
+	settings.stackFinish=g.stackFinish or "off"
 	settings.recolor=g.recolor==true
 	settings.blendMode=g.blendMode or "AUTO"
 	settings.artEffect=g.artEffect or "NONE"
@@ -756,7 +769,8 @@ local function originalArt(f,original,a,values,e,scale,preview)
 	local layer=f.artwork
 	local s=original.s
 	local preset=s.display~="icon" and ns.TEXTURES[s.texture]
-	local parts=original.def.kind=="stacks" and preset and preset.parts or 1
+	local stacked=original.def.kind=="stacks" or original.def.kind=="combo"
+	local parts=stacked and preset and preset.parts or 1
 	local r=a.rules[1]
 	local steps=progressive(a,r)
 	local stacks=values[1].v or 0
@@ -770,7 +784,6 @@ local function originalArt(f,original,a,values,e,scale,preview)
 	end
 	local spots,_,_,w,h=api.bounds(s)
 	local size=a.size*scale
-	if preview then f.editSpots,f.editScale,f.editParts,f.editSize=spots,scale,parts,a.size end
 	local stackSettings={perStack=s.perStack,threshold=threshold}
 	local count=0
 	local alert=original
@@ -779,12 +792,14 @@ local function originalArt(f,original,a,values,e,scale,preview)
 		if e.icon>0 then settings.display,settings.iconSpell="icon",tostring(e.icon);parts=1 end
 		alert={def=original.def,s=settings}
 	end
+	if preview then f.editSpots,f.editScale,f.editParts,f.editSize=spots,scale,parts,a.size end
+	if stacked or steps or r.kind=="stacks" then ns.planStacks(s,spots,parts) end
 	for i,spot in ipairs(spots) do
 		for part=1,parts do
 			count=count+1
 			local g=f.graphics[count]
 			if not g then g=api.create(layer); f.graphics[count]=g end
-			local need=parts>1 and math.ceil(part*threshold/parts) or api.threshold(stackSettings,i,#spots)
+			local need=api.threshold(stackSettings,i,#spots,spot,part,parts)
 			local visible=not steps or stacks>=math.max(1,need)
 			if visible then
 				g.back:ClearAllPoints()

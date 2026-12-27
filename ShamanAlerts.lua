@@ -2128,17 +2128,139 @@ end
 -- weil "Spiegeln" gewählt ist) und gedreht (nach außen plus die eingestellte
 -- Drehung). Bei gespiegelten Kopien läuft die Drehung andersherum, damit links
 -- und rechts spiegelbildlich bleiben.
-local function orientTexture(texture, spot, settings)
+function ns.stackOrientation(spot,settings)
 	local mirrored = spot.mirror ~= (settings.flip == true)
 	local rotation = spot.rotation + math.rad(settings.angle or 0) * (mirrored and -1 or 1)
+	return mirrored,rotation
+end
+local function orientTexture(texture, spot, settings)
+	local mirrored,rotation=ns.stackOrientation(spot,settings)
 	if mirrored then texture:SetTexCoord(1, 0, 0, 1) end
 	if rotation ~= 0 and texture.SetRotation then texture:SetRotation(rotation) end
 end
 
+-- Alpha-weighted centers in Media/Parts, relative to the image center (percent).
+ns.partCenters={
+	parts_arch={-26,-11,-17,3,0,13,18,3,26,-11},
+	parts_arrow={0,27,0,16,0,5,0,-6,0,-19},
+	parts_bolt={3,32,-5,15,-5,-2,-5,-17,-7,-35},
+	parts_burst={0,23,26,5,19,-26,-19,-26,-26,5},
+	parts_chain={-35,4,-19,-3,0,3,17,-3,35,2},
+	parts_chevrons={0,-24,0,-11,0,2,0,15,0,26},
+	parts_claws={-37,8,-25,4,-6,4,11,0,26,-3},
+	parts_column={0,-35,0,-19,0,-2,0,14,0,30},
+	parts_compass={0,18,18,0,0,-18,-18,0,0,0},
+	parts_crescent={7,-36,-10,-22,-17,0,-9,21,8,36},
+	parts_crown={-36,-19,36,-19,-18,-9,17,-8,-1,-1},
+	parts_dots={-29,0,-14,0,0,0,14,0,29,0},
+	parts_fan={-23,-10,-14,0,0,5,14,0,23,-10},
+	parts_frame={32,31,32,-30,-32,-30,-32,31,0,0},
+	parts_gem={0,14,14,0,0,-14,-14,0,0,0},
+	parts_orb={-27,-28,27,-27,-28,26,26,28,0,0},
+	parts_orbit={0,18,18,0,0,-18,-18,0,0,0},
+	parts_ring={20,28,32,-10,0,-33,-32,-10,-20,28},
+	parts_roots={-33,14,-20,2,-1,-3,19,2,33,14},
+	parts_row={-39,2,40,2,-21,2,22,2,0,3},
+	parts_runes={-1,24,26,5,17,-26,-18,-26,-27,5},
+	parts_shortbolt={3,17,-9,7,2,-3,-2,-12,-9,-19},
+	parts_sockets={-38,-2,-19,0,0,2,19,0,38,-2},
+	parts_sparks={0,14,14,2,9,-15,-10,-15,-15,2},
+	parts_spiral={-2,-4,1,9,9,20,9,-22,-26,0},
+	parts_star={0,17,21,2,14,-22,-15,-22,-21,2},
+	parts_stormcrest={0,-1,-17,-5,17,-5,-36,1,36,1},
+	parts_stormwing={0,1,-14,-9,14,-9,-36,5,36,5},
+	parts_thunderbird={0,-2,-20,-3,20,-3,-38,1,38,1},
+	parts_vee={0,-23,17,-6,-17,-5,35,17,-35,18},
+	parts_vortex={-3,26,22,9,13,-19,-16,-20,-27,6},
+	parts_widewing={0,0,-16,0,16,0,-36,0,36,0},
+	parts_wingarc={1,3,-18,-4,18,-4,-36,1,36,1},
+	parts_wings={-27,7,27,7,-27,-14,27,-14,0,-22},
+}
+-- Assign thresholds independently of the saved copy indices and the image files.
+ns.stackOrders={original=true,forward=true,reverse=true,inward=true,outward=true}
+ns.stackFinishes={off=true,glow=true,pulse=true}
+function ns.stackVertical(points)
+	local left,right,top,bottom=math.huge,-math.huge,-math.huge,math.huge
+	for _,p in ipairs(points) do
+		left,right=math.min(left,p.x),math.max(right,p.x)
+		top,bottom=math.max(top,p.y),math.min(bottom,p.y)
+	end
+	return top-bottom>right-left
+end
+function ns.stackBefore(points,i,j,vertical)
+	local a,b=points[i],points[j]
+	if vertical then
+		if a.y~=b.y then return a.y>b.y end
+		if a.x~=b.x then return a.x<b.x end
+	else
+		if a.x~=b.x then return a.x<b.x end
+		if a.y~=b.y then return a.y>b.y end
+	end
+	return i<j
+end
+do
+local function rank(points,order)
+	local vertical=ns.stackVertical(points)
+	local n=#points
+	local sorted={}
+	for i=1,n do sorted[i]=i end
+	table.sort(sorted,function(i,j) return ns.stackBefore(points,i,j,vertical) end)
+	local result={}
+	for i=1,n do
+		local j=i
+		if order=="reverse" then j=n+1-i
+		elseif order=="inward" then j=i%2==1 and (i+1)/2 or n+1-i/2
+		elseif order=="outward" then
+			if n%2==1 then j=math.ceil(n/2)+(i%2==1 and (i-1)/2 or -i/2)
+			else j=n/2+(i%2==1 and -(i-1)/2 or i/2) end
+		end
+		result[sorted[j]]=i
+	end
+	return result
+end
+function ns.stackPoints(s,spot)
+	local centers=ns.partCenters[s.texture]
+	if not centers or s.display=="icon" then return end
+	local flip,rotation=ns.stackOrientation(spot,s)
+	local c,d=math.cos(rotation),math.sin(rotation)
+	local points={}
+	for j=1,#centers,2 do
+		local x,y=centers[j]*(flip and -1 or 1),centers[j+1]
+		points[#points+1]={x=math.floor((x*c-y*d)*100+.5),y=math.floor((y*c+x*d)*100+.5)}
+	end
+	return points
+end
+function ns.planStacks(s,spots,parts)
+	local order=s.stackOrder
+	local custom=ns.stackOrders[order] and order~="original"
+	local effect=ns.stackFinishes[s.stackFinish] and s.stackFinish~="off"
+	local ranks=custom and parts==1 and s.perStack and rank(spots,order)
+	for i,spot in ipairs(spots) do
+		spot.rank=ranks and ranks[i] or i
+		spot.partRanks,spot.finalPart=nil,nil
+		if parts>1 then
+			local points=custom and ns.stackPoints(s,spot)
+			if points and #points==parts then spot.partRanks=rank(points,order) end
+			if effect then
+				for j=1,parts do
+					if (spot.partRanks and spot.partRanks[j] or j)==parts then spot.finalPart=j end
+				end
+			end
+		elseif effect and (not s.perStack or spot.rank==#spots) then
+			spot.finalPart=1
+		end
+	end
+end
+end
+
 -- Ab wie vielen Stapeln die Kopie mit dieser Nummer erscheint.
-local function spotThreshold(settings, index, total)
+local function spotThreshold(settings, index, total, spot, part, parts)
+	if parts and parts>1 then
+		local rank=spot.partRanks and spot.partRanks[part] or part
+		return math.max(1,math.ceil(rank*settings.threshold/parts))
+	end
 	if not settings.perStack then return settings.threshold end
-	return math.max(1, math.ceil(index * settings.threshold / total))
+	return math.max(1, math.ceil((spot and spot.rank or index) * settings.threshold / total))
 end
 
 -------------------------------------------------------------------------------
@@ -2312,7 +2434,11 @@ end
 
 -- Keep the optional layers on the same host as the picture for clipping and alpha.
 -- Reuse them across preview changes. No per-frame work or extra files.
-function ns.hideArtLayers(texture,first)
+function ns.hideArtLayers(texture,first,styling)
+	if not first and not styling then
+		if texture.stackGlow then ns.animateGraphic(texture.stackGlow,"none");texture.stackGlow:Hide() end
+		if texture.stackPulse then ns.animateGraphic(texture,"none");texture.stackPulse=nil end
+	end
 	local layers=texture.artLayers
 	if not layers then return end
 	for i=first or 1,#layers do
@@ -2326,12 +2452,12 @@ function ns.paintArt(texture,owner,path,s,alpha,blend,spot,animate,anchor)
 	ns.artworkColor(texture,s,alpha)
 	local effect=s.artEffect
 	if texture.activeArtEffect~=effect then
-		ns.hideArtLayers(texture)
+		ns.hideArtLayers(texture,nil,true)
 		texture.activeArtEffect=effect
 		if animate then ns.animateGraphic(texture,"none") end
 	end
 	if not ns.artEffects[effect] or effect=="NONE" then
-		ns.hideArtLayers(texture)
+		ns.hideArtLayers(texture,nil,true)
 		return
 	end
 	local layers=texture.artLayers or {}
@@ -2376,9 +2502,46 @@ function ns.paintArt(texture,owner,path,s,alpha,blend,spot,animate,anchor)
 	ns.hideArtLayers(texture,count+1)
 end
 
+-- The highlight belongs to the threshold-gated texture. Its alpha follows
+-- the artwork, so transparent parts never light up their entire bounding box.
+function ns.stackHighlight(graphic,settings,spot,part,path,animate)
+	local main=graphic.main
+	local effect=spot.finalPart==(part or 1) and settings.stackFinish
+	if effect=="glow" then
+		local glow=main.stackGlow or graphic.owner:CreateTexture(nil,"OVERLAY",nil,2)
+		main.stackGlow=glow
+		glow:ClearAllPoints()
+		glow:SetAllPoints(main)
+		glow:SetTexture(path)
+		glow:SetBlendMode("ADD")
+		glow:SetVertexColor(1,.82,.34,settings.alpha)
+		if glow.SetDesaturated then glow:SetDesaturated(true) end
+		glow:SetTexCoord(0,1,0,1)
+		if glow.SetRotation then glow:SetRotation(0) end
+		if settings.display=="icon" then
+			local crop=settings.iconZoom/100
+			glow:SetTexCoord(crop,1-crop,crop,1-crop)
+			graphic.back:SetColorTexture(1,.73,.19,settings.iconBorder>0 and settings.alpha or 0)
+		else orientTexture(glow,spot,settings) end
+		ns.animateGraphic(glow,animate and ns.motion(settings) or "none")
+		glow:Show()
+	elseif main.stackGlow then
+		ns.animateGraphic(main.stackGlow,"none")
+		main.stackGlow:Hide()
+	end
+	if effect=="pulse" then
+		main.stackPulse=true
+		ns.animateGraphic(main,"pulse")
+	elseif main.stackPulse then
+		main.stackPulse=nil
+		ns.animateGraphic(main,animate and ns.motion(settings) or "none")
+	end
+end
+
 local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 	local settings = ns.visualSettings(alert)
 	local back, main = graphic.back, graphic.main
+	local picture
 	main:ClearAllPoints()
 	main:SetTexCoord(0, 1, 0, 1)
 	if main.SetRotation then main:SetRotation(0) end
@@ -2389,8 +2552,9 @@ local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 		back:SetColorTexture(color[1], color[2], color[3], border > 0 and settings.alpha or 0)
 		main:SetPoint("TOPLEFT", back, "TOPLEFT", border, -border)
 		main:SetPoint("BOTTOMRIGHT", back, "BOTTOMRIGHT", -border, border)
-		ns.hideArtLayers(main)
-		main:SetTexture(resolveIcon(alert))
+		ns.hideArtLayers(main,nil,true)
+		picture=resolveIcon(alert)
+		main:SetTexture(picture)
 		main:SetBlendMode("BLEND")
 		if main.SetDesaturated then main:SetDesaturated(false) end
 		main:SetVertexColor(1, 1, 1, settings.alpha)
@@ -2400,7 +2564,8 @@ local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 		local path, blend = resolveTexture(settings)
 		back:SetColorTexture(0, 0, 0, 0)
 		main:SetAllPoints(back)
-		main:SetTexture(partPath or path)
+		picture=partPath or path
+		main:SetTexture(picture)
 		ns.paintArt(main,graphic.owner,partPath or path,settings,settings.alpha,blend,spot,animate,back)
 		orientTexture(main, spot, settings)
 	end
@@ -2422,9 +2587,10 @@ local function styleGraphic(graphic, alert, spot, animate, partPath, part)
 	end
 	if animate then
 		local kind=ns.motion(settings)
-		ns.animateGraphic(main,kind)
+		if spot.finalPart~=(part or 1) or settings.stackFinish~="pulse" then ns.animateGraphic(main,kind) end
 		ns.animateGraphic(back,settings.display=="icon" and kind or "none")
 	end
+	ns.stackHighlight(graphic,settings,spot,part,picture,animate)
 end
 
 -------------------------------------------------------------------------------
@@ -2494,10 +2660,21 @@ local function getPreview(alert)
 	return preview
 end
 
+function ns.hidePiece(g)
+	g.back:Hide()
+	g.main:Hide()
+	ns.hideArtLayers(g.main)
+	if g.caption then g.caption:Hide() end
+end
+
 local function applyPreview(alert, stacks)
 	local preview = getPreview(alert)
 	local settings = stacks and ns.visualSettings(alert) or alert.s
 	local spots, offsetX, offsetY, width, height = previewBounds(settings)
+	local stacked=alert.def.kind=="stacks" or alert.def.kind=="combo"
+	local preset=stacked and settings.display~="icon" and TEXTURES[settings.texture]
+	local parts=preset and preset.parts or 1
+	if stacked then ns.planStacks(settings,spots,parts) end
 	preview:SetSize(width, height)
 	preview:ClearAllPoints()
 	preview:SetPoint("CENTER", UIParent, "CENTER", settings.x + offsetX, settings.y + offsetY)
@@ -2511,21 +2688,32 @@ local function applyPreview(alert, stacks)
 		graphic.back:ClearAllPoints()
 		graphic.back:SetSize(spot.size or settings.size, spot.size or settings.size)
 		graphic.back:SetPoint("CENTER", preview, "CENTER", spot.x - offsetX, spot.y - offsetY)
-		local visible=not stacks or stacks>=spotThreshold(settings,index,#spots)
-		if visible then
-			styleGraphic(graphic, alert, spot, true)
-		else
-			ns.hideArtLayers(graphic.main)
-			if graphic.caption then graphic.caption:Hide() end
+		for part=1,parts do
+			local piece=graphic
+			if part>1 then
+				graphic.pieces=graphic.pieces or {}
+				piece=graphic.pieces[part-1]
+				if not piece then
+					piece=newGraphic(preview)
+					piece.back:SetAllPoints(graphic.back)
+					graphic.pieces[part-1]=piece
+				end
+			end
+			local visible=not stacks or stacks>=spotThreshold(settings,index,#spots,spot,part,parts)
+			if visible then
+				styleGraphic(piece,alert,spot,true,parts>1 and preset.partPath:format(part) or nil,part)
+				piece.back:Show()
+				piece.main:Show()
+			else ns.hidePiece(piece) end
 		end
-		graphic.back:SetShown(visible)
-		graphic.main:SetShown(visible)
+		if graphic.pieces then
+			for i=parts,#graphic.pieces do ns.hidePiece(graphic.pieces[i]) end
+		end
 	end
 	for index = #spots + 1, #preview.graphics do
-		preview.graphics[index].back:Hide()
-		preview.graphics[index].main:Hide()
-		ns.hideArtLayers(preview.graphics[index].main)
-		if preview.graphics[index].caption then preview.graphics[index].caption:Hide() end
+		local g=preview.graphics[index]
+		ns.hidePiece(g)
+		if g.pieces then for _,piece in ipairs(g.pieces) do ns.hidePiece(piece) end end
 	end
 	preview.texture = preview.textures[1]
 	if ns.Studio and ns.Studio.PositionNormal then ns.Studio.PositionNormal(preview,alert,spots) end
@@ -2560,8 +2748,11 @@ end
 -- Anzeige über Blizzards AuraContainer
 -------------------------------------------------------------------------------
 
-local function ensureContainerSupport()
-	if state.containerOK ~= nil then return state.containerOK end
+local function ensureContainerSupport(slotsOnly)
+	if state.containerOK ~= nil then
+		if slotsOnly then return state.stackSlotsOK end
+		return state.containerOK
+	end
 	if C_AddOns and C_AddOns.IsAddOnLoaded and not C_AddOns.IsAddOnLoaded(CONTAINER_ADDON) then
 		if inCombat() then return false end -- später erneut versuchen
 		if C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn, CONTAINER_ADDON) end
@@ -2569,7 +2760,6 @@ local function ensureContainerSupport()
 	local ok, probe = pcall(CreateFrame, "AuraContainer", nil, UIParent, CONTAINER_TEMPLATE)
 	local supported = ok and probe ~= nil
 		and type(probe.AddAuraSlot) == "function"
-		and type(probe.AddAuraGroup) == "function"
 		and type(probe.SetUnit) == "function"
 		and type(probe.SetEnabled) == "function"
 		and type(probe.UpdateAllAuras) == "function"
@@ -2577,7 +2767,10 @@ local function ensureContainerSupport()
 		pcall(probe.SetEnabled, probe, false)
 		pcall(probe.Hide, probe)
 	end
-	state.containerOK = supported and true or false
+	-- Stapel benötigen nur Slots. Die direkte Ersatzausgabe kann im Kampf gesperrt sein.
+	state.stackSlotsOK = supported and true or false
+	state.containerOK = supported and type(probe.AddAuraGroup) == "function" or false
+	if slotsOnly then return state.stackSlotsOK end
 	return state.containerOK
 end
 
@@ -2617,6 +2810,7 @@ local function buildStacks(alert)
 	local preset = settings.display ~= "icon" and TEXTURES[settings.texture] or nil
 	local parts = preset and preset.parts or 1
 	alert.current.parts = parts
+	ns.planStacks(settings,spots,parts)
 	for index, spot in ipairs(spots) do
 		local size=spot.size or settings.size
 		local step=size+STEP_GAP
@@ -2626,10 +2820,9 @@ local function buildStacks(alert)
 		table.insert(alert.current.frames, host)
 
 		for part = 1, parts do
-		local threshold = spotThreshold(settings, index, #spots)
+		local threshold = spotThreshold(settings,index,#spots,spot,part,parts)
 		local partPath = nil
 		if parts > 1 then
-			threshold = math.max(1, math.ceil(part * settings.threshold / parts))
 			partPath = preset.partPath:format(part)
 		end
 		local slot = container:AddAuraSlot((index == 1 and "alert" or ("alert" .. index)) .. (part == 1 and "" or ("p" .. part)), alert.def.filter, {
@@ -4273,7 +4466,9 @@ function ns.applyReach(alert)
 	current.wrapAlpha = alpha
 	if alert.def.kind == "stacks" then
 		-- Stapel-Alarme zeichnet das Spiel selbst: hier trägt der ganze Container die Deckkraft.
-		if current.container then pcall(current.container.SetAlpha, current.container, alpha) end
+		if current.container and not pcall(current.container.SetAlpha, current.container, alpha) then
+			current.wrapAlpha = nil -- beim nächsten Durchlauf erneut versuchen
+		end
 	else
 		for _, visual in ipairs(ns.allVisuals(current)) do
 			if visual.reachWrap then pcall(visual.reachWrap.SetAlpha, visual.reachWrap, alpha) end
@@ -4403,12 +4598,14 @@ end
 -- Die Deckkraft eines Alarms nach der Entfernung des Ziels (1 = voll).
 function ns.reachAlpha(alert)
 	if alert.s.reachDim ~= true then return 1 end
+	-- Auch beim Zielwechsel im Kampf müssen verbrauchbare Mahlstrom-Stapel erkennbar bleiben.
+	local distant = alert.def.key == "maelstrom" and inCombat() and 0.5 or 0
 	local band = ns.reachBand()
 	if band == nil then
 		-- kein Ziel: unsichtbar wie außer Reichweite; nicht feststellbar: nichts ändern
-		return ns.inReach() == false and 0 or 1
+		return ns.inReach() == false and distant or 1
 	end
-	if band >= 4 then return 0 end
+	if band >= 4 then return distant end
 	local own = ns.ownBand(alert)
 	if band <= own then return 1 end
 	return (4 - band) / (4 - own)
@@ -5888,7 +6085,7 @@ function Build(alert, buildingAll)
 			alert.initError = L["no aura ID known yet"]
 			return false
 		end
-		if not ensureContainerSupport() then return false end
+		if not ensureContainerSupport(kind == "stacks") then return false end
 	end
 
 	local ok, err = pcall(kind == "ready" and buildReady or (kind == "weapon" or kind == "totem") and buildPlain or kind == "stacks" and buildStacks or buildPresence, alert)
@@ -5966,10 +6163,16 @@ local function onAuraChanged()
 			local settings = ns.visualSettings(alert)
 			alert.lastStacks = stacks
 			-- Notfall-Anzeige, falls der Client keinen AuraContainer hat.
-			if state.containerOK == false and ns.alertEnabled(alert) and classOK(alert) and state.moving ~= alert and not alert.testing then
-				local show = stacks ~= nil and stacks >= spotThreshold(settings,1,#computeSpots(settings))
+			if not alert.current and (state.stackSlotsOK == false or alert.initError) and ns.alertEnabled(alert) and classOK(alert) and state.moving ~= alert and not alert.testing then
+				local preset=settings.display~="icon" and TEXTURES[settings.texture]
+				local total=preset and preset.parts or (settings.perStack and #computeSpots(settings) or 1)
+				local show = stacks ~= nil and stacks >= math.max(1,math.ceil(settings.threshold/total))
 				if show then applyPreview(alert,stacks) end
 				getPreview(alert):SetShown(show)
+				alert.stackFallback = show
+			elseif alert.stackFallback then
+				alert.stackFallback = nil
+				if state.moving ~= alert and not alert.testing then getPreview(alert):Hide() end
 			end
 		end
 	end
@@ -6339,8 +6542,16 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		-- zuverlässig. Auch das Ende einer Abklingzeit meldet das Spiel nicht.
 		if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(0.15, updateConditions) end
 	elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then
+		-- Beim Login kann die Blizzard-Vorlage noch fehlen. Außerhalb des Kampfes erneut prüfen.
+		local retry = state.containerOK == nil
+		if state.stackSlotsOK == false and not inCombat() then
+			state.containerOK, state.stackSlotsOK = nil, nil
+			retry = ensureContainerSupport(true)
+		end
 		for _, alert in ipairs(alerts) do
-			if alert.pendingBuild or (state.containerOK == nil and ns.alertEnabled(alert) and not alert.current and not PLAIN_KINDS[alert.def.kind]) then Build(alert) end
+			if alert.pendingBuild or (retry and ns.alertEnabled(alert) and not alert.current and not PLAIN_KINDS[alert.def.kind]) then
+				Build(alert)
+			end
 		end
 		if state.pendingSounds then updateEngineSounds() end
 		if event == "PLAYER_ENTERING_WORLD" then
@@ -7187,6 +7398,10 @@ local function printStatus(rest)
 		elseif alert.def.kind == "stacks" then
 			local stacks = readStacks(alert)
 			msg(L["  Threshold %d, stacks read directly: %s."], settings.threshold, stacks and tostring(stacks) or L["unknown"])
+			if ns.Studio then
+				msg(ns.Studio.L("  Native stack display built %s, range opacity %d%%.", "  Native Stapelanzeige aufgebaut %s, Deckkraft nach Reichweite %d%%."),
+					yesNo(alert.current and alert.current.container and not alert.initError), math.floor(ns.reachAlpha(alert) * 100 + 0.5))
+			end
 		else
 			msg(L["  In combat only: %s, spell known: %s, condition met right now: %s."],
 				yesNo(settings.combatOnly), yesNo(spellKnown(alert)), yesNo(conditionMet(alert)))

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.85.4
+- Keep Maelstrom Weapon visible at half opacity in combat when the target is missing or out of range. Retry native stack display after login and support clients with aura slots but no aura groups.
+- Choose a fill direction for stacked copies and multipart artwork. Direction follows the layout automatically. The last piece can glow or pulse. Existing alerts retain their original sequence and effects.
+
 ## 2.85.3
 - Add One icon per stack under Position for Maelstrom Weapon. The fallback display now also reveals one icon per stack when stack counts are readable.
 

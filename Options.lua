@@ -51,6 +51,7 @@ local totemFrame, createTotemFrame -- weiter unten
 local function cur() return (view.graphicTarget or selected).s end
 
 local function changed()
+	if view.stackRow then view.stackRow:Refresh() end
 	if view.graphicTarget then view.graphicChanged();return end
 	ns.applyPreview(selected)
 	ns.scheduleBuild(selected)
@@ -1106,6 +1107,77 @@ function view.focusPosition()
 	mask:Show()
 	root:SetFrameStrata("FULLSCREEN_DIALOG")
 	mask.refreshGrid()
+end
+
+function view.stackControls(place)
+	local tr=ns.Studio.L
+	local row=CreateFrame("Frame",nil,place)
+	row:SetPoint("TOPLEFT",place,"TOPLEFT",0,-287)
+	row:SetSize(746,43)
+	view.stackRow=row
+	local function stackAlert()
+		local target=view.graphicTarget or selected
+		return target and (target.def.kind=="stacks" or target.def.kind=="combo")
+	end
+	local function field(key,x,width,label,choices,help)
+		addText(row,label,nil,x,0,width)
+		local function index()
+			for i,pair in ipairs(choices) do if cur()[key]==pair[1] then return i end end
+			return 1
+		end
+		local function selectValue(value)
+			cur()[key]=value
+			changed()
+		end
+		local b=addButton(row,"",width,x,-17,function() selectValue(choices[index()%#choices+1][1]) end)
+		addDropdown(b,function() return choices end,function() return choices[index()][1] end,selectValue)
+		tip(b,help,label)
+		function b:Refresh() self:SetText(choices[index()][2]) end
+		return b
+	end
+	local order={{"original",tr("Original","Original")},{"forward",""},{"reverse",""},
+		{"inward",tr("Outside in","Außen nach innen")},{"outward",tr("Center out","Mitte nach außen")}}
+	row.order=field("stackOrder",0,212,tr("Fill order","Füllreihenfolge"),order,
+		tr("Direction follows the layout. Original keeps the picture's built-in sequence.",
+			"Die Richtung folgt der Anordnung. Original behält die vorgegebene Reihenfolge bei."))
+	row.finish=field("stackFinish",228,165,tr("Final stack","Letzter Stapel"),
+		{{"off",tr("Off","Aus")},{"glow",tr("Glow","Leuchten")},{"pulse",tr("Pulse","Pulsieren")}},
+		tr("Highlights only the last piece when the stack threshold is reached.",
+			"Hebt beim Erreichen der Stapelschwelle nur das letzte Teil hervor."))
+	row.axis=addText(row,"",nil,414,0,320)
+	row.sequence=addText(row,"",skin.font("GameFontHighlightSmall"),414,-21,326)
+	function row:Refresh()
+		if not stackAlert() then self:Hide();return end
+		self:Show()
+		local s=cur()
+		local spots=ns.computeSpots(s)
+		local points=ns.stackPoints(s,spots[1])
+		local parts=points and #points or 1
+		local multi=parts>1 or s.perStack and #spots>1
+		points=points or spots
+		local vertical=ns.stackVertical(points)
+		order[2][2]=vertical and tr("Top to bottom","Oben nach unten") or tr("Left to right","Links nach rechts")
+		order[3][2]=vertical and tr("Bottom to top","Unten nach oben") or tr("Right to left","Rechts nach links")
+		self.order:SetEnabled(multi)
+		self.order.dropdown:SetEnabled(multi)
+		self.order:Refresh();self.finish:Refresh()
+		if not multi then
+			self.axis:SetText(tr("Single picture","Einzelbild"))
+			self.sequence:SetText(tr("Use parts or one copy per stack.","Teilgrafik oder eine Kopie pro Stapel wählen."))
+			return
+		end
+		ns.planStacks(s,spots,parts)
+		local indices,labels={},{}
+		for i=1,#points do indices[i]=i end
+		table.sort(indices,function(i,j) return ns.stackBefore(points,i,j,vertical) end)
+		for _,i in ipairs(indices) do
+			local rank=parts>1 and (spots[1].partRanks and spots[1].partRanks[i] or i) or spots[i].rank
+			labels[#labels+1]=rank==#points and "|cffffc068"..rank.."|r" or tostring(rank)
+		end
+		self.axis:SetText(vertical and tr("Top to bottom","Von oben nach unten") or tr("Left to right","Von links nach rechts"))
+		self.sequence:SetText(table.concat(labels,#points>8 and "  " or "     "))
+	end
+	widgets[#widgets+1]=row
 end
 
 function view.positionInputs(place, position)
@@ -3630,6 +3702,7 @@ local function createFrame()
 	end
 	widgets[#widgets + 1] = position
 	view.positionInputs(place, position)
+	view.stackControls(place)
 	view.artEnd=#widgets
 	-- Gemeinsame Lage: Wer sie teilt, bekommt ein Häkchen; wer sie vorgibt, eine Zeile mit den Namen.
 	local function shareTitle()
@@ -3696,8 +3769,13 @@ local function createFrame()
 		self.label:SetText(L["Place and size also apply to: "] .. table.concat(names, ", ") .. ".")
 		leadRefresh(self)
 	end
-	addText(place, ns.Studio.L("Individual changes one picture. Group changes all of them. Use Next to reach overlapping pictures.","Einzeln ändert ein Bild, Gruppe alle zusammen. Mit Weiter erreichst du auch verdeckte Bilder."),
+	view.placementHint=addText(place, ns.Studio.L("Individual changes one picture. Group changes all of them. Use Next to reach overlapping pictures.","Einzeln ändert ein Bild, Gruppe alle zusammen. Mit Weiter erreichst du auch verdeckte Bilder."),
 		skin.font("GameFontDisableSmall"), 0, -290, 620)
+	view.placementHint.visibleIf=function()
+		local kind=(view.graphicTarget or selected).def.kind
+		return kind~="stacks" and kind~="combo"
+	end
+	widgets[#widgets+1]=view.placementHint
 
 	view.layerTools=CreateFrame("Frame",nil,place)
 	view.layerTools:SetAllPoints(place)
@@ -3958,12 +4036,19 @@ local function createFrame()
 			return selected.def.unit == "target" and selected.def.kind ~= "stacks"
 		end
 	-- Angriffsreichweite: bei jedem Alarm, auch bei Stapel-Alarmen
-	left:add(tip(addCheck(rules, L["Fainter while no target is in attack range"], 0, 0,
+	local reachCheck = addCheck(rules, L["Fainter while no target is in attack range"], 0, 0,
 		function() return cur().reachDim end,
 		function(value)
 			cur().reachDim = value
 			ns.RefreshOptions() -- kein Neuaufbau nötig: die Deckkraft wird laufend nachgestellt
-		end), L["The farther away your target is, the fainter the graphic. It has full strength while the target is within reach of the spell of this alert. Beyond that it gets fainter in steps: melee, 20 yards, the reach of your damage spell with the longest range, usually Lightning Bolt. Farther away than that, or without a target, it is invisible. When it fades out after combat or without a target, it keeps the strength it had last. /sha reach on switches this on for all alerts at once."]), CHECK)
+		end)
+	local rangeTip = L["The farther away your target is, the fainter the graphic. It has full strength while the target is within reach of the spell of this alert. Beyond that it gets fainter in steps: melee, 20 yards, the reach of your damage spell with the longest range, usually Lightning Bolt. Farther away than that, or without a target, it is invisible. When it fades out after combat or without a target, it keeps the strength it had last. /sha reach on switches this on for all alerts at once."]
+	left:add(tip(reachCheck, rangeTip), CHECK).visibleIf = function()
+		reachCheck.tipBody = selected.key == "maelstrom" and ns.Studio.L(
+			"Without an enemy in range, Maelstrom Weapon stays at half opacity in combat and hides outside combat.",
+			"Ohne Gegner in Reichweite bleibt Mahlstrom im Kampf halb sichtbar. Außerhalb des Kampfes verschwindet die Anzeige.") or rangeTip
+		return true
+	end
 
 	-- Rechts: Zeitpunkt, Schwellen und Vorrang -----------------------------------
 	right:section(L["Timing and priority"])
@@ -6532,6 +6617,7 @@ do
 		panel:SetParent(host)
 		panel:SetPoint("TOPLEFT",host,"TOPLEFT",0,-55)
 		view.layerTools:Hide()
+		view.placementHint:Hide()
 		for _,b in ipairs({view.shareTool,view.leadTool}) do b:Hide();b.label:Hide() end
 		panel:Show()
 		view.refreshArt(true)
