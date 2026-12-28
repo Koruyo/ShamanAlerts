@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.88.2
+- Preview graphic presets before selecting them. The icon arc shows one spell icon per stack.
+- Find multipart pictures under Graphics → Stacks. A 5× badge means five parts in one picture. Hover to watch it fill.
+- Drag the bottom right corner of the turquoise frame to resize an individual picture or a group in both Normal and Advanced. The mouse wheel still works.
+
 ## 2.88.1
 - Find soft arcs, one icon per stack and Copy look under Graphics. Use Effects for fill order, glow, counters and timers.
 - Click Back to graphic to leave the stack icon preset. Previous graphic restores the earlier layout in the current session or draft. Default graphic restores the built-in artwork and layout.

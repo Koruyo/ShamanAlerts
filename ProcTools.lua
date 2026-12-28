@@ -22,6 +22,7 @@ local arcNames={L("Sides","Seiten"),L("Below","Unten"),L("Above","Oben"),L("Abov
 local arcHues={L("Violet","Violett"),L("Fire","Feuer"),L("Frost","Frost"),L("Gold","Gold"),L("Jade","Jade"),L("Rose","Rosa")}
 local function arc(i,j) return "aura_"..i.."_"..j end
 local arcCategory={name=L("Simple","Schlicht"),keys={}}
+ns.TEXTURE_CATEGORIES[4].name=L("Stacks","Stapel")
 local classic=ns.TEXTURE_CATEGORIES[3]
 classic.name=L("Classic","Klassisch")
 ns.TEXTURE_CATEGORIES[3]=arcCategory
@@ -456,7 +457,7 @@ function P.select(s,k)
   else s.texture,s.display=k,"texture" end
  end
 end
-local styles={L("Arcs","Bögen"),L("WoW","WoW"),L("Painted","Gemalt"),L("Modern","Modern"),L("Neon","Neon"),L("In parts","In Teilen"),L("Icon","Symbol"),L("Classic","Klassisch")}
+local styles={L("Arcs","Bögen"),L("WoW","WoW"),L("Painted","Gemalt"),L("Modern","Modern"),L("Neon","Neon"),L("Stacks","Stapel"),L("Icon","Symbol"),L("Classic","Klassisch")}
 local function choices(a,col)
  local d=a.def
  local base=tostring(d.defaults.texture or ""):gsub("^%w+_","")
@@ -587,6 +588,9 @@ local function gallery()
      b.list,b.index=list,index
      b:SetEnabled(key~=nil)
      b.image:SetTexture(key and iconFor(a,key) or nil)
+     local parts=key and ns.TEXTURES[key] and ns.TEXTURES[key].parts
+     b.partsLabel:SetShown(not not parts)
+     if parts then b.partsLabel:SetText(parts.."×") end
      local mark=current==key and key~=nil
      b.tint:SetColorTexture(.16,.68,.94,mark and .4 or .055)
      b.marker:SetText(mark and "✓" or key and #list>1 and "+" or key and "" or "–")
@@ -652,6 +656,8 @@ local function gallery()
    end
    b.image=b:CreateTexture(nil,"ARTWORK");b.image:SetSize(54,54);b.image:SetPoint("CENTER")
    b.marker=text(b,62,5,16,"GameFontNormalSmall")
+   b.partsLabel=text(b,2,38,28,"GameFontHighlight")
+   b.partsLabel:SetTextColor(.42,.91,1)
    b:RegisterForClicks("LeftButtonUp","RightButtonUp")
    b:SetScript("OnClick",function(self,which)
     if not r.a or #self.list==0 then return end
@@ -666,6 +672,8 @@ local function gallery()
     if not k then return end
     GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
     GameTooltip:SetText((ns.TEXTURES[k] and ns.TEXTURES[k].name or r.a.def.title).."   "..self.index.." / "..#self.list)
+    local parts=ns.TEXTURES[k] and ns.TEXTURES[k].parts
+    if parts then GameTooltip:AddLine(L("One picture for %d stacks. Each stack reveals another part.","Ein Bild für %d Stapel. Jeder Stapel ergänzt ein Teil."):format(parts),.42,.91,1,true) end
     if GameTooltip.AddTexture then pcall(GameTooltip.AddTexture,GameTooltip,iconFor(r.a,k),{width=116,height=116}) end
     GameTooltip:Show()
    end)
@@ -710,7 +718,7 @@ function P.welcome(manual)
 end
 local faq={
  {L("No proc in combat?","Kein Proc im Kampf?"),L("Use Status during the proc. A hidden count is normal when the client draws the bar. Check the native display, range, aura ID and enabled rules.","Beim Proc auf Status klicken. Die Zahl darf unbekannt sein, wenn das Spiel zeichnet. Prüfe native Anzeige, Reichweite, Aura-ID und aktive Regeln.")},
- {L("Stacks","Stapel"),L("Use Graphics > One icon per stack for an arc. For a single image, choose a fill direction. Maximum can replace the whole arc.","Unter Grafik „Ein Symbol pro Stapel“ wählen. Bei Einzelbildern die Füllrichtung einstellen. Das Maximum kann den Bogen ersetzen.")},
+ {L("Stacks","Stapel"),L("Graphics > Stacks shows pictures that fill piece by piece. 5× means five stacks in one picture. Hover to preview. For separate icons, use One icon per stack.","Unter „Grafik“ findest du bei „Stapel“ mehrteilige Bilder. 5× bedeutet fünf Stapel in einem Bild. Halte die Maus darüber, um den Aufbau zu sehen. Für einzelne Symbole wähle „Ein Symbol pro Stapel“.")},
  {L("Moving and rotating","Verschieben und drehen"),L("Drag to move. Wheel resizes. Shift + wheel rotates artwork. Choose Group for the whole layout.","Ziehen verschiebt. Mausrad skaliert. Umschalt + Mausrad dreht Grafiken. Gruppe bewegt alle Teile.")},
  {L("Trinkets and weapons","Schmuck und Waffen"),L("An item spell may differ from its buff. Verify the buff ID before adding it. Passive procs sometimes need the ID entered manually.","Der Gegenstandszauber kann vom Buff abweichen. Prüfe vor dem Anlegen die Buff-ID. Passive Procs erfordern manchmal eine manuelle ID.")},
  {L("Profiles","Profile"),L("Save your current profile before changing a whole class. Copy look leaves triggers, sounds and positions alone.","Vor Klassenänderungen das Profil speichern. Aussehen kopieren behält Auslöser, Ton und Position bei.")},
@@ -787,6 +795,21 @@ local function remember(a)
  local old={threshold=s.threshold,rule=a.stackRule and a.stackRule.value,mode=p.mode,last=p.last,start=p.start}
  for _,k in ipairs(pictureKeys) do old[k]=copy(s[k]) end
  previous[s]=old
+end
+-- Return only the texture for the preset button. Never apply the preset to preview it.
+function P.previewIcon(a,which)
+ local s=which=="previous" and previous[a.s] or which=="default" and a.def.defaults
+ if which=="stack" or s and s.display=="icon" then
+  return ns.resolveIcon({def=a.def,s={iconSpell=s and s.iconSpell or "",spellIDs=a.s.spellIDs or {}}})
+ end
+ if not s then return end
+ local preset=ns.TEXTURES[s.texture]
+ return preset and preset.path or ns.picturePath(s.texture)
+end
+function P.arcExample(a)
+ local preset=ns.TEXTURES[a.s.texture]
+ if a.s.display=="texture" and preset and preset.arc then return preset.path end
+ return ns.TEXTURES[arc(recommended(a))].path
 end
 function P.previousPicture(a) return previous[a.s]~=nil end
 function P.restorePicture(a,standard)

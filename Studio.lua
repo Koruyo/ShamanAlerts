@@ -1174,8 +1174,8 @@ local function adjust(s,index,x,y,wheel)
 	offsets[key]=p
 	s.copyOffsets=offsets
 end
-local function resize(s,wheel)
-	local size=limit(s.size*zoom(wheel),16,1000)
+local function resize(s,factor)
+	local size=limit(s.size*factor,16,1000)
 	local ratio=size/s.size
 	s.size=size
 	if #ns.computeSpots(s)<2 then return end
@@ -1188,6 +1188,25 @@ local function resize(s,wheel)
 		if p.size then p.size=limit(p.size*ratio,16,1000) end
 	end
 	s.copyOffsets=offsets
+end
+-- Scale from the initial dimensions, even after hitting a size limit.
+local function resizePicture(s,index,drag)
+	if not drag.base then
+		drag.base={size=s.size,distance=s.distance,offsets=s.copyOffsets}
+	end
+	local base=drag.base
+	s.copyOffsets=base.offsets
+	if index then
+		local offsets=ns.validOffsets(base.offsets) and copy(base.offsets) or {}
+		local key=tostring(index)
+		local part=offsets[key] or {}
+		part.size=limit((part.size or base.size)*drag.factor,16,1000)
+		offsets[key]=part
+		s.copyOffsets=offsets
+	else
+		s.size,s.distance=base.size,base.distance
+		resize(s,drag.factor)
+	end
 end
 local function measurements(p)
 	for i,b in ipairs(p.boxes) do
@@ -1251,16 +1270,48 @@ local function newBox(p,i)
 		edge:Hide()
 		b.edges[#b.edges+1]=edge
 	end
-	b:SetScript("OnEnter",function() highlight(p,i) end)
+	local grip=CreateFrame("Button",nil,b)
+	b.grip=grip
+	grip:SetPoint("BOTTOMRIGHT",b,"BOTTOMRIGHT")
+	grip:SetSize(20,20)
+	grip:RegisterForDrag("LeftButton")
+	grip:EnableMouseWheel(true)
+	local tile=grip:CreateTexture(nil,"BACKGROUND")
+	tile:SetAllPoints()
+	tile:SetColorTexture(.015,.09,.13,.96)
+	b.edges[#b.edges+1]=tile
+	tile:Hide()
+	for j=1,3 do
+		local line=grip:CreateTexture(nil,"OVERLAY")
+		line:SetPoint("BOTTOMRIGHT",grip,"BOTTOMRIGHT",-3,3+(j-1)*4)
+		line:SetSize(14-(j-1)*5,2)
+		line:SetColorTexture(.3,.9,1,1)
+		line:Hide()
+		b.edges[#b.edges+1]=line
+	end
+	b:SetScript("OnEnter",function() if not p.drag then highlight(p,i) end end)
 	b:SetScript("OnLeave",function() if not p.drag then highlight(p,nil) end end)
 	b:SetScript("OnMouseWheel",function(_,delta)
 		if not locked() and not p.drag and p.edit then p.edit(i,p.group,0,0,delta,true) end
 	end)
+	grip:SetScript("OnEnter",b:GetScript("OnEnter"))
+	grip:SetScript("OnLeave",b:GetScript("OnLeave"))
+	grip:SetScript("OnMouseWheel",b:GetScript("OnMouseWheel"))
 	local function update()
 		local drag=p.drag
 		if not drag or locked() then return end
 		local x,y=GetCursorPosition()
 		local scale=UIParent:GetEffectiveScale()
+		if drag.corner then
+			-- Project cursor motion onto the diagonal, keeping the center fixed.
+			local w,h=drag.width,drag.height
+			local factor=math.max(.001,1+2*((x-drag.x)*w-(y-drag.y)*h)/(scale*(w*w+h*h)))
+			if factor~=drag.factor then
+				drag.factor=factor
+				drag.edit(i,drag.group,0,0,nil,false,drag)
+			end
+			return
+		end
 		-- Always quantize the total motion from the initial grab. Slow movement
 		-- and fractional layer scales must not accumulate rounding errors.
 		local step=p.step
@@ -1275,25 +1326,34 @@ local function newBox(p,i)
 		drag.dx,drag.dy=dx,dy
 		if mx~=0 or my~=0 then drag.edit(i,drag.group,mx,my,nil,false) end
 	end
-	b:SetScript("OnDragStart",function()
-		if locked() or not p.edit then return end
+	local function start(handle)
+		if locked() or not p.edit or p.drag then return end
 		local x,y=GetCursorPosition()
 		local item=p.items[i]
 		p.drag={x=x,y=y,dx=0,dy=0,group=p.group,edit=p.edit,
 			cx=p.group and p.cx or item.x,cy=p.group and p.cy or item.y,
 			unit=not p.group and item.many and item.scale or 1}
-		b:SetScript("OnUpdate",update)
-	end)
-	b:SetScript("OnDragStop",function()
+		if handle==grip then
+			p.drag.corner,p.drag.factor=true,1
+			p.drag.width,p.drag.height=math.max(1,item.width),math.max(1,item.height)
+		end
+		highlight(p,i)
+		handle:SetScript("OnUpdate",update)
+	end
+	local function stop(handle)
 		local drag=p.drag
 		if not drag then return end
 		update()
-		b:SetScript("OnUpdate",nil)
+		handle:SetScript("OnUpdate",nil)
 		p.drag=nil
 		highlight(p,nil)
 		drag.edit(i,drag.group,0,0,nil,true)
-	end)
-	b:SetScript("OnHide",function() b:SetScript("OnUpdate",nil) end)
+	end
+	for _,handle in ipairs({b,grip}) do
+		handle:SetScript("OnDragStart",start)
+		handle:SetScript("OnDragStop",stop)
+		handle:SetScript("OnHide",function(self) self:SetScript("OnUpdate",nil) end)
+	end
 	p.boxes[i]=b
 	return b
 end
@@ -1332,7 +1392,7 @@ local function controls(root,items,cx,cy,edit)
 		end)
 		p.hint=bar:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
 		p.hint:SetPoint("BOTTOM",bar,"BOTTOM",0,6)
-		p.hint:SetText(L("Drag to move  ·  Scroll to resize","Ziehen zum Verschieben  ·  Mausrad für Größe"))
+		p.hint:SetText(L("Resize · drag bottom right or scroll","Größe ändern · unten rechts ziehen oder scrollen"))
 		selectMode(p,false)
 	end
 	p.items,p.cx,p.cy=items,cx,cy
@@ -1348,6 +1408,8 @@ local function controls(root,items,cx,cy,edit)
 		local b=p.boxes[i] or newBox(p,i)
 		b:ClearAllPoints()
 		b:SetAllPoints(item.region)
+		local side=math.max(8,math.min(20,item.width/2,item.height/2))
+		b.grip:SetScale(side/20)
 		b:Show()
 		if not highest or item.top>highest.top then highest=item end
 	end
@@ -1368,13 +1430,16 @@ function S.PositionNormal(root,alert,spots)
 		local side=spot.size or s.size
 		items[i]={region=root.graphics[i].back,top=root:GetHeight()/2,x=s.x+spot.x,y=s.y+spot.y,width=side,height=side}
 	end
-	controls(root,items,s.x,s.y,function(i,group,x,y,wheel,done)
+	controls(root,items,s.x,s.y,function(i,group,x,y,wheel,done,drag)
 		if ns.state.moving~=alert or s~=alert.s then return end
-		if wheel or x~=0 or y~=0 then
+		if drag then
+			resizePicture(s,not group and #spots>1 and i,drag)
+			ns.applyPreview(alert)
+		elseif wheel or x~=0 or y~=0 then
 			if wheel and IsShiftKeyDown and IsShiftKeyDown() and s.display~="icon" then
 				s.angle=((s.angle or 0)+wheel*15)%360
 			elseif group or #spots==1 then
-				if wheel then resize(s,wheel)
+				if wheel then resize(s,zoom(wheel))
 				elseif ns.movePreview(alert,coord(s.x+x),coord(s.y+y)) then
 					alert.lastMove.x,alert.lastMove.y=startX,startY
 				end
@@ -1401,8 +1466,7 @@ local function translate(a,index,group,x,y)
 	end
 	l.x,l.y=nx,ny
 end
-local function scaleAll(a,delta)
-	local factor=zoom(delta)
+local function scaleAll(a,factor)
 	for i=0,#(a.layers or {}) do
 		local item=S.Layer(a,i)
 		factor=math.min(250/item.scale,math.max(25/item.scale,factor))
@@ -1437,18 +1501,36 @@ function S.PositionAdvanced(root,a,update)
 				x=a.x+left,y=a.y+top,width=frame:GetWidth(),height=frame:GetHeight()}
 		end
 	end
-	controls(root,items,a.x,a.y,function(n,group,x,y,wheel,done)
+	controls(root,items,a.x,a.y,function(n,group,x,y,wheel,done,drag)
 		local item=items[n]
 		local l=S.Layer(a,item.index)
-		if wheel or x~=0 or y~=0 then
+		if drag then
+			if group and #(a.layers or {})>0 then
+				drag.layers=drag.layers or {}
+				for j=0,#a.layers do
+					local layer=S.Layer(a,j)
+					local base=drag.layers[j] or {scale=layer.scale,x=layer.x,y=layer.y}
+					drag.layers[j]=base
+					layer.scale,layer.x,layer.y=base.scale,base.x,base.y
+				end
+				scaleAll(a,drag.factor)
+			elseif item.spot then
+				local g=S.GraphicsDraft(l).s
+				resizePicture(g,not group and item.many and item.spot,drag)
+				S.ApplyGraphics(l,g)
+			else
+				drag.startScale=drag.startScale or l.scale
+				l.scale=limit(drag.startScale*drag.factor,25,250)
+			end
+		elseif wheel or x~=0 or y~=0 then
 			if wheel and item.spot and IsShiftKeyDown and IsShiftKeyDown() then
 				local g=S.GraphicsDraft(l).s
 				if g.display~="icon" then g.angle=(g.angle+wheel*15)%360;S.ApplyGraphics(l,g) end
 			elseif group and #(a.layers or {})>0 then
-				if wheel then scaleAll(a,wheel) else translate(a,0,true,x,y) end
+				if wheel then scaleAll(a,zoom(wheel)) else translate(a,0,true,x,y) end
 			elseif (item.many and not group) or (item.spot and wheel) then
 				local g=S.GraphicsDraft(l).s
-				if group or not item.many then resize(g,wheel)
+				if group or not item.many then resize(g,zoom(wheel))
 				else adjust(g,item.spot,x/item.scale,y/item.scale,wheel) end
 				S.ApplyGraphics(l,g)
 			elseif wheel then l.scale=limit(l.scale*zoom(wheel),25,250)

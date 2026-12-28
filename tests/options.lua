@@ -192,6 +192,27 @@ do
  press(panel.graphics)
  local v=window.view
  assert(v.tabFrames.look:IsShown() and v.stackIcons:IsShown())
+ assert(#v.stackIcons.pictures==5 and #v.arcs.pictures==1)
+ press(v.partCategory)
+ assert(v.partGuide:GetText():find("5×",1,true))
+ query(pictureSearch,"5 stapel")
+ local cell=assert(v.pictureThumbs[1])
+ assert(cell.key and ns.TEXTURES[cell.key].parts==5)
+ assert(cell.badge:IsShown() and cell.badge.text:GetText()=="5×")
+ cell.scripts.OnEnter(cell)
+ local zoom=assert(v.zoom)
+ assert(zoom.total==5 and zoom.step==1 and zoom.counter:GetText():find("1 / 5",1,true))
+ for i=2,5 do zoom.scripts.OnUpdate(zoom,.51);assert(zoom.step==i) end
+ zoom.scripts.OnUpdate(zoom,1.01)
+ assert(zoom.step==1)
+ cell.scripts.OnLeave(cell)
+ assert(not zoom:IsShown() and not zoom.scripts.OnUpdate)
+ pictureSearch.scripts.OnEscapePressed(pictureSearch)
+ assert(not cell.badge:IsShown())
+ cell.scripts.OnEnter(cell)
+ assert(not zoom.counter:IsShown() and not zoom.scripts.OnUpdate and zoom.texture:IsShown())
+ cell.scripts.OnLeave(cell)
+ assert(profiles.Export()==saved)
  press(v.stackIcons)
  assert(ns.alerts.maelstrom.s.count==5)
  press(v.stackIcons)
@@ -417,8 +438,8 @@ do
 	assert(mask.steps[32].chosen and not mask.lines[total]:IsShown())
 	click(mask.snap)
 	assert(p.step==32)
-	local function drag(x,y)
-		local b=p.boxes[1]
+	local function drag(x,y,grip)
+		local b=grip or p.boxes[1]
 		GetCursorPosition=function() return 0,0 end
 		b.scripts.OnDragStart(b)
 		GetCursorPosition=function() return x,y end
@@ -426,6 +447,24 @@ do
 		b.scripts.OnDragStop(b)
 	end
 	local sx,sy=a.s.x,a.s.y
+	local grip=p.boxes[1].grip
+	grip.scripts.OnEnter(grip)
+	assert(p.hover==1)
+	local size=a.s.size
+	drag(12,-12,grip)
+	assert(a.s.size==size and a.s.copyOffsets["1"].size==size+24 and not a.s.copyOffsets["2"])
+	assert(a.s.x==sx and a.s.y==sy and not p.drag and not grip.scripts.OnUpdate)
+	click(p.all)
+	GetCursorPosition=function() return 0,0 end
+	grip.scripts.OnDragStart(grip)
+	GetCursorPosition=function() return 2000,-2000 end
+	grip.scripts.OnUpdate(grip)
+	assert(a.s.size==1000)
+	GetCursorPosition=function() return 0,0 end
+	grip.scripts.OnDragStop(grip)
+	assert(a.s.size==size and a.s.copyOffsets["1"].size==size+24)
+	click(p.single)
+	click(window.view.resetCopies)
 	drag(-43,21)
 	assert(p.items[1].x%32==0 and p.items[1].y%32==0 and a.s.x==sx and a.s.y==sy)
 	local px,py=p.items[1].x,p.items[1].y

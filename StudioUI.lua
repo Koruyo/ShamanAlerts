@@ -841,7 +841,7 @@ local function build()
 		U.openArt(art,key,target,artChanged)
 		U.mark(art.look,key=="look");U.mark(art.layout,key=="layout");U.mark(art.effects,key=="effects")
 		artNote:SetText(key=="effects" and L("Apply to keep the effects in your draft. Cancel discards the changes.","Mit Übernehmen bleiben die Effekte im Entwurf. Abbrechen verwirft die Änderungen.") or key=="look" and L("Choose a picture. Hover to enlarge it. Apply returns to your draft.","Bild anklicken. Zum Vergrößern mit der Maus darüberfahren. Übernehmen führt zum Entwurf zurück.") or
-			L("Drag a picture to move it. Scroll to resize. Group edits all pictures together.","Bild ziehen, mit dem Mausrad skalieren. Gruppe ändert alle Bilder gemeinsam."))
+			L("Drag a picture to move it. Resize with the corner or wheel. Group edits all pictures together.","Größe ändern durch Ziehen unten rechts oder per Mausrad. Gruppe ändert alle Bilder gemeinsam."))
 		artChanged()
 	end
 	art.look=U.button(art,L("Graphics","Grafik"),124,8,-12,function() openArt("look") end)
@@ -1057,7 +1057,7 @@ local function build()
 		local links=showLinks
 		button(6,L("Other alerts","Weitere Alarme"),links and L("Hide settings","Details ausblenden") or L("Link alerts…","Alarme verbinden …"),function() showLinks=not showLinks;refresh() end)
 		entry(7,L("Horizontal (X)","Horizontal (X)"),A,"x");entry(8,L("Vertical (Y)","Vertikal (Y)"),A,"y");entry(9,L("Scale %","Skalierung %"),A,"scale")
-		note:SetText(L("Drag a picture to move it. Scroll to resize. Use Next to reach overlapping pictures.","Bild ziehen, mit dem Mausrad skalieren. Mit Weiter erreichst du auch verdeckte Bilder."))
+		note:SetText(L("Drag a picture to move it. Resize with the corner or wheel. Use Next to reach overlapping pictures.","Größe ändern durch Ziehen unten rechts oder per Mausrad. Mit Weiter erreichst du auch verdeckte Bilder."))
 		if not links then return end
 		entry(10,L("Group name","Gruppenname"),A,"group",40)
 		pick(13,L("Arrangement","Anordnung"),A,"layout",S.layouts)
@@ -1075,7 +1075,7 @@ local function build()
 				A.x,A.y,A.scale,A.layout,A.gap=b.x,b.y,b.scale,b.layout,b.gap
 			end)
 		end
-		note:SetText(L("Drag to move. Scroll to resize. Group edits this alert. A shared name links separate alerts.","Ziehen verschiebt, Mausrad skaliert. Gruppe gilt für diesen Alarm. Ein gemeinsamer Name verbindet mehrere Alarme."))
+		note:SetText(L("Drag to move. Resize with the corner or wheel. Group edits this alert. A shared name links separate alerts.","Unten rechts ziehen für Größe. Gruppe gilt für diesen Alarm. Gleiche Namen verbinden Alarme."))
 	end
 	local function loadPage()
 		pick(4,L("Environment","Umgebung"),A,"area",S.areas)

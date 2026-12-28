@@ -505,6 +505,13 @@ do
 	click(p.single)
 	p.boxes[2].scripts.OnMouseWheel(p.boxes[2],-1)
 	assert(a.scale==108 and a.layers[1].scale==100)
+	dragPicture(p.boxes[2].grip,10,-10)
+	assert(a.scale==108 and a.layers[1].scale>100 and a.layers[1].x==13)
+	local scale=a.layers[1].scale
+	click(p.all)
+	dragPicture(p.boxes[1].grip,20,-20)
+	assert(a.scale>108 and a.layers[1].scale>scale and a.x==x and a.y==y)
+	click(p.single)
 	S.Grid(S.preview,16,true)
 	dragPicture(p.boxes[2],9,-4)
 	assert((a.x+a.layers[1].x)%16==0 and (a.y+a.layers[1].y)%16==0)
@@ -630,6 +637,9 @@ do
 	dragPicture(p.boxes[1],27,-16)
 	p.boxes[1].scripts.OnMouseWheel(p.boxes[1],1)
 	local s=view.graphicTarget.s
+	local before=s.copyOffsets["1"].size
+	dragPicture(p.boxes[1].grip,8,-8)
+	assert(s.copyOffsets["1"].size>before)
 	local offsets=assert(s.copyOffsets)
 	assert(offsets["1"].x==27 and offsets["1"].y==-16 and offsets["1"].size>s.size and not offsets["2"])
 	assert(not mael.s.copyOffsets and not (editor.draft.graphics and editor.draft.graphics.copyOffsets))

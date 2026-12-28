@@ -1362,6 +1362,7 @@ local function pictureKeys(category)
 			if not item.searchText then
 				local name = (item.name or "") .. " " .. key:gsub("_", " ")
 				local file = type(item.path) == "string" and item.path:match("[^/\\]+$") or ""
+				if item.parts then name=name.." "..item.parts.." stapel stacks teile parts "..item.parts.."x" end
 				item.searchText = searchText(name .. " " .. key .. " " .. (file or ""))
 			end
 			if view.matchesWords(item.searchText, query) then
@@ -1405,6 +1406,58 @@ end
 -- groß neben der Miniatur, in denselben Farben und derselben Überblendung.
 local ZOOM = 224
 local zoomFrame
+-- One reusable, read-only preview. Animate only the hovered multipart picture.
+function view.previewParts(frame,key,preset,settings)
+	frame:SetScript("OnUpdate",nil)
+	frame.parts=frame.parts or {}
+	for _,piece in ipairs(frame.parts) do piece:Hide() end
+	frame.texture:SetShown(not preset.parts)
+	frame:SetHeight(ZOOM+12+(preset.parts and 24 or 0))
+	if frame.counter then frame.counter:Hide() end
+	frame.total=preset.parts
+	local kind=(view.graphicTarget or selected).def.kind
+	frame.unit=kind=="combo" and ns.Studio.L("Combo points","Combopunkte") or kind=="stacks" and ns.Studio.L("Stacks","Stapel") or ns.Studio.L("Parts","Teile")
+	if not preset.parts then return end
+	ns.hideArtLayers(frame.texture)
+	if not frame.counter then
+		frame.counter=frame:CreateFontString(nil,"OVERLAY",skin.font("GameFontHighlight"))
+		frame.counter:SetPoint("BOTTOM",frame,"BOTTOM",0,8)
+		frame.counter:SetTextColor(.48,.88,1)
+	end
+	local spot={mirror=false,rotation=0}
+	ns.planStacks({texture=key,display="texture",stackOrder=settings.stackOrder},{spot},preset.parts)
+	for i=1,preset.parts do
+		local t=frame.parts[i]
+		if not t then
+			t=frame:CreateTexture(nil,"ARTWORK")
+			t:SetSize(ZOOM,ZOOM)
+			t:SetPoint("TOP",frame,"TOP",0,-6)
+			frame.parts[i]=t
+		end
+		t.rank=spot.partRanks and spot.partRanks[i] or i
+		t:SetTexture(preset.partPath:format(i))
+		ns.setArtBlend(t,ns.artworkBlend(settings,preset))
+		ns.artworkColor(t,settings,1)
+		t:Show()
+	end
+	local function step(n)
+		frame.step=n
+		frame.counter:SetText(frame.unit.."   "..n.." / "..frame.total)
+		for i=1,frame.total do
+			local piece=frame.parts[i]
+			piece:SetAlpha(piece.rank<=n and 1 or .12)
+		end
+	end
+	frame.counter:Show()
+	step(1)
+	local elapsed=0
+	frame:SetScript("OnUpdate",function(self,dt)
+		elapsed=elapsed+dt
+		if elapsed<(self.step==self.total and 1 or .5) then return end
+		elapsed=0
+		step(self.step%self.total+1)
+	end)
+end
 local function showZoom(thumb)
 	local preset = textureEntry(thumb.key)
 	if not preset then return end
@@ -1427,8 +1480,11 @@ local function showZoom(thumb)
 		view.zoom = zoomFrame
 	end
 	local settings = cur()
-	zoomFrame.texture:SetTexture(preset.path)
-	ns.paintArt(zoomFrame.texture,zoomFrame,preset.path,settings,1,ns.artworkBlend(settings,preset))
+	view.previewParts(zoomFrame,thumb.key,preset,settings)
+	if not preset.parts then
+		zoomFrame.texture:SetTexture(preset.path)
+		ns.paintArt(zoomFrame.texture,zoomFrame,preset.path,settings,1,ns.artworkBlend(settings,preset))
+	end
 	-- rechts neben der Miniatur, in den rechten Spalten links davon: So verdeckt sie das Raster am wenigsten
 	zoomFrame:ClearAllPoints()
 	if (thumb.column or 0) >= math.ceil(COLUMNS / 2) then
@@ -1440,7 +1496,7 @@ local function showZoom(thumb)
 	zoomFrame:Show()
 end
 local function hideZoom()
-	if zoomFrame then zoomFrame:Hide() end
+	if zoomFrame then zoomFrame:SetScript("OnUpdate",nil);zoomFrame:Hide() end
 end
 
 local function addTextureBrowser(parent, x, y)
@@ -1525,6 +1581,16 @@ local function addTextureBrowser(parent, x, y)
 			if not (GameTooltip and preset) then return end
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:SetText(preset.name)
+			if preset.parts then
+				local kind=(editor.graphicTarget or selected).def.kind
+				local tr=ns.Studio.L
+				local description=kind=="combo" and tr("One picture for %d combo points.","Ein Bild für %d Combopunkte.")
+					or kind=="stacks" and tr("One picture for %d stacks. Each stack reveals one more part.","Ein Bild für %d Stapel. Mit jedem Stapel kommt ein Teil dazu.")
+					or tr("Picture with %d parts. This alert shows them all at once.","Bild mit %d Teilen. Dieser Alarm zeigt alle Teile gleichzeitig.")
+				GameTooltip:AddLine(description:format(preset.parts),.46,.89,1,true)
+			else
+				GameTooltip:AddLine(ns.Studio.L("Single picture without built-in stack segments.","Einzelbild ohne eingebaute Stapelteile."),.8,.85,.9,true)
+			end
 			if sharedEntries[self.key] then GameTooltip:AddLine(self.key, 0.7, 0.7, 0.7, true) end
 			GameTooltip:Show()
 		end
@@ -1569,7 +1635,11 @@ local function addTextureBrowser(parent, x, y)
 	countText:SetJustifyH("RIGHT")
 	countText:SetWordWrap(false)
 	selection:SetWordWrap(false)
-	view = { thumbs = thumbs, empty = empty, alternatives = alternatives, regions = { previous, pageText, following, selection, countText } }
+	local guide=addText(parent,"",nil,x+2,navY-31,BROWSER_W-4)
+	guide:SetTextColor(.62,.85,1)
+	editor.partCategory=categoryButtons[4]
+	editor.partGuide=guide
+	view = { thumbs = thumbs, empty = empty, alternatives = alternatives, regions = { previous, pageText, following, selection, countText, guide } }
 	local search = addEditBox(parent, 170, x, searchY, function()
 		-- Nur einen eindeutigen Treffer mit Enter übernehmen.
 		if browser.query and browser.query ~= "" and thumbs[1].key and not thumbs[2].key and browser.page == 1 then
@@ -1645,6 +1715,21 @@ local function addTextureBrowser(parent, x, y)
 				hideTooltip()
 			end
 			thumb.key = key
+			if preset and preset.parts and not thumb.badge then
+				local badge=CreateFrame("Frame",nil,thumb)
+				badge:EnableMouse(false)
+				badge:SetSize(22,15)
+				badge:SetPoint("BOTTOMRIGHT",thumb,"BOTTOMRIGHT",-1,1)
+				skin.fill(badge,"BACKGROUND",.02,.08,.14,.95)
+				badge.text=badge:CreateFontString(nil,"OVERLAY",skin.font("GameFontHighlightSmall"))
+				badge.text:SetPoint("CENTER")
+				badge.text:SetTextColor(.48,.92,1)
+				thumb.badge=badge
+			end
+			if thumb.badge then
+				thumb.badge:SetShown(not not (preset and preset.parts))
+				if preset and preset.parts then thumb.badge.text:SetText(preset.parts.."×") end
+			end
 			if preset then
 				if thumb.loadedPath ~= preset.path then
 					thumb.texture:SetTexture(preset.path)
@@ -1670,7 +1755,24 @@ local function addTextureBrowser(parent, x, y)
 		following:SetEnabled(browser.page < pages)
 		local preset = textureEntry(settings.texture)
 		reset:SetEnabled(preset ~= nil or browser.query ~= "")
-		selection:SetText(L["Selected: "] .. (preset and preset.name or L["custom path"]))
+		local tr=ns.Studio.L
+		local pieces=preset and preset.parts
+		selection:SetText(L["Selected: "] .. (pieces and pieces.."×  " or "") .. (preset and preset.name or L["custom path"]))
+		local a=editor.graphicTarget or selected
+		local stack=a.def.kind=="stacks" or a.def.kind=="combo"
+		if browser.category==4 then
+			if not stack then
+				guide:SetText(tr("This alert has no stacks. It shows the full picture.","Dieser Alarm zählt keine Stapel und zeigt das ganze Bild."))
+			elseif a.def.maxStacks then
+				local n=a.def.maxStacks
+				local unit=a.def.kind=="combo" and tr("combo points","Combopunkte") or tr("stacks","Stapel")
+				guide:SetText((tr("%d× = one picture for %d %s. Hover to watch it fill.","%d× = ein Bild für %d %s. Maus darüber halten, um den Aufbau zu sehen.")):format(n,n,unit))
+			else
+				guide:SetText(tr("The number shows how many parts fill the picture. Hover to preview.","Die Zahl zeigt, aus wie vielen Teilen das Bild besteht. Maus darüber halten für die Vorschau."))
+			end
+		elseif stack then
+			guide:SetText(tr("Open Stacks for pictures that fill one part at a time.","Unter „Stapel“ findest du Bilder, die sich Teil für Teil aufbauen."))
+		else guide:SetText("") end
 	end
 	widgets[#widgets + 1] = view
 	return view
@@ -3355,6 +3457,49 @@ function view.switchPicture(mode)
 	if mode==a.s.display then return end
 	ns.Proc.picture(a,mode=="icon" and "icon" or a.s.texture)
 end
+function view.presetCard(button)
+ button:SetHeight(58)
+ local caption=button:GetFontString()
+ if caption then
+  caption:ClearAllPoints()
+  caption:SetPoint("BOTTOM",button,"BOTTOM",0,5)
+ end
+ button.pictures={}
+ function button:paint(path,count)
+  local side=count and math.min(21,math.floor(142/count)-2) or 38
+  local total=count or 1
+  for i=1,total do
+   local t=self.pictures[i]
+   if not t then
+    t=self:CreateTexture(nil,"ARTWORK")
+    self.pictures[i]=t
+   end
+   t:ClearAllPoints()
+   local x=(i-(total+1)/2)*(side+3)
+   local y=count and 6-14*((i-(total+1)/2)/((total-1)/2))^2 or 0
+   t:SetPoint("CENTER",self,"TOP",x,y-20)
+   t:SetSize(side,side)
+   t:SetTexture(path)
+   local crop=count and .08 or 0
+   t:SetTexCoord(crop,1-crop,crop,1-crop)
+   t:Show()
+  end
+  for i=total+1,#self.pictures do self.pictures[i]:Hide() end
+ end
+end
+function view.pictureAction(button)
+ button:SetHeight(28)
+ local label=button:GetFontString()
+ if label then
+  label:ClearAllPoints()
+  label:SetPoint("LEFT",button,"LEFT",28,0)
+  label:SetPoint("RIGHT",button,"RIGHT",-3,0)
+ end
+ local thumb=button:CreateTexture(nil,"ARTWORK")
+ thumb:SetSize(22,22)
+ thumb:SetPoint("LEFT",button,"LEFT",4,0)
+ return thumb
+end
 function view.buildPictureChoices(look,effects)
 	local tr,P=ns.Studio.L,ns.Proc
 	local function target() return view.graphicTarget or selected end
@@ -3367,27 +3512,29 @@ function view.buildPictureChoices(look,effects)
 		else activeTab="look";ns.RefreshOptions(true) end
 	end
 	addHeader(look,tr("Graphic presets","Grafikvorlagen"),0,-384,292)
-	view.arcs=tip(addButton(look,tr("Soft arcs","Weiche Bögen"),120,0,-410,function()
+	view.arcs=tip(addButton(look,tr("Soft arcs","Weiche Bögen"),126,0,-404,function()
 		local a=target()
 		local picker=P.pickArc(look,a,a.s.texture,function(key)
 			if a==target() and P.picture(a,key) then update() end
 		end,look)
 		picker.target=a
 	end),tr("Choose a shape and color. Previous graphic restores your layout.","Form und Farbe auswählen. „Vorherige Grafik“ stellt deine Anordnung wieder her."))
-	local icons=tip(addButton(look,"",166,126,-410,function()
+	local icons=tip(addButton(look,"",160,132,-404,function()
 		local a=target()
 		if P.stackMode(a) then
 			if P.restorePicture(a) then update() end
 		elseif P.stackIcons(a) then update() end
 	end),"")
 	view.stackIcons=icons
-	view.previousPicture=tip(addButton(look,tr("Previous graphic","Vorherige Grafik"),144,0,-440,function()
+	view.presetCard(view.arcs)
+	view.presetCard(icons)
+	view.previousPicture=tip(addButton(look,tr("Previous graphic","Vorherige Grafik"),144,0,-467,function()
 		if P.previousPicture(target()) and P.restorePicture(target()) then update() end
 	end),tr("Restore the picture and layout from before your first selection in this session or draft.","Stellt Bild und Anordnung vor der ersten Auswahl in dieser Sitzung oder diesem Entwurf wieder her."))
-	view.defaultPicture=tip(addButton(look,tr("Default graphic","Standardgrafik"),142,150,-440,function()
+	view.defaultPicture=tip(addButton(look,tr("Default graphic","Standardgrafik"),142,150,-467,function()
 		if P.restorePicture(target(),true) then update() end
 	end),tr("Restore the original graphic and layout. Sound and trigger rules stay unchanged.","Stellt die ursprüngliche Grafik und Anordnung wieder her. Ton und Auslöser bleiben erhalten."))
-	view.copyGraphic=tip(addButton(look,tr("Copy look from another alert…","Stil von anderem Alarm kopieren …"),292,0,-470,function()
+	view.copyGraphic=tip(addButton(look,tr("Copy look from another alert…","Stil von anderem Alarm kopieren …"),292,0,-500,function()
 		local host=look.styles
 		if not host then
 			host=CreateFrame("Frame",nil,look)
@@ -3400,6 +3547,9 @@ function view.buildPictureChoices(look,effects)
 		end
 		if P.open(target(),"style",changed,host) then host:Show() end
 	end),tr("Copy artwork and colors. Position and triggers stay unchanged.","Übernimmt Grafik und Farben. Position und Auslöser bleiben unverändert."))
+	local prior=view.pictureAction(view.previousPicture)
+	local original=view.pictureAction(view.defaultPicture)
+	view.pictureAction(view.copyGraphic):SetTexture("Interface\\Icons\\INV_Scroll_03")
 	local function refresh()
 		local a=target()
 		local n=P.stackCount(a)
@@ -3407,6 +3557,15 @@ function view.buildPictureChoices(look,effects)
 		local s=a.s
 		icons:SetShown(n~=nil)
 		local active=P.stackMode(a)
+		local old=P.previewIcon(a,"previous")
+		local base=P.previewIcon(a,"default")
+		prior:SetTexture(old or "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+		prior:SetAlpha(old and 1 or .36)
+		original:SetTexture(base)
+		view.arcs:SetWidth(n and 126 or 292)
+		view.arcs:paint(P.arcExample(a))
+		if active then icons:paint(old or base)
+		elseif n then icons:paint(P.previewIcon(a,"stack"),n) end
 		icons:SetText(active and tr("Back to graphic","Zurück zur Grafik") or tr("One icon per stack","Ein Symbol pro Stapel"))
 		icons.tipBody=active and tr("Restore the previous graphic, or the default if no earlier selection is available.","Stellt die vorherige Grafik wieder her. Fehlt sie, wird die Standardgrafik verwendet.")
 			or tr("Places spell icons in an arc. Change the fill order under Effects.","Ordnet Zaubersymbole im Bogen an. Die Füllrichtung wählst du unter Effekte.")
@@ -3951,7 +4110,7 @@ local function createFrame()
 		reset.Refresh=function() reset:SetEnabled(next(cur().copyOffsets or {})~=nil) end
 		view.resetCopies=reset
 		widgets[#widgets+1]=reset
-		local hint=addText(place,tr("Choose a layout, then drag the pictures on screen. Scroll to resize.","Vorlage wählen, dann Bilder im Spiel ziehen. Das Mausrad ändert die Größe."),skin.font("GameFontDisableSmall"),left,-161,270)
+		local hint=addText(place,tr("Drag to move. Resize with the bottom right corner or wheel.","Bild verschieben. Für die Größe unten rechts ziehen oder das Mausrad nutzen."),skin.font("GameFontDisableSmall"),left,-161,270)
 
 		widgets[#widgets+1]=hint
 	end

@@ -30,6 +30,10 @@ for i=1,gallery.pages do
   if r.a then
    for col,b in ipairs(r) do
     assert(#b.list>0 or col==6)
+    local preset=ns.TEXTURES[b.list[b.index]]
+    if preset and preset.parts then
+     assert(b.partsLabel:IsShown() and b.partsLabel:GetText()==preset.parts.."×")
+    else assert(not b.partsLabel:IsShown()) end
     for _,key in ipairs(b.list) do assert(key=="icon" or ns.TEXTURES[key]) end
    end
   end
