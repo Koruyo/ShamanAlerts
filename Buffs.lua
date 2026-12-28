@@ -27,7 +27,7 @@ local DEFAULTS = {
 Buffs.DEFAULTS = DEFAULTS
 Buffs.SHOW_ORDER = { "always", "missing", "mouseover" }
 Buffs.SHOW_NAMES = { always = L["always"], missing = L["only while something is missing"], mouseover = L["only under the mouse"] }
-local CAT_ORDER = { flask = 1, food = 2, hitfood = 3, zanza = 4, rum = 5, e = 6, weapon = 7 }
+local CAT_ORDER = { flask = 1, food = 2, hitfood = 3, chili = 4, zanza = 5, rum = 6, e = 7, weapon = 8 }
 local CAT_NAMES = { flask = L["Flask"], food = L["Food"], hitfood = L["Food"], zanza = L["Blasted Lands"], rum = L["Rum"] }
 local SPACING, HANDLE = 3, 12
 local NEAR_END = 300 -- Sekunden: darunter nimmt ein einfacher Klick schon nach
@@ -248,6 +248,9 @@ function Buffs.Scan()
 		if fx.b then
 			local name = spellName(fx.b)
 			local aura = byID[fx.b] or (name and byName[name])
+			if not aura and id == 12217 then
+				aura = byName["Drachenodemchili"] or byName["Dragonbreath Chili"]
+			end
 			if aura then
 				active[id] = aura
 				-- wie lange der Buff wirklich hält, merkt sich der Raid-Einkauf für seine Mengen

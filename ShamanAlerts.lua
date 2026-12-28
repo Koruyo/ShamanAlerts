@@ -783,31 +783,12 @@ local ALERT_DEFS = {
 			needUsable = true, -- braucht Mana und je nach Spielversion ein Feuertotem
 			needAggro = false,
 			needTarget = true, -- nur mit einem angreifbaren Ziel
-			needRange = true,
-			-- 2.78.3 schaltete die Gegnerzahl ab, weil die Liste der Sim die Feuernova auch auf ein Ziel wirkt. Ohne
-			-- Feuertotem stand damit in jedem Kampf der Feuertotem-Hinweis da. Seit 2.78.4 gilt wieder die Gegnerzahl.
-			-- Seit 2.78.5 ab Werk wieder auch auf ein einzelnes Ziel (so wirkt sie die Sim), dafür erscheint der
-			-- Feuertotem-Hinweis nur noch, wenn das Mana für das Totem reicht und der Charakter überhaupt
-			-- Feuertotems stellt (ns.fireTotemAffordable, db.fireTotemUsed). Gespeicherte Einstellungen bleiben.
-			simRevision = 2,
-			needEnemies = false, minEnemies = 2, enemyRange = 10, -- nur bei so vielen Gegnern in diesem Umkreis (Namensplaketten)
-			-- Ab Werk nur ab 50 % Mana (gerechnet in der Sim am 09.12.2026): Je Mana ist die Feuernova der teuerste
-			-- Zauber; bei knappem Mana nimmt sie Schocks und Sturmschlag das Mana weg und kostet Schaden, mit der
-			-- Schwelle verliert sie nirgends mehr als 2 %. Gilt nur für neue Einstellungen, gespeicherte bleiben.
-			-- Der Feuertotem-Hinweis hängt nicht an der Schwelle: Das Magmatotem lohnt auch bei wenig Mana.
-			minMana = 0, -- 2.82.2: wie der Autor es spielt: ohne Mana-Schwelle (vorher 50, siehe oben)
-			-- Seit 2.79.3: Ab drei Gegnern gilt die Schwelle nicht. Dort bringt die Feuernova je Mana so viel wie
-			-- Erdschock und Sturmschlag (Sim, 09.12.2026: 1,5 Schaden je Mana und Ziel gegen 4,4 und 4,6); bei zwei
-			-- Gegnern noch nicht, in langen Kämpfen mit knappem Mana kostete sie dort Schaden.
-			manaEnemies = 3,
-			-- Seit 2.79.4: Auf einen Boss erst ab drei Gegnern (der Boss zählt mit). Allein auf den Boss kostete die
-			-- Feuernova in langen Kämpfen ohne Weisheits-Buffs auch mit der Mana-Schwelle etwa 2 % Schaden.
-			bossEnemies = 3,
-			novaOnBoss = false, -- explicit exception for Fire Nova and its totem hint
-			-- Seit 2.79.6: Ab zwei Gegnern steht sie nicht mehr hinter Sturmschlag und den Schocks zurück. In den
-			-- Listen der Sim steht die Feuernova gegen mehrere Gegner vorne, gegen einen ganz hinten.
-			frontEnemies = 2,
-			eleEnemies = 2, -- als Elementar erst ab zwei Gegnern (Sim: fire_nova if multi_target)
+			needRange = false, -- Fire Nova is cast from the totem, not at the target.
+			simRevision = 3,
+			needEnemies = false, minEnemies = 2, enemyRange = 10,
+			minMana = 0, manaEnemies = 3,
+			bossEnemies = 0, eleEnemies = 0,
+			frontEnemies = 2, -- priority only
 			needFireTotem = true, -- nur solange ein Feuertotem steht
 			-- Seit 2.78.6 ab Werk aus: An das Feuertotem erinnert der eigene Alarm "Feuertotem fehlt" (sha_totemfire), der
 			-- an derselben Stelle steht und nicht an den Bedingungen der Feuernova hängt. Gespeicherte Einstellungen bleiben.
@@ -1693,7 +1674,7 @@ do
 		-- Seit 2.78.6 ist "Feuertotem fehlt" ab Werk an und ersetzt den Feuertotem-Hinweis der Feuernova: Das
 		-- Magmatotem lohnt fast immer (Sim), die Feuernova nur bei genug Mana. Der Alarm steht an der Stelle der
 		-- Feuernova ("placeLike") und ganz vorne, fragt nach dem Mana für das Totem ("needUsable",
-		-- ns.fireTotemAffordable) und zeigt sich nur, wenn der Charakter schon einmal ein Feuertotem gestellt hat.
+		-- ns.fireTotemAffordable) und prüft, ob der Charakter Feuertotems kennt.
 		local fire = element == 1
 		if fire then
 			set.needUsable, set.pulse, set.placeLike, set.layer = true, true, "firenova", 99 -- vor allen anderen
@@ -3708,6 +3689,15 @@ ns.spellKnown = spellKnown
 local function spellUsable(alert, lenient)
 	local check = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
 	if not check then return nil end
+	-- Use the learned rank first. Localized spell names can resolve to the wrong rank.
+	if alert.key == "firenova" then
+		local id = ns.readySpellOf(alert)
+		if id then
+			local ok, usable, noMana = pcall(check, id)
+			if ok and not isSecret(usable) and usable == true then return true end
+			if ok and not isSecret(noMana) and noMana == true then return false end
+		end
+	end
 	local lacksMana = false
 	local lookup = not lenient and alert.def.strictUsable and C_Spell and C_Spell.GetSpellInfo
 	for name in pairs(auraNames(alert)) do
@@ -4617,7 +4607,7 @@ end
 function ns.reachAlpha(alert)
 	if alert.s.reachDim ~= true then return 1 end
 	-- Auch beim Zielwechsel im Kampf müssen verbrauchbare Mahlstrom-Stapel erkennbar bleiben.
-	local distant = alert.def.key == "maelstrom" and inCombat() and 0.5 or 0
+	local distant = (alert.def.key == "maelstrom" or alert.key == "firenova" or alert.key == "sha_totemfire") and inCombat() and 0.5 or 0
 	local band = ns.reachBand()
 	if band == nil then
 		-- kein Ziel: unsichtbar wie außer Reichweite; nicht feststellbar: nichts ändern
@@ -5228,12 +5218,10 @@ function ns.othersCooling(alert)
 	return false
 end
 
--- The player's boss exception applies only to a living hostile boss target.
-function ns.novaBossTarget()
-	local nova=alerts.firenova
-	return nova and nova.s.novaOnBoss and targetIsBoss()
-		and plain(UnitExists("target"),false) and plain(UnitCanAttack("player","target"),false)
-		and not plain(UnitIsDeadOrGhost("target"),true)
+-- Missing totem and ready spell are two different states of the same alert.
+function ns.novaHint(alert)
+	return alert.key == "firenova" and alert.current and alert.current.hints ~= nil
+		and ns.Totems and ns.Totems.IsActive(1) == false
 end
 
 function conditionMet(alert)
@@ -5252,16 +5240,16 @@ function conditionMet(alert)
 	local hintTotem = alert.current ~= nil and alert.current.hints ~= nil and ns.Totems ~= nil and ns.Totems.IsActive(1) == false
 	-- Umgekehrte Anzeige: Was nur sagt, ob sich der Zauber gerade wirken lässt oder lohnt, gilt nicht.
 	local inverted = ns.inverted(alert)
-	if alert.s.needUsable and not inverted and spellUsable(alert, hintTotem) == false then return false end
-	-- Wer je ein Feuertotem gestellt hat, nutzt sie: Nur dann erinnert der Hinweis daran. Wer nie eines
-	-- stellt, sähe sonst in jedem Kampf ein Totem-Bild, das er nicht zuordnen kann.
+	if alert.s.needUsable and not inverted and not (hintTotem and alert.key == "firenova")
+		and spellUsable(alert, hintTotem) == false then return false end
+	-- The combined reminder is explicitly enabled. The standalone reminder
+	-- also works before the first cast if the spellbook confirms a fire totem.
 	local fireAlert = alert.def.kind == "totem" and alert.def.element == 1
 	if (alert.s.needFireTotem or fireAlert) and db and not db.fireTotemUsed and ns.Totems and ns.Totems.IsActive(1) == true then db.fireTotemUsed = true end
-	local bossNova=(alert.key=="firenova" or fireAlert) and not inverted and ns.novaBossTarget()
 	if hintTotem or fireAlert then
-		if not bossNova and not (db and db.fireTotemUsed) then return false end
-		-- "Nur bei genug Mana": Das gilt auch für das Totem, zu dem der Hinweis auffordert.
-		if alert.s.needUsable and ns.fireTotemAffordable() == false then return false end
+		local affordable = ns.fireTotemAffordable()
+		if not hintTotem and not (db and db.fireTotemUsed) and affordable == nil then return false end
+		if alert.s.needUsable and affordable == false then return false end
 	end
 	if not ns.specAllows(alert) then return false end
 	-- Die Aggro-Bedingung gilt nur im Kampf. Außerhalb darf der Alarm ans Nachbuffen erinnern.
@@ -5281,10 +5269,10 @@ function conditionMet(alert)
 	if alert.s.needBoss and not targetIsBoss() then return false end
 	-- Nicht gegen Spieler: für Zauber, die sich im PvP nicht lohnen (Flammenschock)
 	if alert.s.noPlayer and targetIsPlayer(false) then return false end
-	if ready and alert.s.needRange and spellInRange(alert) == false then return false end
+	if ready and alert.s.needRange and not (hintTotem and alert.key == "firenova") and spellInRange(alert) == false then return false end
 	-- Angriffsreichweite: ohne Ziel oder außer Reichweite des weitesten Schadenszaubers unsichtbar
 	if alert.s.needReach and ns.inReach() == false then return false end
-	if ready and alert.s.needEnemies and not bossNova then
+	if ready and alert.s.needEnemies then
 		local enemies = nearbyEnemies(alert.s.enemyRange)
 		if enemies ~= nil and enemies < (alert.s.minEnemies or 3) then return false end
 	end
@@ -5302,13 +5290,13 @@ function conditionMet(alert)
 			if plain(UnitExists("target"), false) and plain(UnitCanAttack("player", "target"), false) and not plain(UnitIsDeadOrGhost("target"), false) then
 				near = unitWithin("target", yards)
 			end
-			if near == false or (near == nil and enemies ~= nil and not bossNova) then return false end
+			if near == false or (near == nil and enemies ~= nil) then return false end
 		end
 	end
 	-- Höchstens auf so vielen Zielen zugleich: Tragen schon so viele andere Gegner den Debuff, fragt der Fehlt-Alarm nicht.
 	if alert.def.kind == "missing" and alert.def.unit == "target" and not inverted and ns.targetsFull(alert, true) then return false end
 	-- Als Elementar erst ab so vielen Gegnern: In dessen Liste der Sim steht die Feuernova nur gegen mehrere Ziele.
-	if ready and not bossNova and (alert.s.eleEnemies or 0) > 0 and ns.currentSpec() == "elemental" then
+	if ready and (alert.s.eleEnemies or 0) > 0 and ns.currentSpec() == "elemental" then
 		local enemies = nearbyEnemies(alert.s.enemyRange)
 		if enemies ~= nil and enemies < alert.s.eleEnemies then return false end
 	end
@@ -5317,7 +5305,7 @@ function conditionMet(alert)
 	-- "Ziel wechseln": nur solange ein anderer Gegner im Umkreis den Debuff nicht trägt
 	if ready and alert.def.spreadOf and not ns.spreadWanted(alert) then return false end
 	-- Ist das Ziel ein Boss: erst ab so vielen Gegnern im Umkreis. Verrät das Spiel die Zahl nicht, gilt das nicht.
-	if ready and not bossNova and (alert.s.bossEnemies or 0) > 0 and targetIsBoss() then
+	if ready and (alert.s.bossEnemies or 0) > 0 and targetIsBoss() then
 		local enemies = nearbyEnemies(alert.s.enemyRange)
 		if enemies ~= nil and enemies < alert.s.bossEnemies then return false end
 	end
@@ -5356,7 +5344,8 @@ local function updateAlert(alert)
 		if timed then ready = spellReady(alert) end
 		-- Mit Vorlaufzeit bleibt die Grafik auch während der Abklingzeit
 		-- "eingeblendet"; sichtbar macht sie dann erst die Deckkraft.
-		local cooling = timed and ready == false and (alert.s.lead or 0) > 0 and not inverted
+		local placeFire = not inverted and ns.novaHint(alert)
+		local cooling = timed and not placeFire and ready == false and (alert.s.lead or 0) > 0 and not inverted
 		local met = conditionMet(alert)
 		-- Was außer den Bedingungen gelten muss: Waffe unverzaubert, Zauber bereit oder in der Vorlaufzeit.
 		local own = kind ~= "weapon" or (alert.weaponMissing == true and not ns.weaponCovered(alert))
@@ -5366,14 +5355,14 @@ local function updateAlert(alert)
 			-- umgekehrt: nur solange der Zauber wirklich abklingt (verrät das Spiel es nicht, bleibt er still)
 			own = own and ready == false
 		elseif kind == "ready" then
-			own = own and (ready == true or cooling)
+			own = own and (placeFire or ready == true or cooling)
 		elseif timed then
 			-- Verrät das Spiel die Abklingzeit nicht, warnt der Alarm wie bisher.
 			own = own and (ready ~= false or cooling)
 		end
 		-- "Ziel wechseln" ohne Kennung des Ziels: nur die Kopie am Debuff des Ziels (ns.spreadWanted)
 		local unsure = met and alert.def.spreadOf ~= nil and select(3, ns.spreadWanted(alert)) == true
-		if db.rotationCount > 0 and met and own and not cooling and not unsure and (kind == "ready" or kind == "missing") then
+		if db.rotationCount > 0 and met and own and not cooling and not placeFire and not unsure and (kind == "ready" or kind == "missing") then
 			alert.rotationReady = true
 		end
 		local show = met and own
@@ -5384,7 +5373,7 @@ local function updateAlert(alert)
 		-- Rangfolge: Zeigt ein wichtigerer Alarm gerade etwas, steht dieser zurück: blass
 		-- ("behindAlpha", für alle Alarme gemeinsam) oder mit 0 ganz unsichtbar.
 		local behindDim
-		if show then
+		if show and not placeFire then
 			local hidden, by, ahead = standsBehind(alert)
 			if hidden and not (first and not (by and by.s.needCasting)) then
 				local dim = tonumber(db and db.behindAlpha) or 0
@@ -5401,7 +5390,7 @@ local function updateAlert(alert)
 			pcall(ns.applyReach, alert)
 		end
 		-- Ist ein Alarm weiter vorn gleich bereit, verblasst dieser schon in dessen Vorlaufzeit.
-		alert.behindLeader = show and not first and ns.leaderInLead(alert) or nil
+		alert.behindLeader = show and not placeFire and not first and ns.leaderInLead(alert) or nil
 		ns.applyBehindLead(alert)
 		-- Anzeigedauer: Die Grafik steht höchstens so viele Sekunden. Sie kommt erst
 		-- wieder, wenn ihr Anlass zwischendurch weg war (der Zauber gewirkt wurde und
@@ -5465,7 +5454,7 @@ local function updateAlert(alert)
 		end
 		if kind == "ready" then
 			-- Sound in dem Moment, in dem der Zauber wirklich bereit ist
-			local isReady = met and ready == true and not unsure
+			local isReady = met and not placeFire and ready == true and not unsure
 			local now = GetTime and GetTime() or 0
 			if alert.current.resetFX then ns.Proc.storm(alert,ready,now) end
 			if isReady and alert.readyShown == false and alert.s.sound == "added" and now - (alert.readySoundAt or 0) > 1 then
@@ -5495,7 +5484,7 @@ local function updateAlert(alert)
 			pcall(timers.SetEnabled, timers, show)
 			pcall(show and timers.Show or timers.Hide, timers)
 		end
-		if alert.current.cooldowns then ns.updateCooldownTimers(alert, show) end
+		if alert.current.cooldowns then ns.updateCooldownTimers(alert, show and not placeFire) end
 	end
 end
 
@@ -6342,13 +6331,16 @@ local function upgradeSettings(def, stored)
 	if def.key == "firenova" and stored.manaEnemies == nil then
 		stored.manaEnemies = (stored.minMana == 50 or stored.minMana == 0) and 3 or 0
 	end
-	-- 2.79.4: "Auf einen Boss erst ab drei Gegnern" bekommt nur, wer die Mana-Schwelle ab Werk hat (50). Wer die
-	-- Feuernova anders eingestellt hat, behält sie auf Bossen wie bisher.
-	if def.key == "firenova" and stored.bossEnemies == nil then stored.bossEnemies = stored.minMana == 50 and 3 or 0 end
-	-- 2.79.6: "Ab zwei Gegnern nicht zurückstehen" bekommt nur, wer die Rangfolge der Feuernova ab Werk hat.
-	if def.key == "firenova" and stored.frontEnemies == nil then stored.frontEnemies = stored.behind == def.defaults.behind and 2 or 0 end
-	-- "Als Elementar erst ab zwei Gegnern" bekommt nur, wer die Mana-Schwelle der Feuernova ab Werk hat (50).
-	if def.key == "firenova" and stored.eleEnemies == nil then stored.eleEnemies = stored.minMana == 50 and 2 or 0 end
+	if def.key == "firenova" then
+		-- Only migrate the old paired defaults or an explicitly enabled exception.
+		if stored.novaOnBoss or (stored.simRevision == 2 and stored.bossEnemies == 3 and stored.eleEnemies == 2) then
+			stored.bossEnemies, stored.eleEnemies = 0, 0
+		end
+		if stored.novaOnBoss then stored.needEnemies = false end
+		stored.novaOnBoss = nil
+		stored.simRevision = 3
+		if stored.frontEnemies == nil then stored.frontEnemies = stored.behind == def.defaults.behind and 2 or 0 end
+	end
 	if def.key == "manatide" and stored.simRevision == nil then
 		if stored.specs == "restoration" then stored.specs = def.defaults.specs end
 		if stored.maxMana == 40 then stored.maxMana = def.defaults.maxMana end
@@ -7510,9 +7502,7 @@ local function printStatus(rest)
 				local boss = targetIsBoss()
 				msg(L["  Always against bosses: %s (target is a boss right now: %s)."], yesNo(true), boss == nil and L["unknown"] or yesNo(boss))
 			end
-			if settings.novaOnBoss and alert.key=="firenova" then
-				msg(ns.Studio.L("  Fire Nova also on a single boss.","  Feuernova auch bei einem einzelnen Boss."))
-			elseif (settings.bossEnemies or 0) > 0 then
+			if (settings.bossEnemies or 0) > 0 then
 				local boss = targetIsBoss()
 				msg(L["  Against a boss only from %d enemies (target is a boss right now: %s)."], settings.bossEnemies, boss == nil and L["unknown"] or yesNo(boss))
 			end

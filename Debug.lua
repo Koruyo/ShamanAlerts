@@ -177,3 +177,43 @@ ns.commands.debug = function(rest)
 	end
 	ns.msg(L["Diagnostics run for %d seconds. Fight as usual now (apply Flame Shock, wait until Earth Shock is ready). Then /reload."], DURATION)
 end
+
+-- Fire Nova only. No target, character, account or chat data.
+function ns.novaSnapshot()
+	local a = ns.alerts.firenova
+	if not a then return "Fire Nova: -" end
+	local I, c = ns.internals, a.current
+	local art = c and c.visuals and c.visuals[1]
+	local hint = c and c.hints and c.hints[1]
+	local function flag(v)
+		if isSecret(v) then return "?" end
+		if v == true then return "1" end
+		if v == false then return "0" end
+		return "?"
+	end
+	local function check(fn, ...)
+		if type(fn) ~= "function" then return "-" end
+		local ok, v = pcall(fn, ...)
+		if not ok then return "!" end
+		return flag(v)
+	end
+	local function visible(f)
+		if not f then return "-" end
+		return check(f.IsVisible,f) .. "/" .. try(f.GetEffectiveAlpha,f)
+	end
+	return table.concat({
+		"Fire Nova", "on="..check(ns.alertEnabled,a), "built="..flag(c~=nil),
+		"error="..flag(a.initError~=nil or a.runError~=nil),
+		"combat="..check(InCombatLockdown), "spec="..check(ns.specAllows,a),
+		"known="..check(I.spellKnown,a), "id="..try(I.readySpell,a),
+		"totem="..check(ns.Totems and ns.Totems.IsActive,1),
+		"mana="..check(ns.fireTotemAffordable), "usable="..check(I.spellUsable,a),
+		"rules="..check(I.conditionMet,a), "ready="..check(I.spellReady,a),
+		"hint="..visible(hint), "nova="..visible(art),
+		"storm="..check(ns.knownShowing,ns.alerts.stormstrike),
+	}, " ")
+end
+
+ns.commands.nova = function()
+	ns.msg(ns.novaSnapshot())
+end

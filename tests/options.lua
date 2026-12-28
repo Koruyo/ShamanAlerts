@@ -147,19 +147,14 @@ do
  local current=ns.state.moving
  local nova=ns.alerts.firenova
  ns.SelectAlert(nova,"home")
- assert(home.bossNova:IsShown())
- local was,schedule=nova.s.novaOnBoss,ns.scheduleBuild
- ns.scheduleBuild=function(a) assert(a==nova) end
- local getChecked=home.bossNova.GetChecked
- home.bossNova.GetChecked=function() return not nova.s.novaOnBoss end
- press(home.bossNova)
- assert(nova.s.novaOnBoss==not was)
- press(home.bossNova)
- home.bossNova.GetChecked=getChecked
- ns.scheduleBuild=schedule
- assert(nova.s.novaOnBoss==was)
+ query(home.search,"feuernova-totem")
+ assert(home.cards[1].key=="rules")
+ query(home.search,"color-picker")
+ assert(home.cards[1].key=="look")
+ query(home.search,"HÖHE")
+ assert(home.cards[1].key=="layout")
+ query(home.search,"")
  ns.SelectAlert(ns.alerts.maelstrom,"home")
- assert(not home.bossNova:IsShown())
  local saved=profiles.Export()
  assert(home:IsShown() and home.cards[1].key=="look")
  press(home.global);assert(home.cards[1].key=="totems")

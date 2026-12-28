@@ -1113,6 +1113,9 @@ local RAID_FX = {
 }
 -- END RAID_FX
 
+-- Proc food stacks with Well Fed and has no passive stats in the generated table.
+RAID_FX[12217] = { c = "chili", g = "chili", s = {}, b = 15852, n = "Dragonbreath Chili" }
+
 -- Gleichwertige Gegenstände: dieselbe Wirkung laut den Spieltabellen (Build 1.60.1), nur Essen und Elixiere.
 -- Zählt einer davon, kommt der billigste der Gruppe auf die Liste.
 local RAID_EQUAL = {
@@ -1377,6 +1380,7 @@ local RAID_USES = {
 -- Dauer der Buffs in Sekunden, wie in Classic. Was das Addon auf dem Charakter gesehen hat, geht vor
 -- (Supplies.NoteDuration), denn WoW Forever kann davon abweichen.
 local RAID_DURATIONS = {
+	[12217] = 600,
 	flask = 7200, food = 900, hitfood = 900, zanza = 3600, rum = 900, e = 3600,
 	[12451] = 1800, [12460] = 600, [12820] = 1200, [246948] = 1200, [5206] = 600, [9088] = 1800, [9155] = 1800,
 	[9264] = 1800, [6373] = 1800, [17708] = 1800, [21546] = 1800, [250343] = 1800,

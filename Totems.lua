@@ -754,7 +754,7 @@ function Totems.BuffTotemStanding()
 	return false
 end
 
-function Totems.IsActive(index)
+local function readActive(index)
 	if GetTotemDuration then
 		local ok, object = pcall(GetTotemDuration, index)
 		if not ok then return nil end
@@ -769,6 +769,20 @@ function Totems.IsActive(index)
 		return totalTime > 0
 	end
 	return nil
+end
+
+-- The rotation and alerts share one snapshot per update. Spell keys are numeric.
+local slotKeys = { "totem1", "totem2", "totem3", "totem4" }
+function Totems.IsActive(index)
+	local cache = ns.state and ns.state.readyCache
+	local key = slotKeys[index]
+	if not cache or not key then return readActive(index) end
+	local active = cache[key]
+	if active == "unknown" then return nil end
+	if active ~= nil then return active end
+	active = readActive(index)
+	cache[key] = active == nil and "unknown" or active
+	return active
 end
 
 function Totems.Update()

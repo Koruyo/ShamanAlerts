@@ -200,7 +200,7 @@ local function compact(snapshot)
 		if type(stored) == "table" then
 			for key, value in pairs(stored) do
 				-- Keep fields whose absence triggers legacy migrations on the next import.
-				local migrate = (def.key == "firenova" and (key == "bossEnemies" or key == "eleEnemies" or key == "frontEnemies" or key == "manaEnemies"))
+				local migrate = (def.key == "firenova" and (key == "simRevision" or key == "bossEnemies" or key == "eleEnemies" or key == "frontEnemies" or key == "manaEnemies"))
 					or (def.key == "sha_totemfire" and (key == "placeLike" or key == "splitRevision"))
 				if migrate or ALWAYS[key] or not sameValue(value, def.defaults[key]) then kept[key] = value end
 			end

@@ -3120,16 +3120,22 @@ end
 function view.buildHome(home)
  local tr=ns.Studio.L
  local function fold(s)
-  return s:lower():gsub("Ä","ä"):gsub("Ö","ö"):gsub("Ü","ü"):gsub("ä","ae"):gsub("ö","oe"):gsub("ü","ue"):gsub("ß","ss")
+  return s:lower():gsub("[%s%-_/]+"," "):gsub("Ä","ä"):gsub("Ö","ö"):gsub("Ü","ü"):gsub("ä","ae"):gsub("ö","oe"):gsub("ü","ue"):gsub("ß","ss")
+ end
+ local function matches(words,query)
+  for word in query:gmatch("%S+") do
+   if not words:find(word,1,true) then return false end
+  end
+  return true
  end
  local entries={
-  {"look",tr("Choose artwork","Bild auswählen"),tr("Icon, artwork, size, tint and animation","Symbol, Grafik, Größe, Farbe und Animation"),"texture textur bild grafik colour color opacity deckkraft transparenz blend leuchten neon groesse größe"},
-  {"layout",tr("Move and arrange","Verschieben und anordnen"),tr("Drag, mirror, rotate or arrange copies","Mit der Maus platzieren, spiegeln, drehen"),"position layout grid raster kopien anordnung bogen platzieren x y"},
+  {"look",tr("Choose artwork","Bild auswählen"),tr("Icon, artwork, size, tint and animation","Symbol, Grafik, Größe, Farbe und Animation"),"texture textur bild grafik colour color opacity deckkraft transparenz blend leuchten neon groesse größe farbpicker farbe faerbung color picker glow schatten shadow tint animation pulsieren"},
+  {"layout",tr("Move and arrange","Verschieben und anordnen"),tr("Drag, mirror, rotate or arrange copies","Mit der Maus platzieren, spiegeln, drehen"),"position layout grid raster kopien anordnung bogen platzieren x y verschieben skalieren ausrichten alignment breite hoehe width height spiegeln mirror abstand spacing snap"},
   {"effects",tr("Display effects","Anzeigeeffekte"),tr("Screen glow, timers and artwork","Randlicht, Restzeit und Bögen"),"effekte effects procs stil kopieren copy style soft arcs bögen timer rand"},
-  {"rules",tr("When to show","Wann anzeigen?"),tr("Combat, target and thresholds","Kampf, Ziel und Schwellenwerte"),"conditions bedingungen mana leben health target spec skillung stapel stacks schwelle"},
+  {"rules",tr("When to show","Wann anzeigen?"),tr("Combat, target and thresholds","Kampf, Ziel und Schwellenwerte"),"conditions bedingungen mana leben health target spec skillung stapel stacks schwelle reichweite range combat kampf gegner enemies zauberbereit"},
   {"sound",tr("Choose a sound","Ton auswählen"),tr("Listen to samples and change the sound","Sound anhören, ändern oder ausschalten"),"audio tonsignal stumm mute lautstärke"},
   {"aura",tr("Spell or buff","Zauber oder Buff"),tr("Choose the spell or aura to track","Überwachten Zauber oder Aura festlegen"),"spell id debuff auslöser trigger"},
-  {"order",tr("Set priority","Priorität festlegen"),tr("Decide which alert takes precedence","Welcher Alarm hat Vorrang?"),"rotation rangfolge reihenfolge priority"},
+  {"order",tr("Set priority","Priorität festlegen"),tr("Decide which alert takes precedence","Welcher Alarm hat Vorrang?"),"rotation rangfolge reihenfolge priority prioritaet vorrang"},
   {"advanced",tr("Advanced rules","Erweiterte Regeln"),tr("Combine triggers, layers and actions","Auslöser, Ebenen und Aktionen kombinieren"),"advanced erweitert regeln balken text bedingungen nachricht filter layers bar"},
  }
  local descriptions={
@@ -3148,17 +3154,6 @@ function view.buildHome(home)
  entries[#entries+1]={"gallery",tr("Compare styles","Grafikstile vergleichen"),tr("Preview artwork for multiple spells","Vorschau für mehrere Zauber"),"galerie grafikstile klassisch modern schlicht wow"}
  local cards={}
  local group,offset=1,0
- local keep=sink
- sink={list={},changed=function() end}
- home.bossNova=tip(addCheck(home,tr("Show Fire Nova and totem reminder on single bosses","Feuernova und Totemhinweis auch bei einem einzelnen Boss"),8,-460,
-  function() return selected.s.novaOnBoss end,
-  function(value)
-   if selected.key~="firenova" then return end
-   selected.s.novaOnBoss=value
-   changed()
-  end),tr("Ignore minimum enemy counts for a boss target. Mana, range and cooldown rules still apply. Other targets keep their usual limits.",
-   "Beim Bossziel entfällt die Mindestzahl an Gegnern. Mana, Reichweite und Abklingzeit gelten weiterhin. Bei normalen Gegnern bleibt die Mindestzahl erhalten."))
- sink=keep
  local search
  local function go(key)
   if not key then return end
@@ -3200,13 +3195,6 @@ function view.buildHome(home)
   local query=fold(search:GetText() or ""):match("^%s*(.-)%s*$")
   local find=query~=""
   local kind=selected.def.kind
-  local showBoss=selected.key=="firenova" and (group==1 or find)
-  if showBoss and find then
-   local words="boss bosse bossen bosses einzelner einzelnen single feuernova fire nova totem feuertotem totemhinweis reminder"
-   for word in query:gmatch("%S+") do if not words:find(word,1,true) then showBoss=false;break end end
-  end
-  home.bossNova:SetShown(showBoss);home.bossNova.label:SetShown(showBoss)
-  if showBoss then home.bossNova:Refresh() end
   if home.previous==selected and home.query==query and home.group==group and home.offset==offset and home.kind==kind and home.class==(ns.viewClass and ns.viewClass() or "SHAMAN") then return end
   home.previous,home.query,home.group,home.offset,home.kind,home.class=selected,query,group,offset,kind,(ns.viewClass and ns.viewClass() or "SHAMAN")
   local stack=kind=="stacks" or kind=="combo"
@@ -3221,9 +3209,6 @@ function view.buildHome(home)
    elseif e[1]=="rules" and stack then
     hint=tr("Set the number of stacks for a full alert","Stapelzahl für die volle Anzeige festlegen")
    end
-   if e[1]=="order" and selected.key=="firenova" then
-    hint=tr("Priority and minimum enemies on bosses","Priorität und Gegnerzahl bei Bossen")
-   end
    local match=(i<=8)==(group==1)
    if find then
     local words=fold(title.." "..hint.." "..e[4].." "..e[1])
@@ -3231,8 +3216,9 @@ function view.buildHome(home)
      words=words.." stacks stapel stack pulsieren reihenfolge fuellen fuellung volle voll letzter letztes letzte zaehler count glow pulse finish restzeit"
      if ns.Proc.stackCount(selected) then words=words.." symbol symbole pro icon icons bogen "..selected.def.maxStacks end
     end
-    match=true
-    for word in query:gmatch("%S+") do if not words:find(word,1,true) then match=false;break end end
+    if selected.key=="firenova" and e[1]=="rules" then words=words.." feuernova fire nova feuertotem totemhinweis reminder" end
+    if kind=="ready" and e[1]=="order" then words=words.." boss bosse bossen bosses gegnerzahl enemy count" end
+    match=matches(words,query)
    end
    if match then results[#results+1]={e[1],title,hint} end
   end
@@ -3243,7 +3229,7 @@ function view.buildHome(home)
    b:SetShown(e~=nil)
    if e then b.title:SetText(e[2]);b.desc:SetText(e[3]) end
   end
-  empty:SetShown(#results==0 and not showBoss)
+  empty:SetShown(#results==0)
   markChosen(own,not find and group==1);markChosen(global,not find and group==2)
   clear:SetShown(find);prev:SetShown(offset>0);following:SetShown(#results>offset+8)
   heading:SetText(find and (tr("Results in all settings","Treffer in allen Einstellungen").."  ·  "..#results)
@@ -4062,7 +4048,7 @@ local function createFrame()
 		function(value)
 			cur().totemHint = value
 			changed()
-		end, "ready"), L["While none of your fire totems stands, the alert shows the picture of a fire totem in place of its own: first place the totem, then cast. Meant for Fire Nova."] .. " " .. L["It only shows if your mana is enough for the totem, and only for a character who has placed a fire totem before."]), CHECK)
+		end, "ready"), L["While none of your fire totems stands, the alert shows the picture of a fire totem in place of its own: first place the totem, then cast. Meant for Fire Nova."] .. " " .. ns.Studio.L("Fire Nova can still be on cooldown when the reminder appears.", "Der Totemhinweis erscheint auch während der Abklingzeit von Feuernova.")), CHECK)
 	local enemiesCheck = tip(addCheck(rules, "", 0, 0,
 		function() return cur().needEnemies end,
 		function(value)

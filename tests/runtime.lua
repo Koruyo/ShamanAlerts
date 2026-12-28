@@ -234,6 +234,27 @@ do
 	bag={[12820]=2}
 	slot=ap()
 	assert(slot.state=="active" and slot.shown==12820 and slot.expires==tm+720)
+	local chili,food
+	local list=B.Slots("SHAMAN")
+	for _,entry in ipairs(list) do
+		if entry.has[12217] then assert(not chili);chili=entry end
+		if entry.cat=="food" or entry.cat=="hitfood" then food=entry end
+	end
+	assert(chili and food and chili~=food and S.RaidDuration(12217)==600)
+	bag[12217]=3
+	local effect
+	C_UnitAuras.GetAuraDataByIndex=function(_,i)
+		if i==1 then return {spellId=19705,name="Satt",icon=133943,expirationTime=tm+800} end
+		if i==2 then return effect end
+	end
+	B.Fill(list)
+	assert(food.state=="active" and chili.state=="missing" and chili.use==12217 and chili.count==3)
+	effect={spellId=15852,expirationTime=tm+520,duration=600}
+	B.Fill(list)
+	assert(chili.active==12217 and chili.expires==tm+520 and food.expires==tm+800)
+	effect={name="Drachenodemchili",expirationTime=tm+300}
+	B.Fill(list)
+	assert(chili.active==12217 and chili.expires==tm+300)
 	ns.currentSpec,C_UnitAuras.GetAuraDataByIndex=spec,get
 	S.itemCount,S.ShoppingManual=counts,manual
 end
