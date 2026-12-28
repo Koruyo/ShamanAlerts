@@ -5,6 +5,22 @@ C_Timer={After=function(_,fn) fn() end}
 local function click(b,key) b.scripts.OnClick(b,key or "LeftButton") end
 local m=assert(ns.alerts.maelstrom)
 local initial=ns.Profiles.Export()
+-- A preset saved by an older release has no in-memory return point.
+do
+ local a={def=m.def,key=m.key,s=S.Copy(m.s),stackRule={value=3}}
+ a.s.threshold,a.s.size,a.s.x=3,93,37
+ a.s.proc={mode=3,edge=2,start=2}
+ assert(P.stackIcons(a) and P.stackMode(a))
+ local reloaded={def=m.def,key=m.key,s=S.Copy(a.s),stackRule={value=5}}
+ assert(not P.previousPicture(reloaded) and P.stackMode(reloaded))
+ assert(P.picture(reloaded,m.def.defaults.texture))
+ assert(reloaded.s.layout==m.def.defaults.layout and reloaded.s.count==1)
+ assert(reloaded.stackRule.value==5 and reloaded.s.proc.edge==2)
+ assert(P.restorePicture(reloaded) and P.stackMode(reloaded))
+ assert(P.restorePicture(a) and a.s.x==37 and a.s.size==93 and a.stackRule.value==3)
+ assert(a.s.proc.mode==3 and a.s.proc.start==2 and a.s.proc.edge==2)
+ assert(ns.Profiles.Export()==initial)
+end
 local gallery=assert(P.welcome(true))
 assert(#gallery.all>=39)
 for i=1,gallery.pages do
@@ -78,15 +94,16 @@ local host=CreateFrame("Frame",nil,UIParent)
 local f=P.open(m,"display",function() end,host)
 assert(#f.samples>0)
 for i=1,6 do m.s.proc.mode=i;f.refresh() end
-click(f.arcButton);assert(f.picker~=P.arcPicker);click(f.picker.cells[5])
+assert(not f.arcButton and not f.icons)
+local picker=P.pickArc(host,m,m.s.texture,function(key) P.picture(m,key) end,host)
+click(picker.cells[5])
 assert(m.s.texture:match("^aura_5_"))
-click(f.copyLook);assert(f.page=="style")
-click(f.copyLook);assert(f.page=="display")
-assert(f==host.editor and not f.close:IsShown() and not f.picker:IsShown())
+assert(not f.copyLook and f.page=="display")
+assert(f==host.editor and not f.close:IsShown() and not picker:IsShown())
 f:Hide()
 for _,id in ipairs({"help","gear"}) do
  local separate=P.open(m,id)
- assert(separate~=f and not separate.copyLook:IsShown())
+ assert(separate~=f and not separate.graphics:IsShown())
  click(separate.close)
 end
 ns.state.class="SHAMAN"

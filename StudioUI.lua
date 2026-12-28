@@ -177,7 +177,7 @@ local function build()
 			tell(L("Removed. Undo restores the alert.","Gelöscht. Rückgängig stellt den Alarm wieder her."))
 		end
 	end
-	local pages={ L("Triggers","Auslöser"),L("Conditions","Bedingungen"),L("Display","Anzeige"),L("Position","Platzieren"),
+	local pages={ L("Triggers","Auslöser"),L("Reactions","Reaktionen"),L("Display","Anzeige"),L("Position","Platzieren"),
 		L("Filters","Filter"),L("Sound & chat","Ton & Chat"),"Test",L("Share","Teilen") }
 	local function switch(i)
 		if confirm then tell(dirty and L("Unsaved changes","Ungespeicherte Änderungen") or "") end
@@ -194,9 +194,9 @@ local function build()
 		L("When should this alert appear?","Wann soll der Alarm erscheinen?"),
 		L("Change color or sound when a rule matches.","Ändere Farbe oder Ton, wenn eine Regel zutrifft."),
 		L("Choose a picture, icon, bar or text. Combine them with + Layer.","Wähle Grafik, Symbol, Balken oder Text. Mit + Ebene kannst du sie kombinieren."),
-		L("Move the alert or group it with others.","Verschiebe den Alarm oder gruppiere ihn mit anderen."),
-		L("Limit the alert to certain zones, groups or equipment.","Beschränke den Alarm auf bestimmte Gebiete, Gruppen oder Ausrüstung."),
-		L("Choose sounds and messages.","Wähle Töne und Nachrichten."),
+		L("Move the whole alert or group alerts. Adjust individual layers in Display.","Verschiebe den ganzen Alarm oder verknüpfe Alarme. Einzelne Ebenen platzierst du unter Anzeige."),
+		L("Choose environment, zone, known spells or equipment.","Begrenze den Alarm auf Umgebung, Gebiet, erlernte Zauber oder Ausrüstung."),
+		L("Choose the default sound and optional chat message for this alert.","Wähle den normalen Ton und bei Bedarf eine Chatnachricht."),
 		L("Try different values without changing your rules.","Probiere Werte aus, ohne die Regeln zu ändern."),
 		L("Import or export one alert.","Importiere oder exportiere einen Alarm."),
 	}) do U.tip(tabs[i],help) end
@@ -413,7 +413,7 @@ local function build()
 		button(6,"",L("Remove","Entfernen"),function()
 			if #A.rules==1 then return end
 			for _,e in ipairs(A.effects) do
-				if e.trigger==rule then tell(L("Remove linked conditions first.","Zuerst verknüpfte Bedingungen entfernen."));return end
+				if e.trigger==rule then tell(L("Remove linked reactions first.","Entferne zuerst verknüpfte Reaktionen."));return end
 			end
 			for _,e in ipairs(A.effects) do if e.trigger>rule then e.trigger=e.trigger-1 end end
 			for _,item in ipairs(A.layers or {}) do
@@ -481,7 +481,7 @@ local function build()
 		end
 		if #A.rules>1 then pick(15,L("Display source","Datenquelle"),A,"source",list(#A.rules),describe) end
 		if r.join=="data" then
-			note:SetText(L("Value only supplies a condition or display without affecting visibility.","Nur Daten liefert Werte für Bedingungen und Anzeige. Die Sichtbarkeit bleibt unabhängig davon."))
+			note:SetText(L("Value only supplies a reaction or display without affecting visibility.","Nur Daten liefert Werte für Reaktionen und Anzeige. Die Sichtbarkeit bleibt unabhängig davon."))
 		elseif k=="item" or k=="cooldown" or k=="cdm" then
 			note:SetText(L("Remaining seconds. Use = 0 for ready or > 0 for cooling down.","Restzeit in Sekunden. Wähle = 0 für bereit oder > 0 für laufende Abklingzeit."))
 		elseif S.needsID[k] and r.id==0 then
@@ -499,17 +499,17 @@ local function build()
 
 	local function effectsPage()
 		local e=A.effects[effect]
-		button(5,L("Up to 12","Bis zu 12"),"+ "..L("Condition","Bedingung"),function()
+		button(5,L("Up to 12","Bis zu 12"),"+ "..L("Reaction","Reaktion"),function()
 			if #A.effects>=12 then return end
 			effect=#A.effects+1;A.effects[effect]=S.Effect();changed();refresh()
 		end)
-		note:SetText(L("The last matching condition controls style and sound.","Die letzte passende Bedingung bestimmt Darstellung und Ton."))
+		note:SetText(L("The last matching reaction controls style and sound.","Die letzte passende Reaktion bestimmt Darstellung und Ton."))
 		fields[5].button:SetEnabled(#A.effects<12)
 		if not e then
-			note:SetText(L("Optional. Add a condition to change style or sound when a value crosses a threshold.","Optional. Mit einer Bedingung ändert sich z. B. die Farbe bei fünf Stapeln."))
+			note:SetText(L("Optional. For example, turn the icon red at five stacks. Choose when it appears under Triggers.","Beispiel für eine Reaktion. Bei fünf Stapeln wird das Symbol rot. Wann es erscheint, legst du unter Auslöser fest."))
 			return
 		end
-		navigate(4,L("Condition","Bedingung").."  "..effect.." / "..#A.effects,effect,#A.effects,function(i) effect=i end,
+		navigate(4,L("Reaction","Reaktion").."  "..effect.." / "..#A.effects,effect,#A.effects,function(i) effect=i end,
 			function(i) local item=A.effects[i];return "#"..item.trigger.." "..title(A.rules[item.trigger].kind).." "..item.op.." "..item.value end)
 		button(6,"",L("Remove","Entfernen"),function()
 			table.remove(A.effects,effect);effect=math.max(1,effect-1);changed();refresh()
@@ -847,6 +847,7 @@ local function build()
 	art.look=U.button(art,L("Graphics","Grafik"),124,8,-12,function() openArt("look") end)
 	art.layout=U.button(art,L("Position","Platzieren"),124,140,-12,function() openArt("layout") end)
 	w.openEffects=function() openArt("effects") end
+	w.openGraphics=function() openArt("look") end
 	art.effects=U.button(art,L("Effects","Effekte"),130,272,-12,w.openEffects)
 	art.cancel=U.button(art,L("Cancel","Abbrechen"),131,447,-12,function() finishArt(false) end)
 	art.apply=U.button(art,L("Apply","Übernehmen"),150,586,-12,function() finishArt(true) end)
@@ -1168,7 +1169,7 @@ local function build()
 		sound(12,A)
 		if not meterStyle then entry(13,"Text",A,"text",180) end
 		if not meterStyle then button(14,L("Appearance","Aussehen"),L("Edit display","Anzeige anpassen"),function() switch(3) end) end
-		if #A.effects>0 then button(15,L("Conditions","Bedingungen"),L("Edit rules","Regeln bearbeiten"),function() switch(2) end) end
+		if #A.effects>0 then button(15,L("Reactions","Reaktionen"),L("Edit reactions","Reaktionen bearbeiten"),function() switch(2) end) end
 		note:SetText(L("Advanced rules stay active in Normal.","Erweiterte Regeln bleiben in Normal aktiv."))
 	end
 	local summary=text("",12,109,714)
@@ -1232,7 +1233,7 @@ local function build()
 		w.simple=simple
 		U.mark(w.mode,simple);U.mark(w.advanced,not simple)
 		summary:SetShown(simple)
-		summary:SetText((A.enabled and "|cff6ac7ff" or "|cff999999")..L("Advanced rules","Erweiterte Regeln").."   ·   "..#A.rules..L(" triggers"," Auslöser").."   ·   "..#A.effects..L(" conditions"," Bedingungen").."|r")
+		summary:SetText((A.enabled and "|cff6ac7ff" or "|cff999999")..L("Advanced rules","Erweiterte Regeln").."   ·   "..#A.rules..L(" triggers"," Auslöser").."   ·   "..#A.effects..L(" reactions"," Reaktionen").."|r")
 		w.undo:SetEnabled(#S.history>0)
 		w.redo:SetEnabled(#S.redo>0)
 		heading:SetWordWrap(false)

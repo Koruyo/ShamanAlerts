@@ -710,7 +710,7 @@ function P.welcome(manual)
 end
 local faq={
  {L("No proc in combat?","Kein Proc im Kampf?"),L("Use Status during the proc. A hidden count is normal when the client draws the bar. Check the native display, range, aura ID and enabled rules.","Beim Proc auf Status klicken. Die Zahl darf unbekannt sein, wenn das Spiel zeichnet. Prüfe native Anzeige, Reichweite, Aura-ID und aktive Regeln.")},
- {L("Stacks","Stapel"),L("Use Position > One icon per stack for an arc. For a single image, choose a fill direction. Maximum can replace the whole arc.","Unter Position ein Symbol pro Stapel wählen. Bei Einzelbildern die Füllrichtung einstellen. Das Maximum kann den Bogen ersetzen.")},
+ {L("Stacks","Stapel"),L("Use Graphics > One icon per stack for an arc. For a single image, choose a fill direction. Maximum can replace the whole arc.","Unter Grafik „Ein Symbol pro Stapel“ wählen. Bei Einzelbildern die Füllrichtung einstellen. Das Maximum kann den Bogen ersetzen.")},
  {L("Moving and rotating","Verschieben und drehen"),L("Drag to move. Wheel resizes. Shift + wheel rotates artwork. Choose Group for the whole layout.","Ziehen verschiebt. Mausrad skaliert. Umschalt + Mausrad dreht Grafiken. Gruppe bewegt alle Teile.")},
  {L("Trinkets and weapons","Schmuck und Waffen"),L("An item spell may differ from its buff. Verify the buff ID before adding it. Passive procs sometimes need the ID entered manually.","Der Gegenstandszauber kann vom Buff abweichen. Prüfe vor dem Anlegen die Buff-ID. Passive Procs erfordern manchmal eine manuelle ID.")},
  {L("Profiles","Profile"),L("Save your current profile before changing a whole class. Copy look leaves triggers, sounds and positions alone.","Vor Klassenänderungen das Profil speichern. Aussehen kopieren behält Auslöser, Ton und Position bei.")},
@@ -775,10 +775,88 @@ function P.stackCount(a)
  if not a.stackRule and ns.alerts[a.key]~=a then return end
  return n
 end
+-- Keep a return point per settings table. Preset changes must not overwrite
+-- it, and changing a different alert or closing the tab must not discard it.
+local previous=setmetatable({},{__mode="k"})
+local pictureKeys={"display","texture","iconSpell","icon","distance","spread","beforeArc"}
+for _,k in ipairs(P.arcFields) do pictureKeys[#pictureKeys+1]=k end
+local function remember(a)
+ local s=a.s
+ if previous[s] then return end
+ local p=s.proc or {}
+ local old={threshold=s.threshold,rule=a.stackRule and a.stackRule.value,mode=p.mode,last=p.last,start=p.start}
+ for _,k in ipairs(pictureKeys) do old[k]=copy(s[k]) end
+ previous[s]=old
+end
+function P.previousPicture(a) return previous[a.s]~=nil end
+function P.restorePicture(a,standard)
+ if locked() then return end
+ local s=a.s
+ local old=not standard and previous[s]
+ local source=old or a.def.defaults
+ if not source or (not old and not source.texture) then return end
+ if not old then
+  remember(a)
+  local saved=previous[s]
+  saved.standard=true
+  if saved.stacks and s.threshold==a.def.maxStacks then
+   s.threshold=saved.threshold
+   if a.stackRule then a.stackRule.value=saved.rule end
+  end
+ end
+ for _,k in ipairs(pictureKeys) do s[k]=copy(source[k]) end
+ if old then
+  previous[s]=nil
+  if old.style then
+   for _,k in ipairs(appearance) do s[k]=copy(old.style[k]) end
+  end
+  if old.stacks and s.threshold==a.def.maxStacks then
+   s.threshold=old.threshold
+   if a.stackRule then a.stackRule.value=old.rule end
+  end
+  if old.stacks or old.standard then
+   local p=copy(s.proc or {})
+   p.mode,p.last,p.start=old.mode,old.last,old.start
+   s.proc=next(p) and p or nil
+  end
+ else
+  s.copyOffsets={}
+  s.recolor=false
+  if s.proc then
+   local p=copy(s.proc)
+   p.last,p.mode,p.start=nil,nil,nil
+   s.proc=next(p) and p or nil
+  end
+ end
+ a.lastStacks=nil
+ return true
+end
+function P.stackMode(a)
+ local s=a.s
+ local n=P.stackCount(a)
+ return n and s.display=="icon" and s.perStack and s.count==n and s.layout=="top"
+end
+function P.picture(a,key)
+ if locked() then return end
+ local s=a.s
+ -- Older saved presets have no live return point. Drop their five-copy
+ -- layout before showing a single texture, keeping their configured trigger.
+ if P.stackMode(a) or previous[s] and previous[s].stacks then P.restorePicture(a) end
+ remember(a)
+ P.select(s,key)
+ return true
+end
 function P.stackIcons(a)
  local n=P.stackCount(a)
  if not n then return end
+ if locked() then return end
  local s=a.s
+ remember(a)
+ local old=previous[s]
+ if not old.stacks then
+  old.threshold,old.rule=s.threshold,a.stackRule and a.stackRule.value
+  old.stacks=true
+ end
  s.display,s.iconSpell,s.icon="icon","",false
  s.layout,s.count,s.threshold,s.perStack="top",n,n,true
  s.size,s.distance,s.spread,s.copyOffsets=36,140,20,{}
@@ -820,12 +898,11 @@ local function make(host)
  f.detail=text(f,24,102,642)
  f.sourceHint=text(f,24,142,642)
  f.message=text(f,24,542,642,"GameFontNormal")
- f.arcButton=button(f,L("Soft arcs","Weiche Bögen"),392,14,164,function() end)
+ f.graphics=button(f,L("Change graphic","Grafik ändern"),212,54,182,function()
+  if not locked() and f.host and f.host.openGraphics then f.host.openGraphics() end
+ end)
  f.close=button(f,L("Done","Fertig"),564,14,100,function() f:Hide() end)
  f.stackRow=P.makeStackRow(f)
- f.icons=button(f,L("One icon per stack","Ein Symbol pro Stapel"),268,54,222,function()
-  if not locked() and P.stackIcons(f.target) then f.save();f.refresh() end
- end)
  f.undo=button(f,L("Undo","Rückgängig"),500,54,164,function()
   if locked() or not f.previous then return end
   local a=f.target
@@ -834,16 +911,12 @@ local function make(host)
   f.extra=nil
   f.save(true);f.refresh()
  end)
- f.copyLook=button(f,"",24,54,234,function()
-  f.page=f.page=="display" and "style" or "display"
-  f.query:SetText("");f.query:ClearFocus();f.index=1;f.confirm=nil;f.refresh()
- end)
  if host then
   f.title:Hide();f.close:Hide()
   local function at(b,x,width)
    b:ClearAllPoints();b:SetPoint("TOPLEFT",f,"TOPLEFT",x,-54);b:SetWidth(width)
   end
-  at(f.copyLook,24,180);at(f.icons,212,182);at(f.arcButton,402,140);at(f.undo,550,116)
+  at(f.graphics,24,190);at(f.undo,550,116)
  end
  f.section=text(f,24,57,642,"GameFontNormal")
  for i=1,10 do f.counts[i]=f:CreateFontString(nil,"OVERLAY","GameFontNormal") end
@@ -885,10 +958,6 @@ local function display(f,a)
  else
   f.detail:SetText(f.target==ns.alerts[f.target.key] and L("Changes apply immediately to this alert.","Änderungen gelten sofort für diesen Alarm.") or L("Apply to keep these changes in your draft.","Mit Übernehmen bleiben die Änderungen im Entwurf."))
  end
- f.arcButton:Show()
- f.arcButton:SetScript("OnClick",function()
-  P.pickArc(f,a,s.texture,function(k) P.select(s,k);f.save();f.refresh() end)
- end)
  local y=stack and (multi and 268 or 218) or 154
  local num=0
  local function set(k,v)
@@ -1012,7 +1081,22 @@ local function listPage(f,a)
     local source=ns.visualSettings(other)
     local art=ns.TEXTURES[source.texture]
     add(other.def.title.."   ·   "..(source.display=="icon" and L("Icon","Symbol") or art and art.name or ""),function()
-     if P.transfer(source,a) then f.save();f.message:SetText(L("Look copied","Aussehen kopiert"))
+     if locked() then return end
+     local before=snapshot(a)
+     if P.transfer(source,a) then
+      local old=previous[a.s]
+      if not old then
+       local p=before.proc or {}
+       old={mode=p.mode,start=p.start,last=p.last}
+       for _,key in ipairs(pictureKeys) do old[key]=copy(before[key]) end
+       previous[a.s]=old
+      end
+      if not old.style then
+       old.style=before
+       for _,key in ipairs(pictureKeys) do old.style[key]=copy(old[key]) end
+      end
+      f.save()
+      f.message:SetText(L("Look copied","Aussehen kopiert"))
      else f.message:SetText(L("Different number of stacks","Andere Stapelzahl")) end
     end)
    end
@@ -1065,7 +1149,7 @@ function P.open(a,page,save,parent)
   end
   f=parent.editor or make(parent)
   parent.editor=f
-  if f:IsShown() and f.target==a and f.settings==a.s then return f end
+  if f:IsShown() and f.target==a and f.settings==a.s and f.page==(page or "display") then return f end
   if f.picker then f.picker:Hide() end
   f.settings=a.s
  else
@@ -1093,15 +1177,14 @@ function P.open(a,page,save,parent)
  function f.refresh()
   f.fields={}
   f.sourceHint:Hide()
-  f.arcButton:Hide();f.used=0;f.message:SetText("");f.detail:SetText("")
+  f.used=0;f.message:SetText("");f.detail:SetText("")
   for _,b in ipairs(f.rows) do b:Hide() end
   for _,sample in ipairs(f.samples) do sample.clip:Hide() end
   for _,t in ipairs(f.counts) do t:Hide() end
   f.stackRow:Hide()
-  f.icons:SetShown(f.page=="display" and P.stackCount(a)~=nil)
+  f.graphics:SetShown(editing and f.host and f.host.openGraphics~=nil or false)
+  f.graphics:SetText(f.page=="style" and L("Back to graphics","Zurück zur Grafik") or L("Change graphic","Grafik ändern"))
   f.undo:SetShown(editing);f.undo:SetEnabled(f.previous~=nil)
-  f.copyLook:SetShown(f.page=="display" or f.page=="style")
-  f.copyLook:SetText(f.page=="display" and L("Copy look…","Stil kopieren …") or L("Back to effects","Zurück zu Effekten"))
   f.section:SetText(f.page=="gear" and L("Create an equipment alert","Alarm für Ausrüstung erstellen") or f.page=="help" and L("Search help","Hilfe durchsuchen") or "")
   for _,w in ipairs({f.query,f.prev,f.next,f.action}) do w:SetShown(f.page~="display") end
   if f.page=="display" then display(f,a) else listPage(f,a) end
@@ -1192,14 +1275,14 @@ function P.comboAlpha(a,points,getAlpha)
  end
 end
 
-function P.pickArc(parent,a,current,save)
- local inline=parent.host~=nil
+function P.pickArc(parent,a,current,save,anchor)
+ local inline=anchor~=nil or parent.host~=nil
  local f=parent.picker
  if not f then
   if inline then
    f=CreateFrame("Frame",nil,parent)
    f:SetSize(742,500)
-   f:SetPoint("TOP",parent.host,"TOP")
+   f:SetPoint("TOP",anchor or parent.host,"TOP")
    f:EnableMouse(true)
    ns.skin.fill(f,"BACKGROUND",.035,.055,.08,1)
   else

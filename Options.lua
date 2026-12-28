@@ -1,10 +1,8 @@
 -- ShamanAlerts: Optionsfenster (/sha)
 --
--- Links steht die Liste aller Alarme, nach Gruppen geordnet, darunter die
--- übrigen Seiten: Totem-Leiste, Allgemein, Profile und Hilfe. Rechts gehört
--- alles zum gewählten Alarm: oben Name,
--- Beschreibung und der Schalter "Aktiv", darunter fünf Reiter (Grafik,
--- Anordnung, Bedingungen, Sound, Zauber & Aura). Solange die Alarm-Seite offen
+-- Links stehen Alarme und gemeinsame Einstellungen. Rechts folgen auf den
+-- Alarmkopf die Reiter Übersicht, Grafik, Effekte, Platzieren, Bedingungen,
+-- Vorrang, Ton und Zauber. Solange die Alarm-Seite offen
 -- ist, zeigt eine Vorschau die Grafik des gewählten Alarms an ihrer Position.
 -- Sie lässt sich mit der Maus verschieben. Änderungen wirken sofort auf die
 -- Vorschau, die echte Anzeige wird kurz danach neu aufgebaut.
@@ -1446,6 +1444,7 @@ local function hideZoom()
 end
 
 local function addTextureBrowser(parent, x, y)
+	local editor=view
 	local view
 	local searchY = y
 	y = y - 28
@@ -1516,7 +1515,7 @@ local function addTextureBrowser(parent, x, y)
 
 		thumb:SetScript("OnClick", function(self)
 			if not self.key then return end
-			ns.Proc.select(cur(),self.key)
+			ns.Proc.picture(editor.graphicTarget or selected,self.key)
 			ns.RefreshOptions()
 			changed()
 		end)
@@ -2398,6 +2397,8 @@ function tour.steps()
 	local tabTexts = {
 		home=ns.Studio.L("Search all settings here or choose what to change for this alert.","Suche hier in allen Einstellungen oder wähle aus, was du an diesem Alarm ändern möchtest."),
 		look = L["Graphics: the picture of the alert, its size, colour and opacity. Instead of a picture it can show the icon of the spell."],
+		effects=ns.Studio.L("Choose how stacks fill, when to glow and whether to show the remaining time.","Wähle die Füllrichtung, das Leuchten und die Anzeige der Restzeit."),
+		order=ns.Studio.L("Set spell priority and configure the rotation preview for all alerts.","Lege den Vorrang fest und richte die Rotationsvorschau für alle Alarme ein."),
 		layout = L["Layout: where the graphic stands around your character. While this window is open you can also drag the graphic with the mouse."],
 		rules = L["Conditions: when the alert may appear, for example only in combat, only with a target, below a health value or only in one specialization."],
 		sound = L["Sound: which sound the alert plays and when. You can also enter a sound file of your own."],
@@ -2448,8 +2449,8 @@ function tour.quickSteps()
 			text=tr("Click an alert on the left. Overview lets you search settings for this alert and the entire addon. Use + New alert to start a new one.",
 				"Wähle links einen Alarm. In der Übersicht findest du seine Einstellungen und die Suche für das ganze Addon. Mit „+ Neuer Alarm“ legst du einen Alarm an.")},
 		{title=tr("When to alert","Wann erscheint er?"),example="stacks",
-			text=tr("Choose When to show for the stack threshold. Under Stacks and effects, change how they appear. Try 1, 3 or 5 below.",
-				"Unter „Wann anzeigen?“ legst du die Stapelzahl fest. Unter „Stapel und Effekte“ änderst du die Darstellung. Teste unten 1, 3 oder 5.")},
+			text=tr("Choose When to show for the stack threshold. Choose icons in Graphics and the fill order in Effects. Try 1, 3 or 5 below.",
+				"Unter „Wann anzeigen?“ legst du die Stapelzahl fest. Unter „Grafik“ wählst du Symbole, unter „Effekte“ die Füllrichtung. Teste unten 1, 3 oder 5.")},
 		{title=tr("Choose a display","Anzeige auswählen"),example="style",
 			text=tr("Try the buttons below. Under Display, choose Icon for a cooldown ring. Use + Layer to combine an icon and a bar.",
 				"Probiere unten die Anzeigen aus. Den Cooldown-Kreis findest du unter Anzeige bei Symbol. Mit „+ Ebene“ kombinierst du Symbol und Balken.")},
@@ -3132,14 +3133,14 @@ function view.buildHome(home)
   return true
  end
  local entries={
-  {"look",tr("Choose artwork","Bild auswählen"),tr("Icon, artwork, size, tint and animation","Symbol, Grafik, Größe, Farbe und Animation"),"texture textur bild grafik colour color opacity deckkraft transparenz blend leuchten neon groesse größe farbpicker farbe faerbung color picker glow schatten shadow tint animation pulsieren"},
+  {"look",tr("Choose artwork","Bild auswählen"),tr("Picture, icons, arcs, size and color","Bild, Symbole, Bögen, Größe und Farbe"),"texture textur bild grafik colour color opacity deckkraft transparenz blend leuchten neon groesse größe farbpicker farbe faerbung color picker glow schatten shadow tint animation pulsieren"},
   {"layout",tr("Move and arrange","Verschieben und anordnen"),tr("Drag, mirror, rotate or arrange copies","Mit der Maus platzieren, spiegeln, drehen"),"position layout grid raster kopien anordnung bogen platzieren x y verschieben skalieren ausrichten alignment breite hoehe width height spiegeln mirror abstand spacing snap"},
-  {"effects",tr("Display effects","Anzeigeeffekte"),tr("Screen glow, timers and artwork","Randlicht, Restzeit und Bögen"),"effekte effects procs stil kopieren copy style soft arcs bögen timer rand"},
+  {"effects",tr("Display effects","Anzeigeeffekte"),tr("Screen glow, counters and timers","Randlicht, Zähler und Restzeit"),"effekte effects procs timer rand füllrichtung fuellrichtung"},
   {"rules",tr("When to show","Wann anzeigen?"),tr("Combat, target and thresholds","Kampf, Ziel und Schwellenwerte"),"conditions bedingungen mana leben health target spec skillung stapel stacks schwelle reichweite range combat kampf gegner enemies zauberbereit"},
   {"sound",tr("Choose a sound","Ton auswählen"),tr("Listen to samples and change the sound","Sound anhören, ändern oder ausschalten"),"audio tonsignal stumm mute lautstärke"},
   {"aura",tr("Spell or buff","Zauber oder Buff"),tr("Choose the spell or aura to track","Überwachten Zauber oder Aura festlegen"),"spell id debuff auslöser trigger"},
-  {"order",tr("Set priority","Priorität festlegen"),tr("Decide which alert takes precedence","Welcher Alarm hat Vorrang?"),"rotation rangfolge reihenfolge priority prioritaet vorrang"},
-  {"advanced",tr("Advanced rules","Erweiterte Regeln"),tr("Combine triggers, layers and actions","Auslöser, Ebenen und Aktionen kombinieren"),"advanced erweitert regeln balken text bedingungen nachricht filter layers bar"},
+  {"order",tr("Spell priority","Vorrang festlegen"),tr("Rotation, spell order and combat rules","Rotation, Zauberfolge und Kampfregeln"),"rotation rotationsvorschau rangfolge reihenfolge priority prioritaet vorrang talente talents gegnerzahl enemy count kampfdauer"},
+  {"advanced",tr("Advanced rules","Erweiterte Regeln"),tr("Combine triggers, layers and reactions","Auslöser, Ebenen und Reaktionen kombinieren"),"advanced erweitert regeln balken text reaktionen reactions nachricht filter layers bar"},
  }
  local descriptions={
   totems={tr("Spells and cooldowns","Zauber und Abklingzeiten"),"cooldown totem leiste"},
@@ -3271,9 +3272,11 @@ function view.buildHome(home)
   for i,e in ipairs(entries) do
    local title,hint=e[2],e[3]
 
-   if e[1]=="effects" and stack then
+   if e[1]=="look" and ns.Proc.stackCount(selected) then
+    hint=tr("Graphic, arcs or one icon per stack","Grafik, Bögen oder ein Symbol pro Stapel")
+   elseif e[1]=="effects" and stack then
     title=tr("Stacks and effects","Stapel und Effekte")
-    hint=ns.Proc.stackCount(selected) and tr("One icon per stack, fill order and glow","Ein Symbol pro Stapel, Reihenfolge und Leuchten")
+    hint=ns.Proc.stackCount(selected) and tr("Fill order, count and glow","Füllrichtung, Stapelzahl und Leuchten")
      or tr("Fill order, final stack, count and glow","Füllreihenfolge, letzter Stapel, Zahl und Leuchten")
    elseif e[1]=="rules" and stack then
     hint=tr("Set the number of stacks for a full alert","Stapelzahl für die volle Anzeige festlegen")
@@ -3283,7 +3286,10 @@ function view.buildHome(home)
     local words=fold(title.." "..hint.." "..e[4].." "..e[1].." "..(aliases[e[1]] or ""))
     if stack and e[1]=="effects" then
      words=words.." stacks stapel stack pulsieren reihenfolge fuellen fuellung volle voll letzter letztes letzte zaehler count glow pulse finish restzeit"
-     if ns.Proc.stackCount(selected) then words=words.." symbol symbole pro icon icons bogen "..selected.def.maxStacks end
+     end
+    if e[1]=="look" then
+     words=words.." weiche boegen bogen soft arcs standardgrafik vorherige grafik stil kopieren copy style look symbol icon"
+     if ns.Proc.stackCount(selected) then words=words.." symbol symbole pro icon icons stapel stack "..selected.def.maxStacks end
     end
     if selected.key=="firenova" and e[1]=="rules" then words=words.." feuernova fire nova feuertotem totemhinweis reminder" end
     if kind=="ready" and e[1]=="order" then words=words.." boss bosse bossen bosses gegnerzahl enemy count" end
@@ -3344,6 +3350,78 @@ local function describe(alert)
 	return sentence or KIND_DESCRIPTIONS[kind] or ""
 end
 
+function view.switchPicture(mode)
+	local a=view.graphicTarget or selected
+	if mode==a.s.display then return end
+	ns.Proc.picture(a,mode=="icon" and "icon" or a.s.texture)
+end
+function view.buildPictureChoices(look,effects)
+	local tr,P=ns.Studio.L,ns.Proc
+	local function target() return view.graphicTarget or selected end
+	local function update()
+		changed()
+		ns.RefreshOptions(true)
+	end
+	function effects.openGraphics()
+		if view.graphicTarget then ns.Studio.window.openGraphics()
+		else activeTab="look";ns.RefreshOptions(true) end
+	end
+	addHeader(look,tr("Graphic presets","Grafikvorlagen"),0,-384,292)
+	view.arcs=tip(addButton(look,tr("Soft arcs","Weiche Bögen"),120,0,-410,function()
+		local a=target()
+		local picker=P.pickArc(look,a,a.s.texture,function(key)
+			if a==target() and P.picture(a,key) then update() end
+		end,look)
+		picker.target=a
+	end),tr("Choose a shape and color. Previous graphic restores your layout.","Form und Farbe auswählen. „Vorherige Grafik“ stellt deine Anordnung wieder her."))
+	local icons=tip(addButton(look,"",166,126,-410,function()
+		local a=target()
+		if P.stackMode(a) then
+			if P.restorePicture(a) then update() end
+		elseif P.stackIcons(a) then update() end
+	end),"")
+	view.stackIcons=icons
+	view.previousPicture=tip(addButton(look,tr("Previous graphic","Vorherige Grafik"),144,0,-440,function()
+		if P.previousPicture(target()) and P.restorePicture(target()) then update() end
+	end),tr("Restore the picture and layout from before your first selection in this session or draft.","Stellt Bild und Anordnung vor der ersten Auswahl in dieser Sitzung oder diesem Entwurf wieder her."))
+	view.defaultPicture=tip(addButton(look,tr("Default graphic","Standardgrafik"),142,150,-440,function()
+		if P.restorePicture(target(),true) then update() end
+	end),tr("Restore the original graphic and layout. Sound and trigger rules stay unchanged.","Stellt die ursprüngliche Grafik und Anordnung wieder her. Ton und Auslöser bleiben erhalten."))
+	view.copyGraphic=tip(addButton(look,tr("Copy look from another alert…","Stil von anderem Alarm kopieren …"),292,0,-470,function()
+		local host=look.styles
+		if not host then
+			host=CreateFrame("Frame",nil,look)
+			look.styles=host
+			host:SetAllPoints(look)
+			host:EnableMouse(true)
+			skin.fill(host,"BACKGROUND",.035,.055,.08,1)
+			host.openGraphics=function() host:Hide() end
+			host:SetScript("OnHide",function() if host.editor then host.editor:Hide() end end)
+		end
+		if P.open(target(),"style",changed,host) then host:Show() end
+	end),tr("Copy artwork and colors. Position and triggers stay unchanged.","Übernimmt Grafik und Farben. Position und Auslöser bleiben unverändert."))
+	local function refresh()
+		local a=target()
+		local n=P.stackCount(a)
+		if look.styles and look.styles.editor and look.styles.editor.target~=a then look.styles:Hide() end
+		local s=a.s
+		icons:SetShown(n~=nil)
+		local active=P.stackMode(a)
+		icons:SetText(active and tr("Back to graphic","Zurück zur Grafik") or tr("One icon per stack","Ein Symbol pro Stapel"))
+		icons.tipBody=active and tr("Restore the previous graphic, or the default if no earlier selection is available.","Stellt die vorherige Grafik wieder her. Fehlt sie, wird die Standardgrafik verwendet.")
+			or tr("Places spell icons in an arc. Change the fill order under Effects.","Ordnet Zaubersymbole im Bogen an. Die Füllrichtung wählst du unter Effekte.")
+		markChosen(view.arcs,s.display=="texture" and ns.TEXTURES[s.texture] and ns.TEXTURES[s.texture].arc)
+		view.previousPicture:SetEnabled(P.previousPicture(a))
+		view.defaultPicture:SetShown(a.def.defaults and a.def.defaults.texture~=nil or false)
+		if look.picker and look.picker.target~=a then look.picker:Hide() end
+	end
+	widgets[#widgets+1]={Refresh=refresh}
+	look:SetScript("OnHide",function()
+		if look.picker then look.picker:Hide() end
+		if look.styles then look.styles:Hide() end
+	end)
+end
+
 function view.showRowTip(self)
 	if not GameTooltip then return end
 	if not self.alert then hideTooltip() return end
@@ -3355,7 +3433,7 @@ function view.showRowTip(self)
 		if detail and detail~="" then GameTooltip:AddLine(detail,.8,.9,1,true) end
 	else
 		local a=self.alert.s
-		GameTooltip:AddLine(ns.Studio.L("Advanced","Erweitert").."   ·   "..#a.rules.." "..ns.Studio.L("triggers","Auslöser").."   ·   "..#a.effects.." "..ns.Studio.L("conditions","Bedingungen")..(a.group~="" and ("   ·   "..a.group) or ""),.4,.8,1,true)
+		GameTooltip:AddLine(ns.Studio.L("Advanced","Erweitert").."   ·   "..#a.rules.." "..ns.Studio.L("triggers","Auslöser").."   ·   "..#a.effects.." "..ns.Studio.L("reactions","Reaktionen")..(a.group~="" and ("   ·   "..a.group) or ""),.4,.8,1,true)
 	end
 	GameTooltip:AddLine(L["Right-click: switch on or off."], 0.6, 0.6, 0.6, true)
 	GameTooltip:Show()
@@ -3612,7 +3690,7 @@ local function createFrame()
 	view.buildHome(tabFrames.home)
 	for _,button in ipairs(view.tabs) do
 		local info=tabFrames.home.hints[button.tabKey]
-		if info then tip(button,info[3],info[2]) end
+		if info then tip(button,info[3],button:GetText()) end
 	end
 	for _,row in ipairs(view.pageRows) do
 		local info=tabFrames.home.hints[row.page]
@@ -3681,8 +3759,9 @@ local function createFrame()
 	end
 	widgets[#widgets+1]=view.effects
 
+	view.buildPictureChoices(look,effects)
 	local displayButton = tip(addButton(look, "", 292, 0, -172, function()
-		cur().display = cur().display == "icon" and "texture" or "icon"
+		view.switchPicture(cur().display == "icon" and "texture" or "icon")
 		ns.RefreshOptions(true)
 		changed()
 	end), L["Switches between a painted picture and the icon of the spell as it appears on the action bars."])
@@ -3694,7 +3773,7 @@ local function createFrame()
 	addDropdown(displayButton, function() return { { "texture", L["Texture"] }, { "icon", L["Spell icon"] } } end,
 		function() return cur().display == "icon" and "icon" or "texture" end,
 		function(key)
-			cur().display = key
+			view.switchPicture(key)
 			ns.RefreshOptions(true)
 			changed()
 		end)
@@ -3724,7 +3803,7 @@ local function createFrame()
 	end))
 	local pathBox = inTextureGroup(addEditBox(look, 284, 0, -284, function(_, text)
 		if text == "" then return end
-		cur().texture = ns.TEXTURES[text:lower()] and text:lower() or text
+		ns.Proc.picture(view.graphicTarget or selected,ns.TEXTURES[text:lower()] and text:lower() or text)
 		ns.RefreshOptions(true)
 		changed()
 	end))
@@ -3872,25 +3951,8 @@ local function createFrame()
 		reset.Refresh=function() reset:SetEnabled(next(cur().copyOffsets or {})~=nil) end
 		view.resetCopies=reset
 		widgets[#widgets+1]=reset
-		local function stackCount()
-			return ns.Proc.stackCount(view.graphicTarget or selected)
-		end
-		local stacks=addButton(place,tr("One icon per stack","Ein Symbol pro Stapel"),267,left,-161,function()
-			if ns.Proc.stackIcons(view.graphicTarget or selected) then changed();ns.RefreshOptions() end
-		end)
-		stacks.visibleIf=function() return stackCount()~=nil end
-		stacks.Refresh=function()
-			local s=cur()
-			local n=stackCount()
-			markChosen(stacks,s.display=="icon" and s.layout=="top" and s.count==n and s.perStack and s.threshold==n)
-			stacks.tipBody=tr("Adds one spell icon per stack on an arc above you. Full at %d stacks. Resets individual offsets and sizes.",
-				"Pro Stapel erscheint ein Zaubersymbol im Bogen über dir. Voll bei %d Stapeln. Setzt einzelne Abstände und Größen zurück."):format(n)
-		end
-		tip(stacks,"")
-		view.presets.stacks=stacks
-		widgets[#widgets+1]=stacks
 		local hint=addText(place,tr("Choose a layout, then drag the pictures on screen. Scroll to resize.","Vorlage wählen, dann Bilder im Spiel ziehen. Das Mausrad ändert die Größe."),skin.font("GameFontDisableSmall"),left,-161,270)
-		hint.visibleIf=function() return not stackCount() end
+
 		widgets[#widgets+1]=hint
 	end
 	local function setLayout(key)
@@ -4062,7 +4124,7 @@ local function createFrame()
 	local rota = { tab = tabFrames.order }
 	rota.left = newFlow(rota.tab, 0, 356)
 	rota.right = newFlow(rota.tab, 390, 356)
-	rota.left:section(L["Priority"])
+	rota.left:section(ns.Studio.L("Priority of this alert","Vorrang dieses Alarms"))
 	rota.right:section(L["Other spells and the fight"])
 	view.flows = { left, right, rota.left, rota.right }
 
@@ -4315,7 +4377,7 @@ local function createFrame()
 	end
 
 	-- Rechts: Zeitpunkt, Schwellen und Vorrang -----------------------------------
-	right:section(L["Timing and priority"])
+	right:section(ns.Studio.L("Timing and thresholds","Zeitpunkt und Schwellenwerte"))
 	local paired = {} -- Regler, die zu zweit in einer Zeile stehen ("ab" links, "bis" rechts)
 	paired.Lead = tip(addSlider(rules, "Lead", L["Show earlier"], 0, 0, 0, 3, 0.1,
 		function(value) return value == 0 and L["(off)"] or (("%.1f s"):format(value):gsub("%.", L["."])) end,
@@ -4484,7 +4546,7 @@ local function createFrame()
 		end
 		return list
 	end
-	local yieldButton = tip(addButton(rules, "", 340, 0, 0, function()
+	local yieldButton = tip(addButton(rota.tab, "", 340, 0, 0, function()
 		local list = yieldChoices()
 		local index = 1
 		for position, key in ipairs(list) do
@@ -4517,8 +4579,8 @@ local function createFrame()
 		ns.afterChange(selected)
 		ns.RefreshOptions()
 	end)
-	right:add(yieldButton, 28, 0, 4)
-	right:add(tip(addCheck(rules, L["Priority while the target casts"], 0, 0,
+	rota.left:add(yieldButton, 28, 0, 4)
+	rota.left:add(tip(addCheck(rota.tab, L["Priority while the target casts"], 0, 0,
 		function() return cur().castFirst end,
 		function(value)
 			cur().castFirst = value
@@ -4612,6 +4674,7 @@ local function createFrame()
 		L["While an alert further up in the order shows something, this one is not hidden but shown this faintly, so you already see which spell comes next. 0 hides it completely. The value applies to all alerts."])
 	behindSlider.visibleIf = function() return ordered() and #keyList("behind") > 0 end
 	rota.left:add(behindSlider, SLIDER, 4, RISE)
+	rota.left:section(ns.Studio.L("Rotation preview for all alerts","Rotationsvorschau für alle Alarme"))
 	do
 		local help = L["In combat with a hostile target, show up to three current choices in priority order. Gold marks the first. Rechecks after each action. Hidden procs and future resources cannot be predicted."]
 		-- Globale Regler: keinen Neuaufbau des gewählten Alarms auslösen.

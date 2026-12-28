@@ -116,7 +116,7 @@ German and English were written by the author. The other languages were translat
 
 ## Finding settings
 
-Select an alert and open **Overview**. Search across the alert and addon settings or select **Addon and bars** for shared options. For Maelstrom Weapon, use **When to show** to set the threshold and **Stacks and effects** for the fill order, glow, count and timer. Choose **One icon per stack** directly in the stack preview. **Undo** restores your last change in the **Effects** tab. In Advanced, open **Graphics → Effects** and apply your changes to the draft before saving. Adjust placement under **Position**.
+Select an alert and open **Overview**. Search across the alert and addon settings or select **Addon and bars** for shared options. For Maelstrom Weapon, use **When to show** to set the threshold and **Stacks and effects** for the fill order, glow, count and timer. Choose **Graphics → One icon per stack** for an arc of icons. Click **Back to graphic** to leave that preset. **Previous graphic** restores the look from before your first selection in the current session or draft. **Default graphic** restores the built-in artwork and layout. **Undo** restores your last change in the **Effects** tab. In Advanced, open **Graphics → Effects** and apply your changes to the draft before saving. Adjust placement under **Position**.
 
 ## Choosing artwork
 
@@ -136,7 +136,7 @@ Use the top-right **Normal** and **Advanced** buttons to switch editors. In Adva
 
 In both editors, **None** keeps the original picture colors. Pick a swatch or click **+** for a custom color. The tint preserves shading, including on multicolored pictures. For artwork, **Auto** keeps the original blend setting, **Normal** preserves dark details, and **Additive** makes the picture glow against the game world. A star beside **Advanced** marks a pending draft for this alert.
 
-For Maelstrom Weapon, choose **Position → Quick layouts → One icon per stack**. Each stack adds a spell icon to the arc above your character, up to five. In Advanced, open **Graphics → Position**, then apply and save.
+For Maelstrom Weapon, choose **Graphics → One icon per stack**. Each stack adds a spell icon to the arc above your character, up to five. In Advanced, open **Graphics**, choose the preset, then apply and save.
 
 In **Stacks and effects → Fill order**, select Original, Left to right, Right to left, Outside in or Center out. Vertical layouts automatically use Top to bottom and Bottom to top. The numbers show when each piece appears. Use **Final stack** to make the last piece glow or pulse. For five copies, turn on **One more copy per stack**. For one picture made of five parts, place it once and let the parts fill. Original order and no highlight are the defaults.
 
@@ -150,10 +150,10 @@ Under **Display**, select **Icon** and enable **Cooldown ring**, or choose **Bar
 
 1. Choose a template or start with a blank alert. The templates include low health, interrupts and a trinket. Shamans also have Maelstrom, Maelstrom spell selection and Fire Nova. A star indicates a template for the active specialization.
 2. On **Triggers**, choose the type, unit, operator and threshold. Drop a spell or item onto its ID field. Positive and negative checks use 1 and 0. Cooldowns use seconds. Use `= 0` for an item that is ready and `> 0` for a running timer. For buffs use the actual aura ID. A missing aura has zero remaining time. To test only an existing aura nearing expiry, also require it to be present.
-3. Add up to twelve triggers. AND binds more tightly than OR. **Value only** provides data to a condition or display without affecting visibility. **Display source** chooses which trigger supplies the icon and text. Unreadable values stay unknown.
-4. **Conditions** change color, size, spell icon, animation or sound. The last matching condition wins. The display can be an icon, a bar, a ring, text or artwork. Text supports `{name}`, `{value}`, `{time}`, `{stacks}`, `{unit}`, `{id}` and `{percent}`.
-5. Drag the preview on **Layout**. Alerts of the same class and group share position, layout, gap and scale. Row and column close gaps automatically. **Highest priority** shows one alert. Ties use list order.
-6. **Load** limits the alert to a specialization, environment, exact zone, learned spell or equipped item. **Sound & chat** controls sound and local notifications. Group chat must be authorized explicitly for one saved alert. It is limited to once a minute outside combat. Saving another alert, reloading or loading a profile clears authorization.
+3. Add up to twelve triggers. AND binds more tightly than OR. **Value only** provides data to a reaction or display without affecting visibility. **Display source** chooses which trigger supplies the icon and text. Unreadable values stay unknown.
+4. **Reactions** change color, size, spell icon, animation or sound. The last matching reaction wins. The display can be an icon, a bar, a ring, text or artwork. Text supports `{name}`, `{value}`, `{time}`, `{stacks}`, `{unit}`, `{id}` and `{percent}`.
+5. Drag the preview on **Position**. Alerts of the same class and group share position, layout, gap and scale. Row and column close gaps automatically. **Highest priority** shows one alert. Ties use list order.
+6. Use **Filters** to limit the alert by environment, exact zone, learned spell or equipped item. Set the specialization at the top of the editor. **Sound & chat** controls sound and local notifications. Group chat must be authorized explicitly for one saved alert. It is limited to once a minute outside combat. Saving another alert, reloading or loading a profile clears authorization.
 7. Test with sliders before enabling and saving. Test values never run actions. The live line shows load restrictions, the first failed comparison, possible conflicts and average evaluation time for active rules when profiling is available. You can undo or redo up to 15 advanced edits per session. Loading a profile clears this history.
 8. Use a full profile to preserve all native settings and class-specific triggers. **Share** exports one independent alert as `AL1:` text. Imports open as disabled drafts without chat or group membership. Full profiles include up to 80 advanced alerts. Older profiles without advanced settings leave existing advanced alerts alone.
 

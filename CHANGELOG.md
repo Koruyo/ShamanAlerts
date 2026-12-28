@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.88.1
+- Find soft arcs, one icon per stack and Copy look under Graphics. Use Effects for fill order, glow, counters and timers.
+- Click Back to graphic to leave the stack icon preset. Previous graphic restores the earlier layout in the current session or draft. Default graphic restores the built-in artwork and layout.
+- Grouped spell priority controls under Priority. In Advanced, Reactions now describes changes to color, size or sound. Updated search, tooltips and help in both editors.
+
 ## 2.88.0
 - Larger text, clearer spacing and a wider alert list. Search now finds more settings, including class buff requests and blessing priorities.
 - Added contextual help in both editors and a clickable stack preview in Overview. Compare the last two stacks without changing your alert.

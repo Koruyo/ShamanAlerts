@@ -742,8 +742,8 @@ assert(ns.commands.advanced==ns.commands.erweitert)
 do
 	if ns.setEditClass then ns.setEditClass("SHAMAN") end
 	local m=assert(ns.alerts.maelstrom)
-	ns.SelectAlert(m,"layout")
-	local preset=assert(view.presets.stacks)
+	ns.SelectAlert(m,"look")
+	local preset=assert(view.stackIcons)
 	assert(preset:IsShown())
 	local s=m.s
 	s.x,s.y,s.threshold,s.perStack=11,-12,3,false
@@ -827,16 +827,19 @@ do
 	click(view.tabs[1])
 	local studio=S.Open(S.Extend(m,"SHAMAN"))
 	studio.switch(3)
-	click(studio.graphics);click(studio.art.layout)
+	click(studio.graphics)
 	assert(preset:IsShown())
 	click(preset);click(studio.art.effects)
 	local inline=view.tabFrames.effects.editor
-	click(inline.arcButton);click(inline.picker.cells[2])
+	click(inline.graphics)
+	click(view.previousPicture)
+	assert(view.graphicTarget.stackRule.value==3 and view.graphicTarget.s.x==11)
+	click(view.arcs);click(view.tabFrames.look.picker.cells[2])
 	assert(view.graphicTarget.s.texture:match("^aura_2_"))
 	click(studio.art.cancel)
 	assert(not inline:IsShown() and equal(s,saved))
 	assert(studio.draft.rules[1].value==3 and not studio.draft.graphics)
-	click(studio.graphics);click(studio.art.layout)
+	click(studio.graphics)
 	click(preset);click(studio.art.effects)
 	assert(view.tabFrames.effects.editor.target==view.graphicTarget)
 	advance(row.order);advance(row.order);advance(row.order);advance(row.finish)
