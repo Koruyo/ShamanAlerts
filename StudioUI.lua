@@ -29,6 +29,38 @@ local function list(n)
 	for i=1,n do l[i]=i end
 	return l
 end
+-- These controls are shared by every page. Resolve help by property, never by slot.
+local hints={
+ name=L("This is the name shown in the alert list.","Unter diesem Namen findest du den Alarm links in der Liste."),
+ spec=L("Choose All specializations to use the alert with every build.","Mit „Alle Skillungen“ gilt der Alarm für jede Talentverteilung."),
+ enabled=L("Save to activate or pause this alert without deleting it.","Mit Speichern aktivierst oder pausierst du den Alarm. Die Einstellungen bleiben erhalten."),
+ kind=L("Choose what to check. For example, Stacks counts applications of a buff.","Was soll geprüft werden? „Stapel“ zählt zum Beispiel die Aufladungen eines Buffs."),
+ unit=L("Player checks your character. Target checks your current target.","„Spieler“ prüft deinen Charakter, „Ziel“ dein aktuelles Ziel."),
+ mine=L("Only count auras applied by your character.","Nur Buffs und Debuffs zählen, die du selbst gewirkt hast."),
+ op=L("At least includes the threshold. More than starts above it.","„Mindestens 5“ zählt ab 5. „Mehr als 5“ zählt erst ab 6."),
+ join=L("AND requires both. OR accepts either. Value only feeds the display without changing visibility.","UND verlangt beide Regeln. Bei ODER reicht eine. „Nur Daten“ liefert einen Wert für die Anzeige."),
+ source=L("Choose which trigger supplies the number or timer.","Wähle den Auslöser, dessen Wert oder Restzeit angezeigt wird."),
+ seconds=L("How long the event counts after it happens, in seconds.","So lange bleibt das Ereignis nach dem Auslösen gültig, in Sekunden."),
+ group=L("Use the same name to arrange several alerts together. Leave blank for independent placement.","Gleiche Gruppennamen verbinden Alarme. Lass das Feld für eine unabhängige Position leer."),
+ priority=L("Higher numbers come first in the group. For example, 20 comes before 10.","Höhere Zahlen haben in der Gruppe Vorrang. 20 kommt vor 10."),
+ zone=L("Enter the zone name exactly as it appears in the game. Leave blank for all zones.","Gib den Gebietsnamen genau wie im Spiel ein. Leer gilt für alle Gebiete."),
+ talent=L("Enter a known spell ID or 0 to ignore this filter.","Gib die ID eines erlernten Zaubers ein. 0 schaltet den Filter aus."),
+ gear=L("Enter an equipped item ID. Set to 0 to ignore equipment.","Gib die ID eines angelegten Gegenstands ein. 0 ignoriert die Ausrüstung."),
+ chat=L("A message needs separate permission for this session. It cannot be sent in combat.","Du musst den Chat für diese Sitzung extra freigeben. Im Kampf wird nichts gesendet."),
+ text=L("Example: insert {stacks} to show the current stack count.","Beispiel für einen Zähler. Mit {stacks} zeigst du die aktuelle Stapelzahl an."),
+ maximum=L("Set this to 5 to fill a bar at five stacks.","Mit dem Wert 5 ist der Balken bei fünf Stapeln voll."),
+}
+local function fieldHelp(f,label,key,obj)
+	local help=hints[key]
+	if key=="id" and obj and S.needsID[obj.kind] then
+		help=L("Enter the ID or drag the spell or item here.","Gib die ID ein oder ziehe den Zauber oder Gegenstand hierher.")
+	elseif key=="value" and obj and obj.kind=="stacks" then
+		help=L("Try At least 1 for every stack, or At least 5 for full Maelstrom.","„Mindestens 1“ zeigt jeden Stapel. „Mindestens 5“ zeigt nur den vollen Mahlstrom.")
+	end
+	for _,control in ipairs({f.edit,f.choice,f.button}) do
+		control.tipBody,control.tipTitle=help,label
+	end
+end
 local function build()
 	local w=U.window(addon.."Studio")
 	S.window=w
@@ -154,7 +186,8 @@ local function build()
 		refresh()
 	end
 	for i,label in ipairs(pages) do
-		tabs[i]=btn(label,2+(i-1)*93,105,90,function() switch(i) end)
+		tabs[i]=btn(label,2+(i-1)*93,103,90,function() switch(i) end)
+		tabs[i]:SetHeight(26)
 	end
 	w.advanced=btn(L("Advanced","Erweitert"),624,8,116,function() if simple then switch(page) end end)
 	for i,help in ipairs({
@@ -232,6 +265,11 @@ local function build()
 			tell(L("Saved","Gespeichert").." · "..A.name)
 		else tell(L("Check fields or limit (80).","Felder oder Limit (80) prüfen.")) end
 	end)
+	U.tip(w.save,L("Apply this draft to the active profile.","Übernimmt diesen Entwurf ins aktive Profil."))
+	U.tip(w.copy,L("Creates a disabled copy without a chat message.","Erstellt eine ausgeschaltete Kopie ohne Chatnachricht."))
+	U.tip(w.revert,L("Return to the saved settings. Unsaved changes will be lost.","Lädt die gespeicherten Einstellungen und verwirft den Entwurf."))
+	U.tip(w.undo,L("Undo the last saved change to advanced alerts.","Macht die letzte gespeicherte Änderung an erweiterten Alarmen rückgängig."))
+	U.tip(w.redo,L("Restore the change you just undid.","Stellt die rückgängig gemachte Änderung wieder her."))
 	-- Fields are created lazily, after the page refresh has cleared existing ones.
 	-- Start new fields in the same state so only the requested control appears.
 	local function clearField(f)
@@ -241,7 +279,7 @@ local function build()
 		f.edit:ClearFocus()
 		f.edit:Hide();f.label:Hide();f.button:Hide();f.slider:Hide();f.choice:Hide()
 	end
-	local function field(n,label)
+	local function field(n,label,key,obj)
 		local f=fields[n]
 		if not f then
 			local x,y=12+((n-1)%3)*244, n<=3 and 51 or 151+math.floor((n-4)/3)*64
@@ -290,15 +328,20 @@ local function build()
 				local t=f.slider[suffix] or _G[addon.."StudioTest"..n..suffix]
 				if t and type(t)=="table" then t:SetText("") end
 			end
+			for _,control in ipairs({f.edit,f.choice,f.button}) do U.tip(control,"","") end
+			f.edit:SetHeight(25)
+			f.button:SetHeight(26)
+			f.choice:SetHeight(26)
 			clearField(f)
 		end
+		fieldHelp(f,label,key,obj)
 		f.label:SetText(label)
-		f.label:SetTextColor(.7,.82,.95)
+		f.label:SetTextColor(.82,.9,1)
 		f.label:Show()
 		return f
 	end
 	local function entry(n,label,obj,key,maxLen)
-		local f=field(n,label)
+		local f=field(n,label,key,obj)
 		local num=type(obj[key])=="number"
 		f.acceptID = key=="id" or key=="icon" or key=="talent" or key=="gear"
 		local limit=f.acceptID and 512 or maxLen or (num and 10 or 80)
@@ -314,7 +357,7 @@ local function build()
 		f.edit:Show()
 	end
 	local function pick(n,label,obj,key,items,display,after)
-		local b=field(n,label).choice
+		local b=field(n,label,key,obj).choice
 		choices(b,items,obj[key],function(k)
 			local old=obj[key]
 			obj[key]=k
@@ -332,6 +375,7 @@ local function build()
 			obj[key]=not obj[key]
 			changed(); refresh()
 		end)
+		fieldHelp(fields[n],label,key,obj)
 		U.mark(fields[n].button,obj[key])
 	end
 	local function sound(n,obj)
@@ -604,6 +648,7 @@ local function build()
 			if not n or n~=math.floor(n) or n<lo or n>hi then c.edit:SetTextColor(1,.4,.3);return end
 			c.edit:SetTextColor(1,1,1);obj[key]=n;changed();diagnose()
 		end
+		U.tip(c.edit,L("Use the mouse wheel or enter a whole number.","Mausrad benutzen oder eine ganze Zahl eingeben.").."  ("..lo.." – "..hi..")",name)
 		c.edit:EnableMouseWheel(true)
 		c.edit:SetScript("OnMouseWheel",function(_,d)
 			c.write(tostring(math.max(lo,math.min(hi,obj[key]+(d>0 and 1 or -1)))))
@@ -854,6 +899,7 @@ local function build()
 		box:SetScript("OnEditFocusLost",function(self)
 			self:SetTextColor(1,1,1);self:SetText(tostring(layer()[key]))
 		end)
+		U.tip(box,L("Scroll for 1 pixel. Hold Shift to move by 10.","Mausrad für 1 Pixel. Mit Umschalt verschiebst du um 10 Pixel."),key:upper())
 		toolbar[key]=box
 		box:EnableMouseWheel(true)
 		box:SetScript("OnMouseWheel",function(_,d)
@@ -900,6 +946,12 @@ local function build()
 		else b.pic=pic end
 		cards[kind]=b
 	end
+	U.tip(toolbar.add,L("Combine displays in one alert. Try adding text to a bar.","Kombiniere Anzeigen im selben Alarm. Ergänze zum Beispiel einen Balken um Text."))
+	U.tip(toolbar.current,L("Choose which layer to move or edit.","Wähle die Ebene, die du bewegen oder bearbeiten willst."),L("Layer","Ebene"))
+	U.tip(ringToggle,L("Show a circular meter around the spell icon. Adjust its appearance under Shape and Colors.","Zeigt einen Kreis am Zaubersymbol. Unter Form und Farben passt du ihn an."),L("Cooldown ring","Cooldown-Kreis"))
+	U.tip(cards.bar,L("Show progress as a bar. Drag the corner of the preview to resize it.","Zeigt den Fortschritt als Balken. Ziehe die Ecke der Vorschau, um die Größe zu ändern."))
+	U.tip(cards.icon,L("Use a spell icon on its own or enable the cooldown ring.","Zeige das Zaubersymbol einzeln oder aktiviere zusätzlich den Cooldown-Kreis."))
+	U.tip(cards.text,L("Use {value} for a number or {time} for remaining time.","Mit {value} zeigst du einen Wert, mit {time} die Restzeit."))
 	local function artworkColors(n,a)
 		local settings=S.GraphicsDraft(a).s
 		if settings.display=="icon" and a.view~="art" then return end

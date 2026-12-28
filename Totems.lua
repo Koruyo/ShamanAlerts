@@ -133,6 +133,13 @@ local function createSlot(index)
 	slot.cooldown:SetDrawBling(false)
 	slot.cooldown:SetReverse(true)
 	slot.cooldown:SetHideCountdownNumbers(false)
+	-- Legacy icon layouts have no ticking status bar to notice expiration.
+	slot.cooldown:SetScript("OnCooldownDone", function()
+		if slot.iconEndsAt and GetTime()>=slot.iconEndsAt then
+			slot.iconEndsAt=nil
+			Totems.Update()
+		end
+	end)
 
 	slot.bar = CreateFrame("StatusBar", nil, slot)
 	slot.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
@@ -437,7 +444,10 @@ local function createCooldownIcon(index)
 	icon.cooldown:SetHideCountdownNumbers(false)
 	-- Läuft die Abklingzeit ab, wird das Symbol wieder hell.
 	icon.cooldown:SetScript("OnCooldownDone", function()
-		if not icon.resetting and icon.binding then Totems.UpdateCooldowns(index) end
+		if not icon.resetting and icon.binding then
+			icon.timerStart,icon.timerLength=nil,nil
+			Totems.UpdateCooldowns(index)
+		end
 	end)
 	-- Die Taste des Zaubers steht oben rechts, über der Abklingzeit-Anzeige.
 	icon.textLayer = CreateFrame("Frame", nil, icon)
@@ -455,7 +465,15 @@ end
 
 -- Größe und Lage der Reihe: mittig an einer Seite der Leiste
 local function setHotkey(icon, spell)
-	icon.hotkey:SetText(settings.hotkeys and not spell.sample and not spell.extra and ns.Hotkeys and ns.Hotkeys.ForSpell(spell.id, spell.name) or "")
+	local key
+	if settings.hotkeys and not spell.sample and ns.Hotkeys then
+		if spell.extra then
+			if spell.item then key=ns.Hotkeys.ForItems({spell.item},spell.extra.slot) end
+		else
+			key=ns.Hotkeys.ForSpell(spell.id,spell.name)
+		end
+	end
+	icon.hotkey:SetText(key or "")
 end
 
 local function layoutCooldowns()
@@ -476,6 +494,7 @@ local function layoutCooldowns()
 		local binding = spell and (spell.id or ("sample:" .. spell.sample))
 		if icon.binding ~= binding or icon.ownerSettings ~= settings then
 			icon.binding, icon.running = nil, nil
+			icon.timerStart,icon.timerLength=nil,nil
 			icon.cooldown:Clear()
 			icon.icon:SetDesaturated(false)
 			icon.icon:SetAlpha(1)
@@ -527,8 +546,9 @@ local function cooldownState(id)
 	if not lookup then return nil end
 	local ok, info = pcall(lookup, id)
 	if not ok then return nil end
+	if isSecret(info) then return nil end
 	if info == nil then return false end
-	if isSecret(info) or type(info) ~= "table" then return nil end
+	if type(info) ~= "table" or isSecret(info.isEnabled) or info.isEnabled == false or info.isEnabled == 0 then return nil end
 	local active, onGCD = info.isActive, info.isOnGCD
 	if isSecret(active) or isSecret(onGCD) then return nil end
 	local start, length = info.startTime, info.duration
@@ -536,7 +556,7 @@ local function cooldownState(id)
 	if active == nil then
 		-- ältere Schnittstelle: Start und Dauer als Zahlen
 		if not readable then return nil end
-		if length > 1.6 and start > 0 then return true, nil, start, length end
+		if length > 1.6 and start > 0 and start + length > GetTime() then return true, nil, start, length end
 		return false
 	end
 	if not active or onGCD then return false end
@@ -565,7 +585,7 @@ local function itemCooldown(spell)
 	end
 	if not ok then return nil end
 	if isSecret(start) or isSecret(length) then return nil, nil, start, length end
-	if type(start) == "number" and type(length) == "number" and start > 0 and length > 1.6 then return true, nil, start, length end
+	if type(start) == "number" and type(length) == "number" and start > 0 and length > 1.6 and start + length > GetTime() then return true, nil, start, length end
 	return false
 end
 
@@ -581,8 +601,8 @@ function Totems.UpdateCooldowns(only)
 			elseif spell.extra then
 				running, duration, start, length = itemCooldown(spell)
 				-- geheime Zahlen: ungelesen an die Anzeige, das Symbol bleibt, wie es ist
-				if running == nil and start ~= nil then
-					icon.running = nil
+				if running == nil and (isSecret(start) or start ~= nil) then
+					icon.running,icon.timerStart,icon.timerLength = nil,nil,nil
 					pcall(icon.cooldown.SetCooldown, icon.cooldown, start, length)
 				end
 			else
@@ -590,10 +610,16 @@ function Totems.UpdateCooldowns(only)
 			end
 			if running ~= nil then -- unbekannt: so lassen, wie es ist
 				if running and duration then
+					icon.timerStart,icon.timerLength=nil,nil
 					icon.cooldown:SetCooldownFromDurationObject(duration)
 				elseif running and start then
-					icon.cooldown:SetCooldown(start, length)
+					-- Several events can report the same timer in a single frame.
+					if icon.timerStart~=start or icon.timerLength~=length then
+						icon.cooldown:SetCooldown(start, length)
+						icon.timerStart,icon.timerLength=start,length
+					end
 				elseif icon.running ~= false then
+					icon.timerStart,icon.timerLength=nil,nil
 					icon.resetting = true
 					icon.cooldown:Clear()
 					icon.resetting = nil
@@ -644,6 +670,7 @@ local placed = {} -- most recent own cast per element
 local function updateSlot(index)
 	local slot = slots[index]
 	if not slot then return end
+	slot.iconEndsAt=nil
 	if slot.bar.endsAt then
 		slot.bar:SetScript("OnUpdate", nil)
 		slot.bar.endsAt = nil
@@ -685,6 +712,7 @@ local function updateSlot(index)
 				pcall(slot.bar.SetTimerDuration, slot.bar, duration, immediate, remaining)
 			end
 		else
+			if settings.style=="icons" then slot.iconEndsAt=start+length end
 			slot.cooldown:SetCooldown(start, length)
 			slot.bar:SetMinMaxValues(0, length)
 			slot.bar:SetValue(math.max(0, start + length - GetTime()))
@@ -721,34 +749,44 @@ local TOTEM_SPELLS = {
 }
 local BUFF_TOTEMS = { [8181] = true, [8071] = true, [8075] = true, [5394] = true, [5675] = true, [8184] = true, [10595] = true, [15107] = true, [8835] = true, [25908] = true }
 Totems.BUFF_GRACE = 3 -- Sekunden nach dem Setzen, bis der Buff sicher da ist
-local totemByName -- Name in der Sprache des Spiels -> { element, buff }
-
-local function totemNames()
-	if totemByName then return totemByName end
-	local lookup = C_Spell and C_Spell.GetSpellName
-	if not lookup then return {} end
-	local names, found = {}, false
-	for element, ids in ipairs(TOTEM_SPELLS) do
-		for _, id in ipairs(ids) do
-			local ok, name = pcall(lookup, id)
-			if ok and type(name) == "string" and not isSecret(name) and name ~= "" then
-				names[name] = { element = element, id = id, buff = BUFF_TOTEMS[id] == true }
-				found = true
+-- Resolve known IDs without a name lookup. Retry only names that were
+-- unavailable during login, even if other spells were already loaded.
+local byID, byName, retryNames = {}, {}, 0
+for element,ids in ipairs(TOTEM_SPELLS) do
+	for _,id in ipairs(ids) do
+		byID[id]={id=id,element=element,buff=BUFF_TOTEMS[id]==true}
+	end
+end
+local function namedTotem(name)
+	if not name or name=="" then return end
+	local now=GetTime()
+	local lookup=C_Spell and C_Spell.GetSpellName
+	if lookup and now>=retryNames then
+		retryNames=math.huge
+		for id,t in pairs(byID) do
+			if not t.loaded then
+				local ok,label=pcall(lookup,id)
+				if ok and not isSecret(label) and type(label)=="string" and label~="" then
+					byName[label],t.loaded=t,true
+				else
+					retryNames=now+5
+				end
 			end
 		end
 	end
-	if found then totemByName = names end
-	return names
+	return byName[name] or byName[name:gsub("%s+[IVX%d]+$","")]
+end
+local function castTotem(id)
+	if isSecret(id) or type(id)~="number" then return end
+	if byID[id] then return byID[id] end
+	local lookup=C_Spell and C_Spell.GetSpellName
+	if not lookup then return end
+	local ok,name=pcall(lookup,id)
+	if ok and not isSecret(name) and type(name)=="string" then return namedTotem(name) end
 end
 
--- Ein Zauber des Schamanen: War es ein Totem, merkt sich die Leiste, ob es einen Buff gibt.
 function Totems.NoteCast(spellID)
-	if isSecret(spellID) or type(spellID) ~= "number" then return false end
-	local lookup = C_Spell and C_Spell.GetSpellName
-	if not lookup then return false end
-	local ok, name = pcall(lookup, spellID)
-	if not ok or isSecret(name) or type(name) ~= "string" then return false end
-	local totem = totemNames()[name]
+	local totem=castTotem(spellID)
 	if not totem or totem.id==1535 then return false end
 	placed[totem.element] = { id=totem.id, element=totem.element, buff = totem.buff, at = GetTime and GetTime() or 0 }
 	return true
@@ -859,21 +897,35 @@ local function duplicate(index,slot,now)
 	if unlocked then return settings.markDuplicates and index==2 end
 	if not slot.activeTotem or not next(members) then return false end
 	local name = slot.liveName
-	local names = name and totemNames()
-	local t = name and (names[name] or names[name:gsub("%s+[IVX%d]+$","")])
+	local t = namedTotem(name)
 	if not t and (not name or (placed[index] and now-placed[index].at<2)) then t=placed[index] end
+	if not t and name and retryNames>now and retryNames<math.huge then return false,retryNames end
 	if not t or t.element~=index or excluded[t.id] then return false end
-	for _,key in pairs(members) do
-		local other = casts[key] and casts[key][index]
-		if other and other.id==t.id and now-other.at < (slot.liveLength or 30) then return true end
+	local untilTime
+	for _,rows in pairs(casts) do
+		local other = rows[index]
+		if other and other.id==t.id then
+			local ends = other.at + (slot.liveLength or 30)
+			if ends>now and (not untilTime or ends>untilTime) then untilTime=ends end
+		end
 	end
-	return foreignAura(t.id)
+	if untilTime then return true,untilTime end
+	if effects[t.id] then return foreignAura(t.id),nil,true end
+	return false
 end
+
+-- Sleep between relevant events. A timer is needed only for a cast estimate
+-- or a short burst of player aura events.
+local nextExpiry, auraDue, watchingAuras
 local function refreshMarks()
 	local now = GetTime()
-	local running = false
+	local needsAura = false
+	nextExpiry,auraDue=nil,nil
 	for i,slot in ipairs(slots) do
-		local mark = settings.enabled and settings.markDuplicates and duplicate(i,slot,now) or false
+		local mark,expires,watch=false
+		if settings.enabled and settings.markDuplicates then mark,expires,watch=duplicate(i,slot,now) end
+		if expires and (not nextExpiry or expires<nextExpiry) then nextExpiry=expires end
+		if watch then needsAura=true end
 		if slot.marked~=mark then
 			slot.marked=mark
 			slot.tint:SetShown(mark)
@@ -883,18 +935,33 @@ local function refreshMarks()
 			if mark then slot.bar:SetStatusBarColor(1,.08,.04,.95)
 			else slot.bar:SetStatusBarColor(c[1],c[2],c[3],.9) end
 		end
-		if slot.activeTotem and not unlocked and next(members) then running=true end
 	end
-	if observer then observer:SetShown(running) end
+	if not observer then return end
+	if watchingAuras~=needsAura then
+		watchingAuras=needsAura
+		if needsAura then
+			if observer.RegisterUnitEvent then observer:RegisterUnitEvent("UNIT_AURA","player")
+			else observer:RegisterEvent("UNIT_AURA") end
+			observer:RegisterEvent("PLAYER_REGEN_ENABLED")
+		else
+			observer:UnregisterEvent("UNIT_AURA")
+			observer:UnregisterEvent("PLAYER_REGEN_ENABLED")
+		end
+	end
+	observer:SetShown(nextExpiry~=nil)
 end
 local function observe(self,event,unit,castID,spellID)
+	if event=="UNIT_AURA" or event=="PLAYER_REGEN_ENABLED" then
+		if watchingAuras and not auraDue and (event~="UNIT_AURA" or unit=="player") then
+			auraDue=GetTime()+.1
+			self:Show()
+		end
+		return
+	end
 	if event=="UNIT_SPELLCAST_SUCCEEDED" then
 		if isSecret(unit) or not members[unit] or isSecret(spellID) or type(spellID)~="number" then return end
 		local key=members[unit]
-		local lookup=C_Spell and C_Spell.GetSpellName
-		if not lookup then return end
-		local ok,name=pcall(lookup,spellID)
-		local t=ok and not isSecret(name) and name and totemNames()[name]
+		local t=castTotem(spellID)
 		if not t or t.id==1535 then return end -- Fire Nova does not replace a fire totem.
 		casts[key]=casts[key] or {}
 		casts[key][t.element]={id=t.id,at=GetTime()}
@@ -914,11 +981,10 @@ local function trackGroup()
 	if not observer and not ns.state.isShaman then return end
 	if not observer then
 		observer=CreateFrame("Frame")
-		local elapsed=0
 		observer:SetScript("OnEvent",observe)
-		observer:SetScript("OnUpdate",function(_,dt)
-			elapsed=elapsed+dt
-			if elapsed>=.5 then elapsed=0; refreshMarks() end
+		observer:SetScript("OnUpdate",function()
+			local now=GetTime()
+			if (auraDue and now>=auraDue) or (nextExpiry and now>=nextExpiry) then refreshMarks() end
 		end)
 		Totems.observer=observer
 	end
@@ -1233,12 +1299,13 @@ function Totems.Init(db)
 		frame:SetScript("OnEvent", function(_, event, unit, _, spellID)
 			if event == "UNIT_SPELLCAST_SUCCEEDED" then
 				-- Ein gesetztes Totem: nach der Wartezeit den Reichweiten-Alarm neu prüfen
-				if unit == "player" and Totems.NoteCast(spellID) and C_Timer and C_Timer.After and ns.updateConditions then
-					C_Timer.After(Totems.BUFF_GRACE + 0.1, ns.updateConditions)
+				if unit == "player" and Totems.NoteCast(spellID) then
+					if next(members) then refreshMarks() end
+					if C_Timer and C_Timer.After and ns.updateConditions then C_Timer.After(Totems.BUFF_GRACE + 0.1, ns.updateConditions) end
 				end
 				return
 			end
-			if event == "SPELLS_CHANGED" then totemByName=nil end
+			if event == "SPELLS_CHANGED" then retryNames=0 end
 			if event == "PLAYER_ENTERING_WORLD" then placed={} end
 			if event == "PLAYER_TOTEM_UPDATE" and ns.updateConditions then pcall(ns.updateConditions) end
 			if event == "SPELL_UPDATE_COOLDOWN" or event == "BAG_UPDATE_COOLDOWN" then

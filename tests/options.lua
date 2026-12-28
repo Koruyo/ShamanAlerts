@@ -157,6 +157,16 @@ do
  ns.SelectAlert(ns.alerts.maelstrom,"home")
  local saved=profiles.Export()
  assert(home:IsShown() and home.cards[1].key=="look")
+ local demo=home.stackExample
+ assert(demo:IsShown() and demo.total==5 and demo.caption:GetText():find("4 / 5",1,true))
+ press(demo)
+ assert(demo.caption:GetText():find("5 / 5",1,true) and profiles.Export()==saved)
+ for _,tab in ipairs(window.view.tabs) do assert(type(tab.tipBody)=="string" and tab.tipBody~="") end
+ for term,key in pairs({["Segen der Könige"]="classBuffs",["Cooldown-Kreis"]="advanced",["doppelte Totems"]="totems",["Drachenodemchili"]="buffs",["Geführte Tour"]="help"}) do
+  query(home.search,term)
+  assert(home.cards[1].key==key and not demo:IsShown(),term)
+  assert(home.cards[1].tipTitle==home.cards[1].title:GetText())
+ end
  press(home.global);assert(home.cards[1].key=="totems")
  query(home.search,"font")
  assert(home.cards[1].key=="general")

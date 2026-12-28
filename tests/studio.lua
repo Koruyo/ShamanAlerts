@@ -142,6 +142,8 @@ assert(w.fields[1].edit:IsShown() and w.fields[2].button:IsShown() and w.fields[
 for i,tab in ipairs(w.tabs) do
 	tab.scripts.OnClick(tab)
 	assert(w.page==i)
+	if i==1 then assert(w.fields[7].choice.tipBody and w.fields[7].choice.tipTitle==w.fields[7].label:GetText()) end
+	if i==6 then assert(w.fields[7].edit.tipBody and w.fields[7].edit.tipTitle==w.fields[7].label:GetText()) end
 	checkFields()
 	if i==7 then assert(w.fields[4].slider:IsShown()) end
 end
@@ -234,6 +236,35 @@ assert(S.preview.fraction==1 and S.preview.text:GetText()=="100%")
 S.Preview(ready,{0})
 assert(S.preview.fraction==0 and S.preview.text:GetText()=="0%")
 S.Preview(nil)
+-- Ring updates repaint only the changed span, including in-place colors.
+do
+ local ring=S.New("Ring",408505)
+ ring.rules[1].kind="stacks"
+ ring.maximum,ring.view=100,"ring"
+ ring.ringStyle=S.Meter(ring)
+ S.Preview(ring,{50})
+ local f=S.preview
+ local count,initial=0,f.full
+ local old={}
+ for i=1,f.used do
+  local t=f.parts[i].line or f.parts[i]
+  old[t]=t.SetColorTexture
+  t.SetColorTexture=function() count=count+1 end
+ end
+ S.Preview(ring,{51})
+ assert(count==f.full-initial and count>0)
+ count=0
+ S.Preview(ring,{50})
+ assert(count>0 and count<=2)
+ count=0
+ S.Preview(ring,{50})
+ assert(count==0)
+ ring.ringStyle.fill[1]=.9
+ S.Preview(ring,{50})
+ assert(count==initial)
+ for t,fn in pairs(old) do t.SetColorTexture=fn end
+ S.Preview(nil)
+end
 -- A protected duration is handed to the native Cooldown widget only.
 local hidden={}
 issecretvalue=function(v) return v==hidden end
@@ -717,6 +748,17 @@ do
 	local s=m.s
 	s.x,s.y,s.threshold,s.perStack=11,-12,3,false
 	local saved=S.Copy(s)
+	local linked=S.Extend(m,"SHAMAN")
+	local g=S.GraphicsDraft(linked).s
+	g.x=77
+	S.ApplyGraphics(linked,g)
+	linked.rules[#linked.rules+1]=S.Trigger("combat")
+	s.threshold=4
+	local updated=S.EditCopy(linked)
+	assert(updated.rules[1].value==4 and linked.rules[1].value==3)
+	assert(updated.x==77 and updated.graphics and updated.rules[#updated.rules].kind=="combat")
+	assert(S.NativeCount(updated)==updated.native)
+	s.threshold=3
 	local schedule=ns.scheduleBuild
 	ns.scheduleBuild=function(owner) assert(owner==m) end
 	click(preset)

@@ -3035,7 +3035,8 @@ function ns.hotkeySpells(alert)
 	end
 	if kind ~= "ready" and kind ~= "missing" then return nil end
 	if ns.inverted(alert) then return nil end -- zeigt, was läuft, und fordert zu nichts auf
-	return auraNames(alert), alert.s.spellIDs
+	local preferred = kind == "ready" and not alert.def.items and ns.readySpellOf(alert) or nil
+	return auraNames(alert), alert.s.spellIDs, preferred
 end
 
 -- Alle Grafiken eines Alarms, auch die Kopien, die hinter einem anderen Alarm zurückstehen.
@@ -3055,8 +3056,8 @@ function ns.refreshHotkeys()
 		if alert.current and alert.current.visuals then
 			local key = ""
 			if db.hotkeys and ns.Hotkeys then
-				local names, ids = ns.hotkeySpells(alert)
-				if names or ids then key = ns.Hotkeys.ForSpells(names, ids) or "" end
+				local names, ids, preferred = ns.hotkeySpells(alert)
+				if names or ids then key = ns.Hotkeys.ForSpells(names, ids, preferred) or "" end
 				if alert.def.items and ns.Hotkeys.ForItems then key = ns.Hotkeys.ForItems(alert.def.items) or key end
 			end
 			alert.hotkey = key

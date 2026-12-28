@@ -34,7 +34,15 @@ for _,def in ipairs(ns.ALERT_DEFS) do
    usable=true
    assert(I.spellUsable(a)==true,def.key.." missed usable ID")
    usable=false
-   if def.strictUsable then assert(I.spellUsable(a)==false,def.key.." false positive") end
+   if def.strictUsable then
+    assert(I.spellUsable(a)==false,def.key.." false positive")
+    local read=C_Spell.IsSpellUsable
+    C_Spell.IsSpellUsable=function() return nil,nil end
+    assert(I.spellUsable(a)==nil,def.key.." unknown usability must stay unknown")
+    C_Spell.IsSpellUsable=read
+   end
+   local _,_,preferred=ns.hotkeySpells(a)
+   if not ns.inverted(a) then assert(preferred==id,def.key.." hotkey chose another rank") end
    assert(ns.Studio.FromAlert(a).rules[1].id==id,def.key.." editor chose another rank")
   end
  end

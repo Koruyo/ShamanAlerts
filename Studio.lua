@@ -282,18 +282,20 @@ local function push(stack)
 	stack[#stack+1] = copy(data())
 	if #stack > 15 then table.remove(stack,1) end
 end
-local function store(list,changed)
-	local same = {}
-	if changed and data()[changed] then
-		for i,st in pairs(S.state) do if i~=changed then same[i]=st end end
-	end
+-- History owns deep copies. Keep references for untouched alerts so their
+-- animations and native graphics survive an edit in another row.
+local function editList()
+	local list={}
+	for i,a in ipairs(data()) do list[i]=a end
+	return list
+end
+local function store(list,changed,deleted)
 	ns.db.studio = list
-	S.Restart()
-	for i,st in pairs(same) do if S.state[i] and not list[i].native then S.state[i]=st end end
+	S.Restart(changed,deleted)
 end
 function S.Commit(i,a)
 	if locked() or (a and not validate(a)) or not number(i,1,math.min(#data()+1,S.limit)) then return false end
-	local list = copy(data())
+	local list = editList()
 	if not a and not list[i] then return false end
 	if a and a.rules[1].kind=="normal" and not a.native then return false end
 	if a and a.classic then
@@ -304,19 +306,22 @@ function S.Commit(i,a)
 	if a then
 		list[i] = copy(a)
 		if a.group ~= "" then
-			for _,b in ipairs(list) do
-				if b.group == a.group and b.class == a.class then
+			for j,b in ipairs(list) do
+				if j~=i and b.group == a.group and b.class == a.class then
+					b=copy(b)
+					list[j]=b
 					b.x,b.y,b.scale,b.layout,b.gap = a.x,a.y,a.scale,a.layout,a.gap
 				end
 			end
 		end
 	else table.remove(list,i) end
-	store(list,a and i)
+	store(list,i,not a)
 	return true
 end
 function S.Toggle(i)
 	if locked() or not data()[i] then return false end
-	local nextList = copy(data())
+	local nextList = editList()
+	nextList[i] = copy(nextList[i])
 	push(S.history)
 	S.redo = {}
 	nextList[i].enabled = not nextList[i].enabled
@@ -882,11 +887,15 @@ local function arc(f,m,diameter,scale,fraction,c)
 	local r=radius-border-thick/2
 	local geometry=f.arcStyle~=m or f.arcDiameter~=diameter or f.arcScale~=scale
 		or f.arcStart~=m.start or f.arcDirection~=direction or f.arcCount~=m.segments
-		or f.arcBorder~=border or f.arcThickness~=thick or f.arcEdge~=m.edge
-		or f.arcAlpha~=m.alpha or f.arcTrack~=m.track
+		or f.arcBorder~=border or f.arcThickness~=thick
+	local edgeChanged=geometry or f.edgeR~=m.edge[1] or f.edgeG~=m.edge[2] or f.edgeB~=m.edge[3]
+	local trackChanged=geometry or f.trackR~=m.track[1] or f.trackG~=m.track[2] or f.trackB~=m.track[3] or f.arcAlpha~=m.alpha
+	local fillChanged=geometry or f.fillR~=c[1] or f.fillG~=c[2] or f.fillB~=c[3]
 	f.arcStart,f.arcDirection,f.arcCount=m.start,direction,m.segments
-	f.arcBorder,f.arcThickness,f.arcEdge=border,thick,m.edge
-	f.arcAlpha,f.arcTrack=m.alpha,m.track
+	f.arcBorder,f.arcThickness=border,thick
+	f.edgeR,f.edgeG,f.edgeB=m.edge[1],m.edge[2],m.edge[3]
+	f.trackR,f.trackG,f.trackB,f.arcAlpha=m.track[1],m.track[2],m.track[3],m.alpha
+	f.fillR,f.fillG,f.fillB=c[1],c[2],c[3]
 	f.arcStyle,f.arcDiameter,f.arcScale=m,diameter,scale
 	if geometry then
 		for i=1,n do
@@ -919,18 +928,27 @@ local function arc(f,m,diameter,scale,fraction,c)
 					p:SetRotation(angle-math.pi*.5)
 					p:SetShown(not gap and (layer==2 or border>0))
 				end
-				if layer==1 then tint(p.line or p,m.edge) end
 			end
 		end
 	end
-	local full=math.floor(fraction*n+.5)
-	if geometry or full~=f.full or f.arcColor~=c then
+	-- Only repaint changed spans. The editor can mutate a color in place.
+	if edgeChanged then
 		for i=1,n do
-			local p=f.parts[i*2]
-			tint(p.line or p,i<=full and c or m.track,i<=full and 1 or m.alpha/100)
+			local p=f.parts[i*2-1]
+			tint(p.line or p,m.edge)
 		end
-		f.arcColor,f.full=c,full
 	end
+	local full=math.floor(fraction*n+.5)
+	local previous=f.full or 0
+	for i=fillChanged and 1 or previous+1,full do
+		local p=f.parts[i*2]
+		tint(p.line or p,c)
+	end
+	for i=full+1,trackChanged and n or previous do
+		local p=f.parts[i*2]
+		tint(p.line or p,m.track,m.alpha/100)
+	end
+	f.arcColor,f.full=c,full
 	return n*2,math.max(1,diameter-2*(thick+border*2+2))
 end
 local function trim(f,n)
@@ -1627,13 +1645,15 @@ local eventMap = { UNIT_SPELLCAST_START="cast", UNIT_SPELLCAST_SUCCEEDED="succes
 -- Index only enabled rules of the current class. Avoid scanning every alert
 -- on every cast, and coalesce aura bursts before the next refresh.
 local watch, auraUnits, pendingCast, pendingAura = {}, {}
-local function watchRules(a)
+local function watchRules(a,previousEvents)
 	for i=(a.native or 0)+1,#a.rules do
 		local r=a.rules[i]
 		local k=r.kind
 		if k=="event" then
 			watch[r.event]=watch[r.event] or {}
-			watch[r.event][r.id]=r.event..":"..r.id
+			local key=r.event..":"..r.id
+			watch[r.event][r.id]=key
+			if previousEvents then events[key]=previousEvents[key] end
 		elseif k=="buff" or k=="debuff" or k=="stacks" or k=="time" or k=="debuffTime" or k=="cdmBuff" then
 			auraUnits[r.unit]=true
 		end
@@ -1655,15 +1675,27 @@ local function onEvent(frame,event,unit,castID,id)
 	if ids[0] then events[ids[0]]=at end
 	pendingCast=true
 end
-function S.Restart()
+function S.Restart(changed,deleted)
 	if not driver then return end
-	for _,st in pairs(S.state) do if st.backup then ns.procRelease(st.backup) end end
+	-- A single edit must not release another alert's native combat frames.
+	-- Only a full reload (profile, undo, login) discards all runtime state.
+	local retained,previousEvents={},events
+	for i,st in pairs(S.state) do
+		if changed and i~=changed then
+			local nextIndex=deleted and i>changed and i-1 or i
+			retained[nextIndex]=st
+		elseif st.backup then
+			ns.procRelease(st.backup)
+		end
+	end
 	S.state,events = {},{}
 	watch,auraUnits,pendingCast,pendingAura={},{},false,false
 	S.chatAllowed = nil
-	for _,f in pairs(frames) do f:Hide() end
+	for i,f in pairs(frames) do
+		if not retained[i] or f.alert~=data()[i] then f:Hide() end
+	end
 	local active = false
-	local oldNative,oldReplaced=native,replaced
+	local oldNative,oldReplaced,oldOverrides=native,replaced,overrides
 	overrides={}
 	links,native,replaced,cache={},{},{},{}
 	for i,a in ipairs(data()) do
@@ -1673,10 +1705,13 @@ function S.Restart()
 				links[a.class][a.classic]=i
 			end
 			if a.class == owner() then
-				if a.enabled then watchRules(a) end
+				if a.enabled then watchRules(a,retained[i] and previousEvents) end
 				if a.native then
 					native[a.classic]=a
-					if drawn(a) then overrides[a.classic]={settings=geometry(a,copy(a.graphics))} end
+					if drawn(a) then
+						overrides[a.classic]=changed and oldNative[a.classic]==a and oldOverrides[a.classic]
+							or {settings=geometry(a,copy(a.graphics))}
+					end
 					if a.enabled then
 						S.state[i]={pass=gate(a)}
 						if needsGate(a) then active=true end
@@ -1684,8 +1719,12 @@ function S.Restart()
 				else
 					if a.classic then replaced[a.classic]=true end
 					if a.enabled then
-						local ok,backup=pcall(ns.Proc.backup,a)
-						S.state[i]={backup=ok and backup or nil}
+						if retained[i] then
+							S.state[i]=retained[i]
+						else
+							local ok,backup=pcall(ns.Proc.backup,a)
+							S.state[i]={backup=ok and backup or nil}
+						end
 						active=true
 					end
 				end
@@ -1699,7 +1738,8 @@ function S.Restart()
 		if alert.s and (oldNative[key] or native[key] or oldReplaced[key] or replaced[key]) then
 			local enabled=alert.s.enabled
 			if oldNative[key] then enabled=oldNative[key].enabled end
-			if oldReplaced[key]~=replaced[key] or enabled~=S.Enabled(alert) or overrides[key] or (oldNative[key] and oldNative[key].graphics) then
+			local visualChanged=oldOverrides[key]~=overrides[key]
+			if oldReplaced[key]~=replaced[key] or enabled~=S.Enabled(alert) or visualChanged then
 				ns.flushBuild(alert)
 				rebuild=true
 			elseif (native[key] and needsGate(native[key])) or (oldNative[key] and needsGate(oldNative[key])) then
@@ -1816,14 +1856,17 @@ end
 function S.EditCopy(saved)
 	local a=copy(saved)
 	local original=a.native and a.classic and ns.alerts[a.classic]
-	if not original or a.graphics then return a end
+	if not original then return a end
 	local base=S.Extend(original,a.class)
 	if #base.rules+#a.rules-a.native>12 then return a end
 	for j=a.native+1,#a.rules do base.rules[#base.rules+1]=a.rules[j] end
 	if a.source>a.native then a.source=a.source-a.native+base.native
 	elseif a.source>base.native then a.source=1 end
 	a.rules,a.native=base.rules,base.native
-	for _,key in ipairs({"spec","x","y","size","maximum","animation","sound"}) do a[key]=base[key] end
+	a.spec,a.maximum,a.sound=base.spec,base.maximum,base.sound
+	if not a.graphics then
+		a.x,a.y,a.size,a.animation=base.x,base.y,base.size,base.animation
+	end
 	return a
 end
 function S.NativeCount(a)

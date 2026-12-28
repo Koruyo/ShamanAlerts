@@ -13,10 +13,10 @@ local ADDON_NAME, ns = ...
 local L = ns.L
 
 local FRAME_NAME = "ShamanAlertsOptionsFrame"
-local WIDTH, HEIGHT = 1000, 720
-local SIDE_X, SIDE_W = 14, 200 -- Liste links
-local ROW_H, MAX_ROWS = 16, 30 -- zwei Zeilen weniger, seit die Buff-Leiste und der Raid-Einkauf eigene Seiten haben
-local LIST_TOP = -54
+local WIDTH, HEIGHT = 1040, 720
+local SIDE_X, SIDE_W = 14, 240 -- Liste links
+local ROW_H, MAX_ROWS = 20, 22 -- Platz für sieben Seiten und die Suche lassen
+local LIST_TOP = -58
 local CONTENT_X = SIDE_X + SIDE_W + 20 -- Seite rechts
 local CONTENT_W = WIDTH - CONTENT_X - 20
 local PAGE_H = HEIGHT - 38
@@ -86,9 +86,9 @@ skin.BOX = { 0.112, 0.105, 0.098 } -- Kästchen der Haken
 skin.INPUT = { 0.030, 0.023, 0.018 } -- Eingabefelder
 -- modern: Schriftfarben statt Gold und Grau des Spiels ("accent" = Akzentfarbe)
 skin.FONT_COLORS = {
-	GameFontNormal = { 1, 1, 1, 0.68 }, GameFontNormalLarge = { 1, 1, 1, 1 }, GameFontNormalSmall = "accent",
-	GameFontHighlight = { 1, 1, 1, 0.94 }, GameFontHighlightSmall = { 1, 1, 1, 0.84 },
-	GameFontDisable = { 1, 1, 1, 0.36 }, GameFontDisableSmall = { 1, 1, 1, 0.5 },
+	GameFontNormal = { 1, 1, 1, 0.88 }, GameFontNormalLarge = { 1, 1, 1, 1 }, GameFontNormalSmall = "accent",
+	GameFontHighlight = { 1, 1, 1, 0.94 }, GameFontHighlightSmall = { 1, 1, 1, 0.94 },
+	GameFontDisable = { 1, 1, 1, 0.56 }, GameFontDisableSmall = { 1, 1, 1, 0.65 },
 }
 
 -- Die Farbe für alles Hervorgehobene: klassisch Gold, modern die Akzentfarbe.
@@ -135,6 +135,9 @@ function skin.styleFont(name)
 	if not entry then return end
 	local path, size, flags = entry.base:GetFont()
 	if type(path) == "string" and type(size) == "number" then
+		-- Only change the addon's copies. Respect larger accessibility fonts.
+		local minimum = name:find("Small") and 12 or name:find("Large") and 16 or 13
+		size = math.max(size, minimum)
 		local face = skin.face
 		local ok = face and pcall(entry.font.SetFont, entry.font, face, size, flags or "")
 		if not (ok and entry.font:GetFont()) then pcall(entry.font.SetFont, entry.font, path, size, flags or "") end
@@ -212,7 +215,7 @@ end
 -- Listen zum Auswählen. Klassisch öffnet sie das Spiel; modern ist es eine
 -- eigene flache Liste unter dem Knopf, mit Mausrad bei vielen Einträgen. Der
 -- Aufruf ist derselbe wie MenuUtil.CreateContextMenu.
-skin.MENU_ROWS, skin.MENU_ROW_H = 16, 20
+skin.MENU_ROWS, skin.MENU_ROW_H = 16, 24
 
 function skin.contextMenu(owner, generator)
 	if not skin.modern then return MenuUtil.CreateContextMenu(owner, generator) end
@@ -717,7 +720,7 @@ local function addHeader(parent, text, x, y, width)
 	local header = addText(parent, text, skin.font("GameFontNormal"), x, y)
 	local line = parent:CreateTexture(nil, "ARTWORK")
 	if skin.modern then -- modern: gedämpfte Überschrift über einer feinen Linie
-		header:SetTextColor(1, 1, 1, 0.5)
+		header:SetTextColor(1, 1, 1, 0.85)
 		line:SetColorTexture(1, 1, 1, 0.1)
 	else
 		line:SetColorTexture(skin.accent(0.35))
@@ -921,7 +924,7 @@ local function tip(region, body, title)
 	region.tipBody = body
 	region.tipTitle = title or region.tipTitle
 	region:SetScript("OnEnter", function(self)
-		if not GameTooltip then return end
+		if not GameTooltip or not self.tipBody then return end
 		local heading = self.tipTitle or (self.label and self.label:GetText()) or (self.GetText and self:GetText()) or ""
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(heading, 1, 0.82, 0)
@@ -2251,7 +2254,7 @@ local function addRow(parent, y, onClick)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", SIDE_X, y)
 	row.mark = row:CreateTexture(nil, "BACKGROUND")
 	row.mark:SetAllPoints(row)
-	row.mark:SetColorTexture(skin.accent(0.16))
+	row.mark:SetColorTexture(skin.accent(0.24))
 	if skin.modern then
 		row.bar = row:CreateTexture(nil, "ARTWORK")
 		row.bar:SetColorTexture(skin.accent(1))
@@ -2326,7 +2329,7 @@ local function refreshSidebar()
 			elseif state == "on" then
 				row.label:SetTextColor(1, 1, 1)
 			else
-				row.label:SetTextColor(0.6, 0.6, 0.6)
+				row.label:SetTextColor(0.72, 0.72, 0.72)
 			end
 			row:Show()
 		else
@@ -3152,13 +3155,35 @@ function view.buildHome(home)
   entries[#entries+1]={p.key,p.name,info[1],info[2],p}
  end
  entries[#entries+1]={"gallery",tr("Compare styles","Grafikstile vergleichen"),tr("Preview artwork for multiple spells","Vorschau für mehrere Zauber"),"galerie grafikstile klassisch modern schlicht wow"}
+ home.hints={home={"home",tr("Overview","Übersicht"),tr("Search all settings, including other pages.","Durchsuche alle Einstellungen, auch auf anderen Seiten.")}}
+ for _,entry in ipairs(entries) do home.hints[entry[1]]=entry end
+ local icons={
+  look="INV_Misc_Eye_01",layout="Ability_Rogue_Sprint",effects="Spell_Nature_Lightning",
+  rules="INV_Misc_PocketWatch_01",sound="INV_Misc_Horn_01",aura="INV_Misc_Book_09",
+  order="INV_Scroll_03",advanced="INV_Gizmo_02",totems="Spell_Nature_TimeStop",
+  buffs="Spell_Holy_WordFortitude",shopping="INV_Misc_Coin_01",supplies="INV_Misc_Bag_08",
+  general="INV_Gizmo_01",profiles="INV_Misc_Book_11",help="INV_Misc_QuestionMark",gallery="INV_Misc_Map_01"
+ }
+ -- Keep search terms close to their destination, including features without tabs.
+ local aliases={
+  advanced="ebene ebenen layer ausloeser trigger chat nachricht gruppennachricht balken bar cooldown kreis ring text test testen simulation vorlage template",
+  effects="stapeleffekt stapelreihenfolge bildschirmrand randlicht countdown",
+  totems="doppelt doppelte duplikate duplicate totems schamanen",
+  buffs="drachenodemchili drachenodemchilli dragonbreath chili winterfell feuerwasser firewater",
+  general="fenstergroesse zoom lesbarkeit schriftart hotkey tastenbelegung",
+  help="tour gefuehrte fuehrung guided diagnose fehler troubleshooting",
+  profiles="sicherung wiederherstellen restore austausch teilen"
+ }
  local cards={}
  local group,offset=1,0
  local search
  local function go(key)
   if not key then return end
   search:ClearFocus()
-  if key=="gallery" then ns.Proc.welcome(true)
+  if key=="classBuffs" then
+   showPage("buffs")
+   if ns.Buffs and ns.ShowClassBuffOptions then ns.ShowClassBuffOptions() end
+  elseif key=="gallery" then ns.Proc.welcome(true)
   elseif key=="advanced" then view.studio:Click()
   elseif view.tabFrames[key] then
    ns.stopSample();activeTab=key;ns.RefreshOptions(true)
@@ -3176,8 +3201,8 @@ function view.buildHome(home)
  search:SetMaxLetters(60)
  local clear=addButton(home,"X",26,720,0,function() scope(group) end)
  local heading=addText(home,"",skin.font("GameFontNormal"),0,-49,620)
- local prev=addButton(home,"<",42,654,-42,function() offset=0;home.paint() end)
- local following=addButton(home,">",42,704,-42,function() offset=8;home.paint() end)
+ local prev=addButton(home,"<",42,654,-42,function() offset=math.max(0,offset-8);home.paint() end)
+ local following=addButton(home,">",42,704,-42,function() offset=offset+8;home.paint() end)
  for i=1,8 do
   local b=CreateFrame("Button",nil,home)
   cards[i]=b
@@ -3185,12 +3210,50 @@ function view.buildHome(home)
   b:SetPoint("TOPLEFT",home,"TOPLEFT",(i-1)%2*380,-78-math.floor((i-1)/2)*94)
   skin.fill(b,"BACKGROUND",.11,.21,.31,.52)
   skin.fill(b,"HIGHLIGHT",.32,.68,.94,.18)
-  b.title=addText(b,"",skin.font("GameFontNormal"),16,-15,310)
-  b.desc=addText(b,"",skin.font("GameFontHighlightSmall"),16,-41,328)
+  b.icon=b:CreateTexture(nil,"ARTWORK")
+  b.icon:SetSize(32,32)
+  b.icon:SetPoint("LEFT",b,"LEFT",14,0)
+  b.icon:SetTexCoord(.07,.93,.07,.93)
+  b.title=addText(b,"",skin.font("GameFontNormalLarge"),60,-13,272)
+  b.title:SetWordWrap(false)
+  tip(b,"","")
+  b.desc=addText(b,"",skin.font("GameFontHighlightSmall"),60,-38,272)
   addText(b,">",skin.font("GameFontHighlight"),340,-31)
   b:SetScript("OnClick",function(self) go(self.key) end)
  end
  local empty=addText(home,tr("No results. Try a short word like “sound” or “timer”.","Keine Treffer. Versuche ein kurzes Wort wie „Ton“ oder „Zeit“."),nil,0,-98,690)
+ -- A static example, independent of the player's real stacks and settings.
+ local example=CreateFrame("Button",nil,home)
+ home.stackExample=example
+ example:SetSize(746,66)
+ example:SetPoint("TOPLEFT",home,"TOPLEFT",0,-456)
+ skin.fill(example,"BACKGROUND",.08,.14,.21,.65)
+ skin.fill(example,"HIGHLIGHT",.3,.58,.82,.16)
+ example.caption=addText(example,"",skin.font("GameFontHighlight"),16,-13,430)
+ addText(example,tr("Click to compare the last two stages.","Klicke zum Vergleichen der letzten beiden Stufen."),nil,16,-36,430)
+ example.icons={}
+ for i=1,8 do
+  local icon=example:CreateTexture(nil,"ARTWORK")
+  icon:SetSize(26,26)
+  icon:SetTexCoord(.07,.93,.07,.93)
+  example.icons[i]=icon
+ end
+ function example:paint()
+  local n=self.total
+  local count=self.full and n or n-1
+  self.caption:SetText(tr("Example","Beispiel").."   ·   "..count.." / "..n..tr(" stacks"," Stapel"))
+  for i,t in ipairs(self.icons) do
+   t:SetShown(i<=n)
+   if i<=n then
+    t:ClearAllPoints()
+    t:SetPoint("CENTER",self,"LEFT",596+(i-(n+1)/2)*32,7-14*((2*i-n-1)/(n-1))^2)
+    t:SetTexture(self.picture)
+    t:SetAlpha(i<=count and 1 or .18)
+   end
+  end
+ end
+ example:SetScript("OnClick",function(self) self.full=not self.full;self:paint() end)
+ tip(example,tr("This preview does not edit your alert. Choose Stacks and effects to change the fill order or glow.","Die Vorschau ändert deinen Alarm nicht. Unter „Stapel und Effekte“ wählst du Füllrichtung und Leuchten."),tr("Stack preview","Stapelvorschau"))
  function home.paint()
   local query=fold(search:GetText() or ""):match("^%s*(.-)%s*$")
   local find=query~=""
@@ -3198,6 +3261,12 @@ function view.buildHome(home)
   if home.previous==selected and home.query==query and home.group==group and home.offset==offset and home.kind==kind and home.class==(ns.viewClass and ns.viewClass() or "SHAMAN") then return end
   home.previous,home.query,home.group,home.offset,home.kind,home.class=selected,query,group,offset,kind,(ns.viewClass and ns.viewClass() or "SHAMAN")
   local stack=kind=="stacks" or kind=="combo"
+  local total=not find and group==1 and ns.Proc.stackCount(selected)
+  example:SetShown(not not total)
+  if total then
+   example.total,example.picture,example.full=total,ns.resolveIcon(selected),false
+   example:paint()
+  end
   local results={}
   for i,e in ipairs(entries) do
    local title,hint=e[2],e[3]
@@ -3211,7 +3280,7 @@ function view.buildHome(home)
    end
    local match=(i<=8)==(group==1)
    if find then
-    local words=fold(title.." "..hint.." "..e[4].." "..e[1])
+    local words=fold(title.." "..hint.." "..e[4].." "..e[1].." "..(aliases[e[1]] or ""))
     if stack and e[1]=="effects" then
      words=words.." stacks stapel stack pulsieren reihenfolge fuellen fuellung volle voll letzter letztes letzte zaehler count glow pulse finish restzeit"
      if ns.Proc.stackCount(selected) then words=words.." symbol symbole pro icon icons bogen "..selected.def.maxStacks end
@@ -3222,12 +3291,22 @@ function view.buildHome(home)
    end
    if match then results[#results+1]={e[1],title,hint} end
   end
+  if find and matches("klassenbuffs class buffs anfordern request segen der blessing of kings koenige weisheit wisdom macht might paladin automatisch auto chat",query) then
+   table.insert(results,query=="chat" and #results+1 or 1,{"classBuffs",L["Class buffs"],tr("Choose blessings and chat requests per spec","Segen und Chatanfragen je Skillung festlegen")})
+  end
   if offset>=#results then offset=0 end
   for i,b in ipairs(cards) do
    local e=results[offset+i]
    b.key=e and e[1]
    b:SetShown(e~=nil)
-   if e then b.title:SetText(e[2]);b.desc:SetText(e[3]) end
+   if e then
+    b.title:SetText(e[2]);b.desc:SetText(e[3])
+    b.icon:SetTexture("Interface\\Icons\\"..(icons[e[1]] or icons.buffs))
+    b.tipTitle,b.tipBody=e[2],e[3]
+    if e[1]=="advanced" then
+     b.tipBody=tr("Example: show a bar with an icon. Choose Display, Bar, then + Layer. Save when ready.","Beispiel für einen Balken mit Symbol. Wähle Anzeige, Balken und dann + Ebene. Zum Schluss speichern.")
+    end
+   end
   end
   empty:SetShown(#results==0)
   markChosen(own,not find and group==1);markChosen(global,not find and group==2)
@@ -3239,6 +3318,47 @@ function view.buildHome(home)
  search:SetScript("OnEscapePressed",function() scope(group) end)
  home:SetScript("OnHide",function() search:ClearFocus() end)
  home.reset=function() scope(1) end
+end
+
+local function describe(alert)
+	local kind=alert.def.kind
+	-- Die 2.77 ergänzten Alarme bekommen ihren Satz aus ihrer Art und dem Namen ihres Zaubers.
+	local sentence = DESCRIPTIONS[alert.key]
+	if not sentence and not alert.def.custom then
+		local def = alert.def
+		local pattern = kind == "totem" and L["%s: warns in combat while none of your totems of this element is standing."]
+			or kind == "ready" and (def.defaults.needCasting and L["%s: appears as soon as your target casts something that can be interrupted and the spell is ready."] or L["%s: appears as soon as it is ready."])
+			or kind == "active" and L["%s: shows while it is active."]
+		local name = def.elementName or def.noteName
+		if pattern and name then sentence = (pattern:gsub("%%s", (name:gsub("%%", "%%%%")))) end
+		-- das Feuertotem: nur für Schamanen, die Feuertotems stellen; mit "nur bei genug Mana" fragt es nach dem Mana für das Totem
+		if sentence and kind == "totem" and def.element == 1 then sentence = sentence .. " " .. L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."]
+			.. " " .. L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] end
+	end
+	-- Umgekehrte Anzeige: ein Satz je Art, für eingebaute und eigene Alarme gleich
+	if ns.inverted(alert) then
+		sentence = kind == "ready" and L["Reversed display: shows while the spell is cooling down, with the time it has left."]
+			or kind == "missing" and L["Reversed display: shows while the aura is there, with the time it has left."]
+			or L["Reversed display: shows while the aura is missing."]
+	end
+	return sentence or KIND_DESCRIPTIONS[kind] or ""
+end
+
+function view.showRowTip(self)
+	if not GameTooltip then return end
+	if not self.alert then hideTooltip() return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(self.alert.def.title, 1, 0.82, 0)
+	GameTooltip:AddLine(STATE_TEXT[self.state] or "", 1, 1, 1, true)
+	if not self.alert.studio then
+		local detail=describe(self.alert)
+		if detail and detail~="" then GameTooltip:AddLine(detail,.8,.9,1,true) end
+	else
+		local a=self.alert.s
+		GameTooltip:AddLine(ns.Studio.L("Advanced","Erweitert").."   ·   "..#a.rules.." "..ns.Studio.L("triggers","Auslöser").."   ·   "..#a.effects.." "..ns.Studio.L("conditions","Bedingungen")..(a.group~="" and ("   ·   "..a.group) or ""),.4,.8,1,true)
+	end
+	GameTooltip:AddLine(L["Right-click: switch on or off."], 0.6, 0.6, 0.6, true)
+	GameTooltip:Show()
 end
 
 local function createFrame()
@@ -3339,20 +3459,6 @@ local function createFrame()
 	divider:SetPoint("TOPLEFT", window, "TOPLEFT", SIDE_X + SIDE_W + 7, -28)
 
 	-- Tooltip einer Alarmzeile: Name, Zustand und der Hinweis auf den Rechtsklick
-	local function showRowTip(self)
-		if not GameTooltip then return end
-		if not self.alert then hideTooltip() return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.alert.def.title, 1, 0.82, 0)
-		GameTooltip:AddLine(STATE_TEXT[self.state] or "", 1, 1, 1, true)
-		if self.alert.studio then
-			local a=self.alert.s
-			GameTooltip:AddLine(ns.Studio.L("Advanced","Erweitert").."   ·   "..#a.rules.." "..ns.Studio.L("triggers","Auslöser").."   ·   "..#a.effects.." "..ns.Studio.L("conditions","Bedingungen")..(a.group~="" and ("   ·   "..a.group) or ""),.4,.8,1,true)
-		end
-		GameTooltip:AddLine(L["Right-click: switch on or off."], 0.6, 0.6, 0.6, true)
-		GameTooltip:Show()
-	end
-
 	view.rows = {}
 	for index = 1, MAX_ROWS do
 		local row = addRow(window, LIST_TOP - (index - 1) * ROW_H, function(self, button)
@@ -3363,7 +3469,7 @@ local function createFrame()
 				if alert.studio then
 					if ns.Studio.Toggle(alert.studio) then
 						refreshSidebar()
-						showRowTip(self)
+						view.showRowTip(self)
 					end
 					return
 				end
@@ -3373,13 +3479,13 @@ local function createFrame()
 				ns.flushBuild(alert)
 				ns.RefreshOptions()
 				if not self.alert then hideTooltip()
-				elseif GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then showRowTip(self) end
+				elseif GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then view.showRowTip(self) end
 				return
 			end
 			selectAlert(self.alert)
 		end)
 		if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-		row:SetScript("OnEnter", showRowTip)
+		row:SetScript("OnEnter", view.showRowTip)
 		row:SetScript("OnLeave", hideTooltip)
 		-- Mausrad: bei mehr Alarmen, als Zeilen da sind, durch die Liste rollen
 		if row.EnableMouseWheel then row:EnableMouseWheel(true) end
@@ -3387,7 +3493,7 @@ local function createFrame()
 			local step = IsShiftKeyDown and IsShiftKeyDown() and MAX_ROWS - 1 or 3
 			view.offset = (view.offset or 0) - (delta > 0 and step or -step)
 			refreshSidebar()
-			showRowTip(self)
+			view.showRowTip(self)
 		end)
 		view.rows[index] = row
 	end
@@ -3399,7 +3505,7 @@ local function createFrame()
 	view.newAlert:SetScript("OnReceiveDrag", view.receiveSpell)
 
 	-- Die übrigen Seiten stehen unter einer Überschrift, die wie die der Gruppen aussieht.
-	local pagesHeading = addRow(window, listEnd - 26, function() end)
+	local pagesHeading = addRow(window, listEnd - 30, function() end)
 	pagesHeading.heading:SetText(ns.Studio.L("Addon and bars","Addon und Leisten"))
 	pagesHeading.heading:Show()
 	pagesHeading.rule:Show()
@@ -3417,7 +3523,7 @@ local function createFrame()
 	view.backToAlert:Hide()
 	view.pageRows = {}
 	for index, page in ipairs(PAGES) do
-		local row = addRow(window, listEnd - 46 - (index - 1) * ROW_H, function(self) showPage(self.page) end)
+		local row = addRow(window, listEnd - 54 - (index - 1) * ROW_H, function(self) showPage(self.page) end)
 		row.page = page.key
 		row.dot:Hide()
 		row.label:SetText(page.name)
@@ -3489,6 +3595,7 @@ local function createFrame()
 			ns.RefreshOptions()
 		end)
 		button.tabKey = tab.key
+		button:SetHeight(26)
 		skin.asTab(button)
 		button.underline = button:CreateTexture(nil, "OVERLAY")
 		button.underline:SetColorTexture(skin.accent(1))
@@ -3503,6 +3610,14 @@ local function createFrame()
 	end
 	view.tabFrames = tabFrames
 	view.buildHome(tabFrames.home)
+	for _,button in ipairs(view.tabs) do
+		local info=tabFrames.home.hints[button.tabKey]
+		if info then tip(button,info[3],info[2]) end
+	end
+	for _,row in ipairs(view.pageRows) do
+		local info=tabFrames.home.hints[row.page]
+		if info then tip(row,info[3],row.label:GetText()) end
+	end
 	local effects=tabFrames.effects
 	local waitText=addText(effects,ns.Studio.L("You can edit effects after combat.","Effekte kannst du nach dem Kampf bearbeiten."),nil,24,-30,650)
 	waitText:Hide()
@@ -5810,26 +5925,7 @@ function ns.RefreshOptions(relocate)
 	end
 	view.title:SetText(selected.def.title)
 	view.kind:SetText(ns.KIND_NAMES[kind] or "")
-	-- Die 2.77 ergänzten Alarme bekommen ihren Satz aus ihrer Art und dem Namen ihres Zaubers.
-	local sentence = DESCRIPTIONS[selected.key]
-	if not sentence and not selected.def.custom then
-		local def = selected.def
-		local pattern = kind == "totem" and L["%s: warns in combat while none of your totems of this element is standing."]
-			or kind == "ready" and (def.defaults.needCasting and L["%s: appears as soon as your target casts something that can be interrupted and the spell is ready."] or L["%s: appears as soon as it is ready."])
-			or kind == "active" and L["%s: shows while it is active."]
-		local name = def.elementName or def.noteName
-		if pattern and name then sentence = (pattern:gsub("%%s", (name:gsub("%%", "%%%%")))) end
-		-- das Feuertotem: nur für Schamanen, die Feuertotems stellen; mit "nur bei genug Mana" fragt es nach dem Mana für das Totem
-		if sentence and kind == "totem" and def.element == 1 then sentence = sentence .. " " .. L["It only shows for a character who has placed a fire totem before. With \"Show only with enough mana\" it also waits until your mana is enough for the totem."]
-			.. " " .. L["As Elemental an enemy within 20 yards is enough: against a single enemy the sim places Searing Totem, which reaches that far."] end
-	end
-	-- Umgekehrte Anzeige: ein Satz je Art, für eingebaute und eigene Alarme gleich
-	if ns.inverted(selected) then
-		sentence = kind == "ready" and L["Reversed display: shows while the spell is cooling down, with the time it has left."]
-			or kind == "missing" and L["Reversed display: shows while the aura is there, with the time it has left."]
-			or L["Reversed display: shows while the aura is missing."]
-	end
-	local description = sentence or KIND_DESCRIPTIONS[kind] or ""
+	local description = describe(selected)
 	view.desc:SetText(description)
 	local state = alertState(selected)
 	local color = STATE_COLORS[state]
@@ -6832,7 +6928,7 @@ do
 		menuClose = function() if skin.menu then skin.menu:Hide() end end,
 	}
 	local BAR_NAME = "ShamanAlertsBuffBarOptions"
-	local BAR_W = 380
+	local BAR_W = math.floor((CONTENT_W - 10) / 2)
 	local barWindow
 	local barWidgets = {}
 
@@ -6848,11 +6944,15 @@ do
 	local requestWindow
 	local function showRequests()
 		local B = ns.Buffs
+		if (not barWindow or not barWindow:IsShown()) and not ns.ShowBuffOptions() then return end
 		if not requestWindow then
-			local w = newWindow(ADDON_NAME .. "ClassBuffOptions", 380, 462)
+			local w = newWindow(ADDON_NAME .. "ClassBuffOptions", BAR_W, 510)
 			requestWindow = w
+			-- Keep both columns at the same scale, including when docked.
+			w:SetParent(barWindow)
+			w.host=barWindow
 			w:ClearAllPoints()
-			w:SetPoint("TOPLEFT", barWindow, "TOPRIGHT", 6, 0)
+			w:SetPoint("TOPLEFT", barWindow, "TOPRIGHT", 10, 0)
 			local keep, widgets = sink, {}
 			sink = { list = widgets }
 			addText(w, L["Class buffs"], skin.font("GameFontNormal"), 12, -6)
@@ -6873,7 +6973,7 @@ do
 				w.spec = spec
 				refresh()
 			end
-			w.pick = addButton(w, "", 352, 12, -34, function()
+			w.pick = addButton(w, "", 344, 12, -34, function()
 				local list = specs()
 				for i, entry in ipairs(list) do
 					if entry[1] == w.spec then choose(list[i % #list + 1][1]); break end
@@ -6887,7 +6987,7 @@ do
 			end
 			local function row(i, key)
 				local function current() return key or cfg().order:sub(i, i) end
-				local y = -88 - (i - 1) * 28
+				local y = -92 - (i - 1) * 30
 				local box = addCheck(w, "", 12, y, function() return cfg()[current()] end,
 					function(on) cfg()[current()] = on; changed() end)
 				local update = box.Refresh
@@ -6902,17 +7002,17 @@ do
 						cfg().order = table.concat(a)
 						changed()
 					end
-					if i > 1 then addButton(w, "|TInterface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up:22|t", 30, 300, y, function() swap(i - 1) end) end
-					if i < 3 then addButton(w, "|TInterface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up:22|t", 30, 334, y, function() swap(i + 1) end) end
+					if i > 1 then tip(addButton(w, "|TInterface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up:22|t", 30, 292, y, function() swap(i - 1) end),ns.Studio.L("Move up one place.","Um einen Platz nach oben verschieben."),L["Blessings in order of preference"]) end
+					if i < 3 then tip(addButton(w, "|TInterface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up:22|t", 30, 326, y, function() swap(i + 1) end),ns.Studio.L("Move down one place.","Um einen Platz nach unten verschieben."),L["Blessings in order of preference"]) end
 				end
 			end
 			for i = 1, 3 do row(i) end
 			for i, key in ipairs({ "D", "I", "S", "F" }) do row(i + 3, key) end
-			w.auto = addCheck(w, L["Automatically ask for a different blessing"], 12, -296,
+			w.auto = addCheck(w, L["Automatically ask for a different blessing"], 12, -318,
 				function() return cfg().auto end, function(on) cfg().auto = on; changed() end)
-			addText(w, L["Only outside combat after a new, unwanted blessing. One message per minute. Requires class buffs, even if the bar is hidden."], nil, 14, -326, 350)
-			addButton(w, L["Reset"], 166, 12, -424, function() B.Preferences(w.spec, true); changed() end)
-			addButton(w, L["Close"], 166, 198, -424, function() w:Hide() end)
+			addText(w, L["Only outside combat after a new, unwanted blessing. One message per minute. Requires class buffs, even if the bar is hidden."], nil, 14, -354, 340)
+			addButton(w, L["Reset"], 166, 12, -470, function() B.Preferences(w.spec, true); changed() end)
+			addButton(w, L["Close"], 166, 190, -470, function() w:Hide() end)
 			sink = keep
 			w:SetScript("OnShow", function() choose(B.BuffSpec() or ns.SPECS[1]) end)
 			barWindow:HookScript("OnHide", function() w:Hide() end)
@@ -6925,12 +7025,12 @@ do
 	local function createBar()
 		local B = ns.Buffs
 		local function cfg() return B.Settings() end
-		barWindow = newWindow(BAR_NAME, BAR_W, 452)
+		barWindow = newWindow(BAR_NAME, BAR_W, 510)
 		barWindow.widgets = barWidgets
 		addText(barWindow, L["Buff bar"], skin.font("GameFontNormal"), 10, -6)
 		addText(barWindow, L["A row of icons, one for each kind of raid consumable the sim takes for your specialization. Red: the buff is missing, a click takes it. Green: it is on you, with the time left. Grey: none in your bags. Under the mouse an icon unfolds what else fits its place."],
 			nil, 12, -32, BAR_W - 24)
-		barWindow.specLine = addText(barWindow, "", skin.font("GameFontHighlightSmall"), 12, -84, BAR_W - 24)
+		barWindow.specLine = addText(barWindow, "", skin.font("GameFontHighlightSmall"), 12, -118, BAR_W - 24)
 		barWindow.specLine:SetTextColor(0.7, 0.9, 1)
 		local keep = sink
 		sink = { list = barWidgets, changed = function() B.Refresh() end }
@@ -6945,8 +7045,8 @@ do
 			barWindow[key] = box
 			return box
 		end
-		check(L["Show the buff bar"], -100, "enabled", L["Shows the bar. Drag it by the blue handle on its edge. Also: /sha buffs"])
-		local showButton = tip(addButton(barWindow, "", 340, 12, -132, function()
+		check(L["Show the buff bar"], -148, "enabled", L["Shows the bar. Drag it by the blue handle on its edge. Also: /sha buffs"])
+		local showButton = tip(addButton(barWindow, "", 340, 12, -180, function()
 			local order, index = B.SHOW_ORDER, 1
 			for position, key in ipairs(order) do
 				if key == cfg().show then index = position end
@@ -6967,19 +7067,20 @@ do
 			refreshBar()
 		end)
 		barWindow.show = showButton
-		check(L["Only what is missing"], -162, "onlyMissing", L["Hides the icons whose buff is on you."])
-		check(L["Hide what I do not carry"], -188, "hideEmpty", L["Hides the icons of missing buffs that you have nothing for in your bags."])
-		check(L["Hide in combat"], -214, "combatHide", L["Hides the bar while you fight. The game does not tell addons your buffs in combat anyway."])
-		check(L["Top to bottom"], -240, "vertical", L["Stacks the icons in a column instead of a row."])
-		check(L["Lock the bar"], -266, "locked", L["Hides the blue handle, so the bar can no longer be dragged."])
-		check(L["Weapon buffs too"], -292, "weapons", L["Adds an icon for each weapon hand: the oil or stone the sim takes for your specialization, or the kinds you chose for the weapon buff supply. It shows whether one is on the weapon and for how long; a click applies it."])
-		check(L["Request missing class buffs"], -318, "classBuffs", L["A question mark shows a missing buff when its class is in the group. Click to request it in chat outside combat."])
-		barWindow.classOptions = addButton(barWindow, L["Class buffs"] .. "...", 340, 12, -346, showRequests)
-		barWindow.size = tip(addSlider(barWindow, "BuffBarSize", L["Icon size"], 14, -398, 20, 56, 2,
+		check(L["Only what is missing"], -210, "onlyMissing", L["Hides the icons whose buff is on you."])
+		check(L["Hide what I do not carry"], -236, "hideEmpty", L["Hides the icons of missing buffs that you have nothing for in your bags."])
+		check(L["Hide in combat"], -262, "combatHide", L["Hides the bar while you fight. The game does not tell addons your buffs in combat anyway."])
+		check(L["Top to bottom"], -288, "vertical", L["Stacks the icons in a column instead of a row."])
+		check(L["Lock the bar"], -314, "locked", L["Hides the blue handle, so the bar can no longer be dragged."])
+		check(L["Weapon buffs too"], -340, "weapons", L["Adds an icon for each weapon hand: the oil or stone the sim takes for your specialization, or the kinds you chose for the weapon buff supply. It shows whether one is on the weapon and for how long; a click applies it."])
+		check(L["Request missing class buffs"], -366, "classBuffs", L["A question mark shows a missing buff when its class is in the group. Click to request it in chat outside combat."])
+		barWindow.classOptions = tip(addButton(barWindow, L["Class buffs"] .. "...", 340, 12, -394, showRequests),
+			ns.Studio.L("Choose preferred blessings per spec. Automatic requests are optional.","Wähle deine bevorzugten Segen je Skillung. Automatische Anfragen sind optional."))
+		barWindow.size = tip(addSlider(barWindow, "BuffBarSize", L["Icon size"], 14, -446, 20, 56, 2,
 			function(value) return tostring(value) end,
 			function() return cfg().size end,
 			function(value) cfg().size = value end), L["How large the icons of the bar are."], L["Icon size"])
-		barWindow.shopping = addButton(barWindow, L["Raid shopping"], 150, BAR_W - 162, -420, function()
+		barWindow.shopping = addButton(barWindow, L["Raid shopping"], 150, BAR_W - 162, -468, function()
 			if ns.ShowShopping then ns.ShowShopping() end
 		end)
 		sink = keep

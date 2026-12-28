@@ -76,12 +76,19 @@ GetTotemInfo=function() return true,"Earth",nil,nil,123 end
 C_UnitAuras={GetPlayerAuraBySpellID=function(id) if id==8076 then return {sourceUnit="raid2"} end end}
 T.Update()
 marked(2,true)
-C_UnitAuras.GetPlayerAuraBySpellID=function() return {sourceUnit="player"} end
-T.Update()
+local reads=0
+C_UnitAuras.GetPlayerAuraBySpellID=function() reads=reads+1;return {sourceUnit="player"} end
+for i=1,10 do now=now+.2; f.scripts.OnUpdate(f,.2) end
+assert(reads==0 and not f:IsShown(),"no idle aura polling")
+for i=1,20 do f.scripts.OnEvent(f,"UNIT_AURA","player") end
+assert(f:IsShown())
+now=now+.2
+f.scripts.OnUpdate(f,.2)
 marked(2,false)
+assert(reads==5 and not f:IsShown(),"one scan per burst")
 cast("raid2",8075)
 marked(2,true)
-now=253
+now=now+31
 f.scripts.OnUpdate(f,.6)
 marked(2,false)
 cast("raid2",8075)
@@ -93,4 +100,20 @@ marked(2,false)
 T.settings.markDuplicates=true
 T.Apply()
 marked(2,true)
+T.SetUnlocked(false)
+-- An incomplete name cache must recover, with no spellbook event.
+local missing=true
+C_Spell.GetSpellName=function(id)
+ if id==8835 and not missing then return "Grace" end
+ return spells[id]
+end
+GetTotemDuration=function(i) if i==4 then return {} end end
+GetTotemInfo=function() return true,"Grace III",nil,nil,123 end
+T.Update()
+cast("raid2",8835)
+marked(4,false)
+missing=false
+now=now+6
+f.scripts.OnUpdate(f,.1)
+marked(4,true)
 io.write("Duplicate totem checks passed\n")

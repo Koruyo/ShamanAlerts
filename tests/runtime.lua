@@ -330,10 +330,25 @@ do
 		end,
 	}
 	local function event(name) frame.scripts.OnEvent(frame, name) end
+	tm = 100
 	T.settings.enabled, T.settings.cooldowns, T.settings.cdSpells = true, true, "71, 72"
 	T.Apply()
 	local first = T.cdIcons[1]
 	assert(first.running and first.binding == 71)
+	tm=200
+	T.UpdateCooldowns()
+	assert(first.running==false,"expired spell timer")
+	tm=100
+	local writes=0
+	first.cooldown.SetCooldown=function() writes=writes+1 end
+	T.UpdateCooldowns()
+	T.UpdateCooldowns()
+	assert(first.running and writes==1)
+	tm=200
+	T.UpdateCooldowns()
+	tm=100
+	T.UpdateCooldowns()
+	assert(writes==2)
 	local cleared, alpha, art = 0
 	first.cooldown.Clear = function() cleared = cleared + 1 end
 	first.icon.SetAlpha = function(_, value) alpha = value end
@@ -382,6 +397,13 @@ do
 	tm = 111
 	bar.scripts.OnUpdate(bar, 0.2)
 	assert(left == 0 and not bar.scripts.OnUpdate and not T.IsActive(1))
+	tm=101
+	T.settings.style="icons"
+	T.Apply()
+	assert(T.slots[1].activeTotem and not bar.scripts.OnUpdate)
+	tm=111
+	T.slots[1].cooldown.scripts.OnCooldownDone()
+	assert(not T.slots[1].activeTotem)
 end
 io.write("Cooldown and totem checks passed\n")
 

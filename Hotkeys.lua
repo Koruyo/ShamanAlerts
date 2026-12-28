@@ -69,26 +69,42 @@ local function mainOffset()
 	return (math.max(1, page) - 1) * 12
 end
 
--- Die Zauber, die im Text eines Makros stehen: aus #showtooltip, /cast, /use
--- und /castsequence, ohne Bedingungen in eckigen Klammern.
+-- Macro labels can show an unrelated icon. Prefer the actual commands.
+local commands = { ["/cast"]="cast", ["/wirken"]="cast", ["/zauber"]="cast",
+	["/use"]="use", ["/benutzen"]="use", ["/castsequence"]="sequence" }
+for kind,alias in pairs({CAST="cast",USE="use",CASTSEQUENCE="sequence"}) do
+	for i=1,8 do
+		local word=_G["SLASH_"..kind..i]
+		if type(word)=="string" then commands[word:lower()]=alias end
+	end
+end
+
 function H.MacroSpells(body)
-	local names = {}
-	if type(body) ~= "string" then return names end
+	local names,labels,slots,items = {},{},{},{}
+	if type(body)~="string" then return names,slots,items end
+	local action=false
 	for line in body:gmatch("[^\r\n]+") do
-		local command, rest = line:match("^%s*([#/]%a+)%s+(.+)$")
-		command = command and command:lower()
-		if command == "#showtooltip" or command == "#show" or command == "/cast" or command == "/use" or command == "/castsequence" or command == "/wirken" or command == "/zauber" then
+		local command,rest=line:match("^%s*([#/]%S+)%s+(.+)$")
+		command=command and command:lower()
+		local kind=commands[command]
+		if kind or command=="#showtooltip" or command=="#show" then
+			if kind then action=true end
+			local list=kind and names or labels
 			for piece in rest:gmatch("[^;]+") do
-				piece = piece:gsub("%b[]", "")
-				if command == "/castsequence" then piece = piece:gsub("reset=%S+", "") end
+				piece=piece:gsub("%b[]","")
+				if kind=="sequence" then piece=piece:gsub("reset=%S+","") end
 				for name in piece:gmatch("[^,]+") do
-					name = name:gsub("%(.-%)%s*$", ""):gsub("^[%s!]+", ""):gsub("%s+$", "")
-					if name ~= "" then names[#names + 1] = name end
+					name=name:gsub("%([^()]*%)%s*$",""):gsub("^[%s!]+",""):gsub("%s+$","")
+					local slot=kind=="use" and tonumber(name)
+					local item=name:match("^item:(%d+)")
+					if slot and (slot==13 or slot==14) then slots[slot]=true
+					elseif item and kind then items[tonumber(item)]=true
+					elseif name~="" then list[#list+1]=name end
 				end
 			end
 		end
 	end
-	return names
+	return action and names or labels,slots,items
 end
 
 -- Der Text des Makros auf einem Platz. Der Client nennt je nach Version die
@@ -96,7 +112,7 @@ end
 local function macroBody(slot, id)
 	if type(GetMacroBody) ~= "function" then return nil end
 	local index
-	if type(GetMacroInfo) == "function" then
+	if id and type(GetMacroInfo) == "function" then
 		local ok, name = pcall(GetMacroInfo, id)
 		if ok and type(name) == "string" and not isSecret(name) then index = id end
 	end
@@ -104,7 +120,7 @@ local function macroBody(slot, id)
 		local ok, name = pcall(GetActionText, slot)
 		if ok and type(name) == "string" and not isSecret(name) and name ~= "" then
 			local found, byName = pcall(GetMacroIndexByName, name)
-			if found and type(byName) == "number" and byName > 0 then index = byName end
+			if found and not isSecret(byName) and type(byName) == "number" and byName > 0 then index = byName end
 		end
 	end
 	if not index then return nil end
@@ -122,19 +138,24 @@ local function slotSpell(slot)
 	if kind == "item" then return nil, nil, id end -- ein Gegenstand (Manatrank, Rune)
 	if kind == "macro" then
 		local spell
+		if isSecret(subType) then return nil end
 		if subType == "spell" then
 			spell = id -- neuere Clients nennen gleich den Zauber des Makros
 		elseif type(GetMacroSpell) == "function" then
 			local found, result = pcall(GetMacroSpell, id)
 			if found and type(result) == "number" and not isSecret(result) then spell = result end
 		end
-		return spell, H.MacroSpells(macroBody(slot, id))
+		-- A spell ID is not a macro index, even when both numbers happen to match.
+		local index=id
+		if subType=="spell" then index=nil end
+		local names,slots,items = H.MacroSpells(macroBody(slot,index))
+		return spell,names,nil,slots,items
 	end
 	return nil
 end
 
 local function scan()
-	cache = { names = {}, ids = {}, items = {} }
+	cache = { names = {}, ids = {}, items = {}, slots = {} }
 	if type(GetActionInfo) ~= "function" or type(GetBindingKey) ~= "function" then return end
 	for _, bar in ipairs(BARS) do
 		local first = bar.main and mainOffset() or bar[2]
@@ -142,7 +163,11 @@ local function scan()
 			local ok, key = pcall(GetBindingKey, bar[1] .. index)
 			local text = ok and not isSecret(key) and H.Shorten(key) or nil
 			if text then
-				local id, names, item = slotSpell(first + index)
+				local id, names, item, slots, items = slotSpell(first + index)
+				if slots then
+					for slot in pairs(slots) do cache.slots[slot]=cache.slots[slot] or text end
+					for entry in pairs(items) do cache.items[entry]=cache.items[entry] or text end
+				end
 				if item and cache.items[item] == nil then cache.items[item] = text end
 				if id then
 					if cache.ids[id] == nil then cache.ids[id] = text end
@@ -174,8 +199,9 @@ end
 -- Die Taste zu einer Menge von Namen und IDs (ein Alarm kennt oft mehrere Ränge).
 -- Die Taste eines Gegenstands aus der Liste (der erste, der auf einer Leiste liegt), auch über ein Makro mit
 -- seinem Namen. nil: liegt auf keiner Taste.
-function H.ForItems(items)
+function H.ForItems(items,slot)
 	if not cache then scan() end
+	if slot and cache.slots[slot] then return cache.slots[slot] end
 	for _, id in ipairs(items or {}) do
 		if cache.items[id] then return cache.items[id] end
 	end
@@ -188,8 +214,9 @@ function H.ForItems(items)
 	return nil
 end
 
-function H.ForSpells(names, ids)
+function H.ForSpells(names, ids, preferred)
 	if not cache then scan() end
+	if preferred and cache.ids[preferred] then return cache.ids[preferred] end
 	for id in pairs(ids or {}) do
 		if cache.ids[id] then return cache.ids[id] end
 	end

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.88.0
+- Larger text, clearer spacing and a wider alert list. Search now finds more settings, including class buff requests and blessing priorities.
+- Added contextual help in both editors and a clickable stack preview in Overview. Compare the last two stacks without changing your alert.
+- Editing another alert no longer interrupts active event timers or breaks fallback displays in combat. Advanced alerts with custom artwork follow updated normal trigger settings.
+- Improved hotkey detection for spell ranks, macros and trinkets. Reduced repeated updates and improved duplicate totem warnings.
+
 ## 2.87.6
 - The totem bar now marks your active totem in red with an exclamation point when it detects the same totem from another shaman in your party or raid subgroup. Grounding, Earthbind and Tremor are excluded.
 - Other shamans' totem durations are estimated. The warning can persist if a totem is destroyed early. To turn it off, uncheck “Mark duplicates in red” in the totem bar settings.
