@@ -1696,9 +1696,8 @@ function S.FromAlert(alert)
 	local def,s = alert.def,alert.s
 	local id
 	for k,on in pairs(s.spellIDs or {}) do if on and type(k) == "number" and (not id or k < id) then id=k end end
-	if def.kind=="ready" and C_Spell and C_Spell.GetSpellInfo and s.auraName and s.auraName~="" then
-		local ok,spell=pcall(C_Spell.GetSpellInfo,s.auraName)
-		if ok and spell and safe(spell.spellID) then id=spell.spellID end
+	if def.kind=="ready" and not def.items then
+		id=ns.readySpellOf(alert) or id
 	end
 	if alert.key=="maelstrom" and s.spellIDs and s.spellIDs[408505] then id=408505 end
 	if not id then id=(def.castIDs or {})[1] end

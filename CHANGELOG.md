@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.87.4
+- Ready alerts now use the same learned spell rank for usability, range, cooldown and conversion to Advanced. A conflicting spell name no longer overrides a clear result for the spell ID.
+- Improved fire totem checks when only the spellbook reports a learned spell. Existing alerts and profiles are preserved.
+
 ## 2.87.3
 - Fire Nova now works on a single target by default. The separate boss toggle has been removed. The fire totem reminder can appear while Fire Nova is on cooldown.
 - Dragonbreath Chili has its own buff bar slot and timer alongside Well Fed.

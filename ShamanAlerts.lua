@@ -1567,6 +1567,7 @@ do
 		def.key = key
 		def.titlePattern, def.titleID, def.titleFallback = o.pattern, o.id, o.fallback
 		def.learnNames = o.names or {}
+		def.rankOrder = o.ids
 		def.castIDs, def.talentSpell, def.defaultIcon = nil, nil, o.icon
 		for field, value in pairs(o.def or {}) do def[field] = value end
 		local d = def.defaults
@@ -2018,6 +2019,7 @@ local function learnSpellIDs()
 			end
 		end
 		if learned then
+			alert.known, alert.readySpell, alert.rotationID = nil, nil, nil
 			msg(L["%s: learned aura ID %d, rebuilding the display."], alert.def.title, learned)
 			Build(alert)
 			if state.moving == alert and alert.preview then ns.applyPreview(alert) end -- das Symbol kann sich geändert haben
@@ -3660,7 +3662,7 @@ local function spellKnown(alert)
 			end
 		end
 		local byIDs = talentOnly and { IsPlayerSpell } or { IsPlayerSpell, IsSpellKnown, C_SpellBook and C_SpellBook.IsSpellKnown }
-		for _, byID in ipairs(byIDs) do
+		for _, byID in pairs(byIDs) do
 			if type(byID) == "function" then
 				checked = true
 				for id in pairs(alert.s.spellIDs) do
@@ -3689,20 +3691,28 @@ ns.spellKnown = spellKnown
 local function spellUsable(alert, lenient)
 	local check = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
 	if not check then return nil end
-	-- Use the learned rank first. Localized spell names can resolve to the wrong rank.
-	if alert.key == "firenova" then
+	-- A readable ID result takes precedence over a conflicting localized name.
+	-- Ordinary alerts only require resources. Reactive ones require a usable spell.
+	local strict = alert.def.strictUsable and not lenient
+	if alert.def.kind == "ready" and not alert.def.items then
 		local id = ns.readySpellOf(alert)
 		if id then
 			local ok, usable, noMana = pcall(check, id)
-			if ok and not isSecret(usable) and usable == true then return true end
-			if ok and not isSecret(noMana) and noMana == true then return false end
+			if ok then
+				if not isSecret(usable) and usable == true then return true end
+				if not isSecret(noMana) and noMana == true then return false end
+				if not isSecret(usable) and usable == false then
+					if strict then return false end
+					return nil
+				end
+			end
 		end
 	end
 	local lacksMana = false
-	local lookup = not lenient and alert.def.strictUsable and C_Spell and C_Spell.GetSpellInfo
+	local lookup = strict and C_Spell and C_Spell.GetSpellInfo
 	for name in pairs(auraNames(alert)) do
 		local ok, usable, noMana = pcall(check, name)
-		if ok and usable ~= nil and not isSecret(usable) then
+		if ok and not isSecret(usable) and usable ~= nil then
 			if usable == true then return true end
 			if not isSecret(noMana) and noMana == true then lacksMana = true end
 			if lookup then
@@ -3715,36 +3725,74 @@ local function spellUsable(alert, lenient)
 	return nil
 end
 
--- Der Zauber eines "Zauber bereit"-Alarms: die ID aus dem Zauberbuch (höchster
--- bekannter Rang), sonst eine bekannte der eingetragenen IDs. nil = unbekannt.
+function ns.learnedSpellID(id)
+	local function knows(fn)
+		if type(fn) ~= "function" then return false end
+		local ok, yes = pcall(fn, id)
+		return ok and not isSecret(yes) and yes == true
+	end
+	return knows(IsPlayerSpell) or knows(IsSpellKnown) or knows(C_SpellBook and C_SpellBook.IsSpellKnown)
+end
+
+-- Cooldown, range and usability must refer to the same learned spell.
 local function readySpell(alert)
 	if alert.readySpell ~= nil then return alert.readySpell or nil end
-	local found = false
+	local def, s = alert.def, alert.s
 	local lookup = C_Spell and C_Spell.GetSpellInfo
+	local named
 	if lookup then
-		for name in pairs(auraNames(alert)) do
+		local function resolve(name)
 			local ok, info = pcall(lookup, name)
-			if ok and type(info) == "table" and type(info.spellID) == "number" and not isSecret(info.spellID) then
-				found = info.spellID
-				break
+			if not ok or isSecret(info) or type(info) ~= "table" then return end
+			local id = info.spellID
+			if not isSecret(id) and type(id) == "number" and id > 0
+				and not (s.blockedIDs and s.blockedIDs[id]) then return id end
+		end
+		if s.auraName and s.auraName ~= "" then named = resolve(s.auraName) end
+		if not named then
+			for name in pairs(auraNames(alert)) do
+				local id = resolve(name)
+				if id and (not named or s.spellIDs[id]) then named = id end
+				if named and s.spellIDs[named] then break end
 			end
 		end
 	end
-	if not found then
-		for _, byID in ipairs({ IsPlayerSpell, IsSpellKnown }) do
-			if type(byID) == "function" and not found then
-				for _, id in ipairs(sortedSpellIDs(alert)) do
-					local ok, known = pcall(byID, id)
-					if ok and not isSecret(known) and known == true then
-						found = id
-						break
+
+	local found
+	if def.kind == "ready" and not def.items then
+		local ids = sortedSpellIDs(alert)
+		local order = {}
+		for i, id in ipairs(def.rankOrder or ids) do order[id] = i end
+		local subtext = C_Spell and C_Spell.GetSpellSubtext or GetSpellSubtext
+		local bestRank, bestOrder = -1, -1
+		if named and not s.spellIDs[named] then ids[#ids+1] = named end
+		for _, id in ipairs(ids) do
+			if not (s.blockedIDs and s.blockedIDs[id]) and ns.learnedSpellID(id) then
+				local rank = 0
+				if subtext and #ids > 1 then
+					local ok, text = pcall(subtext, id)
+					if ok and not isSecret(text) and type(text) == "string" then
+						rank = tonumber(text:match("%d+")) or 0
 					end
+				end
+				-- Declared rank order handles descending IDs (Hammer of Wrath).
+				local priority = order[id] or (id == named and #ids+1 or 0)
+				if rank > bestRank or (rank == bestRank and priority > bestOrder) then
+					found, bestRank, bestOrder = id, rank, priority
 				end
 			end
 		end
+	else
+		-- An aura ID can differ from the spell used to apply it.
+		found = named
+		if not found then
+			for _, id in ipairs(sortedSpellIDs(alert)) do
+				if ns.learnedSpellID(id) then found = id; break end
+			end
+		end
 	end
-	alert.readySpell = found
-	return found or nil
+	alert.readySpell = found or named or false
+	return alert.readySpell or nil
 end
 ns.readySpellOf = readySpell
 
@@ -5180,16 +5228,9 @@ function ns.fireTotemAffordable()
 	local check = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
 	if not check then return nil end
 	for _, id in ipairs(ns.FIRE_TOTEM_IDS) do
-		local known = false
-		for _, byID in ipairs({ IsPlayerSpell, IsSpellKnown }) do
-			if type(byID) == "function" then
-				local ok, result = pcall(byID, id)
-				if ok and not isSecret(result) and result == true then known = true end
-			end
-		end
-		if known then
+		if ns.learnedSpellID(id) then
 			local ok, usable, noMana = pcall(check, id)
-			if not ok or usable == nil or isSecret(usable) then return nil end
+			if not ok or isSecret(usable) or usable == nil then return nil end
 			if usable == true then return true end
 			if not isSecret(noMana) and noMana == true then return false end
 			return nil
@@ -5203,7 +5244,10 @@ function ns.othersAvailable(alert)
 	if type(list) ~= "string" or list == "" then return false end
 	for key in list:gmatch("[^,%s]+") do
 		local other = alerts[key]
-		if other and other ~= alert and spellReady(other) == true and spellUsable(other) ~= false then return true, other end
+		if other and other ~= alert and spellReady(other) == true then
+			local usable = spellUsable(other)
+			if usable == true or (usable == nil and not other.def.strictUsable) then return true, other end
+		end
 	end
 	return false
 end
@@ -5240,8 +5284,10 @@ function conditionMet(alert)
 	local hintTotem = alert.current ~= nil and alert.current.hints ~= nil and ns.Totems ~= nil and ns.Totems.IsActive(1) == false
 	-- Umgekehrte Anzeige: Was nur sagt, ob sich der Zauber gerade wirken lässt oder lohnt, gilt nicht.
 	local inverted = ns.inverted(alert)
-	if alert.s.needUsable and not inverted and not (hintTotem and alert.key == "firenova")
-		and spellUsable(alert, hintTotem) == false then return false end
+	if alert.s.needUsable and not inverted and not (hintTotem and alert.key == "firenova") then
+		local usable = spellUsable(alert, hintTotem)
+		if usable == false or (alert.def.strictUsable and not hintTotem and usable == nil) then return false end
+	end
 	-- The combined reminder is explicitly enabled. The standalone reminder
 	-- also works before the first cast if the spellbook confirms a fire totem.
 	local fireAlert = alert.def.kind == "totem" and alert.def.element == 1
@@ -6411,6 +6457,7 @@ local function rebuildAlertList()
 		local alert = byKey[def.key] or { key = def.key, soundRegs = {} }
 		alert.def = def
 		alert.s = db.alerts[def.key]
+		alert.known, alert.readySpell, alert.rotationID = nil, nil, nil
 		alerts[#alerts + 1] = alert
 		alerts[def.key] = alert
 	end
@@ -7577,6 +7624,7 @@ function ns.removeSpellID(alert, id)
 	if not alert.s.spellIDs[id] then return false end
 	alert.s.spellIDs[id] = nil
 	alert.s.blockedIDs[id] = true
+	alert.known, alert.readySpell, alert.rotationID = nil, nil, nil
 	return true
 end
 
@@ -7607,7 +7655,7 @@ commands.id = function(rest)
 			alert.s.spellIDs[id], alert.s.blockedIDs[id] = true, nil
 		end
 	end
-	alert.readySpell, alert.known = nil, nil
+	alert.readySpell, alert.known, alert.rotationID = nil, nil, nil
 	afterChange(alert)
 	msg(L["%s: aura IDs %s."], alert.def.title, table.concat(sortedSpellIDs(alert), ", "))
 	return true
