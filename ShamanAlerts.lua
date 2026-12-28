@@ -1928,14 +1928,21 @@ function ns.gameNames(def)
 end
 
 local function auraNames(alert)
+	local game, custom = ns.gameNames(alert.def), alert.s.auraName
+	-- Cast tracking checks many alerts against the same localized spell names.
+	if not alert.def.talentSpell and alert.nameSource == game and alert.nameCustom == custom then
+		return alert.nameSet
+	end
 	local names = {}
 	for _, name in ipairs(alert.def.learnNames) do names[name] = true end
-	for name in pairs(ns.gameNames(alert.def)) do names[name] = true end
-	local custom = alert.s.auraName
+	for name in pairs(game) do names[name] = true end
 	if type(custom) == "string" and custom ~= "" then names[custom] = true end
 	if alert.def.talentSpell and C_Spell and C_Spell.GetSpellName then
 		local ok, name = pcall(C_Spell.GetSpellName, alert.def.talentSpell)
 		if ok and type(name) == "string" and not isSecret(name) and name ~= "" then names[name] = true end
+	end
+	if not alert.def.talentSpell then
+		alert.nameSource, alert.nameCustom, alert.nameSet = game, custom, names
 	end
 	return names
 end
@@ -2938,13 +2945,14 @@ local function noteCast(spellID)
 		local ok, found = pcall(C_Spell.GetSpellName, spellID)
 		if ok and type(found) == "string" and not isSecret(found) then name = found end
 	end
+	local at = GetTime and GetTime() or 0
 	for _, alert in ipairs(alerts) do
 		-- 2.79.8: merken, wann der Zauber eines "Zauber bereit"-Alarms zuletzt gewirkt wurde (für "Pause nach", ns.pausedNow)
 		if alert.def.kind == "ready" and (alert.s.spellIDs[spellID] or (name and auraNames(alert)[name])) then
-			alert.usedAt = GetTime and GetTime() or 0
+			alert.usedAt = at
 		end
 		if alert.def.kind == "missing" and (alert.s.spellIDs[spellID] or (name and auraNames(alert)[name])) then
-			alert.castAt = GetTime and GetTime() or 0
+			alert.castAt = at
 			-- false heißt: Das Spiel verrät nicht, auf wen der Zauber ging.
 			alert.castTarget = nil
 			if alert.def.unit == "target" then
@@ -3697,14 +3705,28 @@ local function spellUsable(alert, lenient)
 	if alert.def.kind == "ready" and not alert.def.items then
 		local id = ns.readySpellOf(alert)
 		if id then
-			local ok, usable, noMana = pcall(check, id)
-			if ok then
-				if not isSecret(usable) and usable == true then return true end
-				if not isSecret(noMana) and noMana == true then return false end
-				if not isSecret(usable) and usable == false then
-					if strict then return false end
-					return nil
+			-- Cache the raw outcome only. A totem hint and a strict alert
+			-- interpret the same negative answer differently.
+			local cache = state.readyCache
+			local outcome = cache and cache.usability and cache.usability[id]
+			if not outcome then
+				local ok, usable, noMana = pcall(check, id)
+				outcome = "unknown"
+				if ok then
+					if not isSecret(usable) and usable == true then outcome = "usable"
+					elseif not isSecret(noMana) and noMana == true then outcome = "resource"
+					elseif not isSecret(usable) and usable == false then outcome = "blocked" end
 				end
+				if cache then
+					cache.usability = cache.usability or {}
+					cache.usability[id] = outcome
+				end
+			end
+			if outcome == "usable" then return true end
+			if outcome == "resource" then return false end
+			if outcome == "blocked" then
+				if strict then return false end
+				return nil
 			end
 		end
 	end
@@ -3725,13 +3747,18 @@ local function spellUsable(alert, lenient)
 	return nil
 end
 
+-- A missing or restricted API is not evidence that a spell is unlearned.
 function ns.learnedSpellID(id)
+	local result
 	local function knows(fn)
-		if type(fn) ~= "function" then return false end
+		if type(fn) ~= "function" then return end
 		local ok, yes = pcall(fn, id)
-		return ok and not isSecret(yes) and yes == true
+		if ok and not isSecret(yes) then
+			if yes == true then return true end
+			if yes == false then result = false end
+		end
 	end
-	return knows(IsPlayerSpell) or knows(IsSpellKnown) or knows(C_SpellBook and C_SpellBook.IsSpellKnown)
+	return knows(IsPlayerSpell) or knows(IsSpellKnown) or knows(C_SpellBook and C_SpellBook.IsSpellKnown) or result
 end
 
 -- Cooldown, range and usability must refer to the same learned spell.
@@ -3805,15 +3832,18 @@ function ns.readSpellReady(id)
 	if not (id and lookup) then return nil end
 	local ok, info = pcall(lookup, id)
 	if not ok then return nil end
+	if isSecret(info) then return nil end
 	if info == nil then return true end
-	if isSecret(info) or type(info) ~= "table" then return nil end
+	if type(info) ~= "table" or isSecret(info.isEnabled) or info.isEnabled == false or info.isEnabled == 0 then return nil end
 	local active, onGCD = info.isActive, info.isOnGCD
 	if isSecret(active) or isSecret(onGCD) then return nil end
 	if active == nil then
 		-- ältere Schnittstelle: Start und Dauer als Zahlen
 		local start, duration = info.startTime, info.duration
 		if isSecret(start) or isSecret(duration) or type(duration) ~= "number" then return nil end
-		return not (duration > 1.6 and (start or 0) > 0)
+		if duration <= 1.6 then return true end
+		if type(start) ~= "number" then return nil end
+		return start <= 0 or start + duration <= GetTime()
 	end
 	return not (active and not onGCD)
 end
@@ -3842,9 +3872,20 @@ local function spellInRange(alert)
 	local id = readySpell(alert)
 	local check = C_Spell and C_Spell.IsSpellInRange
 	if not (id and check) then return nil end
+	local cache = state.readyCache
+	local ranges = cache and cache.ranges
+	if ranges and ranges[id] ~= nil then
+		if ranges[id] == "unknown" then return nil end
+		return ranges[id]
+	end
 	local ok, result = pcall(check, id, "target")
-	if not ok or result == nil or isSecret(result) then return nil end
-	return result == true or result == 1
+	local value
+	if ok and not isSecret(result) and result ~= nil then value = result == true or result == 1 end
+	if cache then
+		if not ranges then ranges = {}; cache.ranges = ranges end
+		ranges[id] = value == nil and "unknown" or value
+	end
+	return value
 end
 
 -- Hat der Spieler gerade Aggro (ein Gegner greift ihn an)? nil heißt: Das
@@ -4518,8 +4559,8 @@ function ns.applyReach(alert)
 	if alert.def.kind=="stacks" and ns.Studio and not ns.Studio.Allowed(alert) then reach=0 end
 	local alpha = reach * (alert.fadeFactor or 1) * (alert.overlapFactor or 1) * (alert.behindFactor or 1)
 	if current.wrapAlpha == alpha then return end
-	if current.screenEdge then pcall(current.screenEdge.SetAlpha,current.screenEdge,alpha) end
 	current.wrapAlpha = alpha
+	if current.screenEdge and not pcall(current.screenEdge.SetAlpha,current.screenEdge,alpha) then current.wrapAlpha = nil end
 	if alert.def.kind == "stacks" then
 		-- Stapel-Alarme zeichnet das Spiel selbst: hier trägt der ganze Container die Deckkraft.
 		if current.container and not pcall(current.container.SetAlpha, current.container, alpha) then
@@ -4527,7 +4568,7 @@ function ns.applyReach(alert)
 		end
 	else
 		for _, visual in ipairs(ns.allVisuals(current)) do
-			if visual.reachWrap then pcall(visual.reachWrap.SetAlpha, visual.reachWrap, alpha) end
+			if visual.reachWrap and not pcall(visual.reachWrap.SetAlpha, visual.reachWrap, alpha) then current.wrapAlpha = nil end
 		end
 	end
 end
@@ -5993,22 +6034,43 @@ local OVERLAP_FLOOR = 0.15 -- ganz verschwinden soll nichts
 local OVERLAP_NEAR = 0.6 -- Mitten näher als dieser Anteil der beiden Halbmesser: überdeckt
 
 -- Die Kreise, die ein Alarm auf dem Bildschirm belegt: { x, y, Halbmesser }.
-local function overlapCircles(alert)
+-- Resolve each geometry once per overlap pass. Editor offsets are mutable,
+-- so compare coordinates and size rather than the identity of their table.
+local function overlapCircles(alert, pass)
+	if pass and pass[alert] then return pass[alert] end
 	local s = ns.visualSettings(alert)
-	local signature = table.concat({ tostring(s.layout), tostring(s.count), tostring(s.distance), tostring(s.spread), tostring(s.size), tostring(s.x), tostring(s.y), tostring(s.copyOffsets) }, "|")
-	if alert.overlapSignature ~= signature then
-		local circles = {}
-		for _, spot in ipairs(computeSpots(s)) do
-			circles[#circles + 1] = { (s.x or 0) + spot.x, (s.y or 0) + spot.y, (spot.size or s.size or 0) / 2 }
+	local circles = alert.overlapCircles
+	local offsets = s.copyOffsets and ns.validOffsets(s.copyOffsets) and s.copyOffsets or nil
+	local same = circles and circles.layout == s.layout and circles.count == s.count
+		and circles.distance == s.distance and circles.spread == s.spread
+		and circles.size == s.size and circles.x == s.x and circles.y == s.y
+	if same and (offsets or circles.custom) then
+		for i,c in ipairs(circles) do
+			local p = offsets and offsets[tostring(i)]
+			if c.ox ~= (p and p.x) or c.oy ~= (p and p.y) or c.size ~= (p and p.size) then
+				same = false
+				break
+			end
 		end
-		alert.overlapSignature, alert.overlapCircles = signature, circles
 	end
-	return alert.overlapCircles
+	if not same then
+		circles = { layout=s.layout, count=s.count, distance=s.distance, spread=s.spread,
+			size=s.size, x=s.x, y=s.y, custom=offsets~=nil }
+		for i,spot in ipairs(computeSpots(s)) do
+			local p = offsets and offsets[tostring(i)]
+			circles[i] = { (s.x or 0)+spot.x, (s.y or 0)+spot.y, (spot.size or s.size or 0)/2,
+				ox=p and p.x, oy=p and p.y, size=p and p.size }
+		end
+		alert.overlapCircles = circles
+	end
+	if pass then pass[alert] = circles end
+	return circles
 end
 
-function ns.alertsOverlap(first, second)
-	for _, a in ipairs(overlapCircles(first)) do
-		for _, b in ipairs(overlapCircles(second)) do
+function ns.alertsOverlap(first, second, pass)
+	local left, right = overlapCircles(first,pass), overlapCircles(second,pass)
+	for _, a in ipairs(left) do
+		for _, b in ipairs(right) do
 			local dx, dy = a[1] - b[1], a[2] - b[2]
 			local near = (a[3] + b[3]) * OVERLAP_NEAR
 			if dx * dx + dy * dy < near * near then return true end
@@ -6021,7 +6083,7 @@ end
 function ns.knownShowing(alert)
 	if not OVERLAP_KINDS[alert.def.kind] or alert.cooling then return false end
 	local current = alert.current
-	if not (current and current.visuals) then return false end
+	if not (current and current.visuals) or current.wrapAlpha == 0 then return false end
 	-- Mit einer Mana-Schwelle schaltet das Spiel die Deckkraft: Ob die Grafik zu sehen ist, weiß das Addon nicht.
 	if alert.def.items and ((alert.s.maxMana or 0) > 0 or (alert.s.minMana or 0) > 0) then return false end
 	-- Nur die Grafiken ohne Ausschnitt: Ob eine Kopie zu sehen ist, die an einer Aura des Ziels hängt, weiß
@@ -6053,14 +6115,14 @@ function ns.updateOverlap()
 		order = ns.layerOrder()
 		state.overlapOrder = order
 	end
-	local front = {} -- was weiter vorne liegt und gerade sicher zu sehen ist
+	local front, geometry = {}, {} -- was weiter vorne liegt und gerade sicher zu sehen ist
 	for _, alert in ipairs(order) do
 		local factor = 1
 		if alert.current then
 			if #front > 0 then
 				local covered = 0
 				for _, other in ipairs(front) do
-					if ns.alertsOverlap(other, alert) then covered = covered + 1 end
+					if ns.alertsOverlap(other, alert, geometry) then covered = covered + 1 end
 				end
 				if covered > 0 then factor = math.max(OVERLAP_FLOOR, (1 - strength) ^ covered) end
 			end
@@ -6227,11 +6289,13 @@ local function onAuraChanged()
 	if not aurasRestricted() then learnSpellIDs() end
 	for _, alert in ipairs(alerts) do
 		if alert.def.kind == "stacks" then
-			local stacks = readStacks(alert)
-			local settings = ns.visualSettings(alert)
-			alert.lastStacks = stacks
+			-- Native application bars already track stacks, including restricted combat values.
+			alert.lastStacks = nil
 			-- Notfall-Anzeige, falls der Client keinen AuraContainer hat.
 			if not alert.current and (state.stackSlotsOK == false or alert.initError) and ns.alertEnabled(alert) and ns.Studio.Allowed(alert) and classOK(alert) and state.moving ~= alert and not alert.testing then
+				local stacks = readStacks(alert)
+				local settings = ns.visualSettings(alert)
+				alert.lastStacks = stacks
 				local preset=settings.display~="icon" and TEXTURES[settings.texture]
 				local total=preset and preset.parts or (settings.perStack and #computeSpots(settings) or 1)
 				local p=settings.proc
@@ -6252,6 +6316,7 @@ end
 
 -- Container, die am Ziel hängen, nach einem Zielwechsel neu einlesen.
 local function onTargetChanged()
+	state.bandAt, state.reachAt = nil, nil -- target may change within the same frame
 	state.targetBoss, state.bossAt = nil, nil -- ob das neue Ziel ein Boss ist, wird neu gefragt
 	for _, alert in ipairs(alerts) do
 		-- Ohne Kennung des Ziels gilt die Uhr nur, bis das Ziel wechselt.
@@ -6648,7 +6713,12 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		updateConditions()
 	elseif event == "SPELLS_CHANGED" then
 		-- Neuer Zauber oder Rang gelernt: "bekannt" neu prüfen und die ID nachtragen
-		for _, alert in ipairs(alerts) do alert.known, alert.readySpell, alert.rotationID = nil, nil, nil end
+		for _, alert in ipairs(alerts) do
+			alert.known, alert.readySpell, alert.rotationID = nil, nil, nil
+			if alert.def.gameNames and not next(alert.def.gameNames) then
+				alert.def.gameNames, alert.def.gameNameTries = nil, nil
+			end
+		end
 		state.rangeSpells = nil
 		state.reachSpell = nil
 		state.spec = nil
@@ -6667,9 +6737,13 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 	elseif event == "UNIT_HEALTH" then
 		-- häufiges Ereignis: nur die Lebens-Schwelle nachführen
 		for _, alert in ipairs(alerts) do
-			if alert.def.unit == "target" and alert.s.minHealth > 0 then applyHealthGate(alert) end
-			applyLowGate(alert)
-			if (alert.s.maxOwnHealth or 0) > 0 or (alert.s.minOwnHealth or 0) > 0 then updateAlert(alert) end
+			if alert.current then
+				if arg1 ~= "player" then
+					if alert.def.unit == "target" and alert.s.minHealth > 0 then applyHealthGate(alert) end
+					applyLowGate(alert)
+				end
+				if arg1 ~= "target" and ((alert.s.maxOwnHealth or 0) > 0 or (alert.s.minOwnHealth or 0) > 0) then updateAlert(alert) end
+			end
 		end
 	elseif event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_COMBAT_CONFIG_CHANGED" or event == "TRAIT_TREE_CURRENCY_INFO_UPDATED" then
 		-- Talente geändert: Spezialisierung neu lesen
@@ -6684,7 +6758,7 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 	elseif event == "UNIT_POWER_UPDATE" then
 		-- häufiges Ereignis: nur die Mana-Schwelle nachführen
 		for _, alert in ipairs(alerts) do
-			if ((alert.s.maxMana or 0) > 0 or (alert.s.minMana or 0) > 0) and alert.current then
+			if alert.current and ((alert.s.maxMana or 0) > 0 or (alert.s.minMana or 0) > 0) then
 				applyHealthGate(alert)
 				-- die Anzeigedauer beginnt mit dem Unterschreiten der Schwelle (ns.manaPasses)
 				if alert.def.items and (tonumber(alert.s.showFor) or 0) > 0 then updateAlert(alert) end

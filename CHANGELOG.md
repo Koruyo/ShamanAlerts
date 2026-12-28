@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.87.5
+- Reduced repeated range, resource and aura checks in combat. Advanced alerts now respond to matching casts on the next frame and group rapid aura updates.
+- Fixed stale stack previews, cooldown checks and dimming after moving or resizing individual graphics. The buff bar retries unavailable spell names.
+- Prevented false Stormstrike reset flashes after unreadable cooldowns. Improved recovery when the game temporarily blocks a display update.
+- A failed Advanced display no longer stops other alerts. The editor distinguishes display errors from group priority. Existing alerts and profiles are preserved.
+
 ## 2.87.4
 - Ready alerts now use the same learned spell rank for usability, range, cooldown and conversion to Advanced. A conflicting spell name no longer overrides a clear result for the spell ID.
 - Improved fire totem checks when only the spellbook reports a learned spell. Existing alerts and profiles are preserved.

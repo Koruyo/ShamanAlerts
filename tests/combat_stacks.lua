@@ -38,6 +38,9 @@ for i=1,#frames do
 end
 assert(m.current and m.current.container, m.initError or "no native stack container")
 assert(not m.preview:IsShown() and #bars==2 and bars[1]==5 and bars[2]==5)
+local nativeReads=reads
+ns.onAuraChanged()
+assert(reads==nativeReads,"native stack bars should not poll spell IDs")
 local function fight()
     combat=true
     local before=reads
@@ -75,3 +78,26 @@ assert(#bars==5)
 for i,n in ipairs(bars) do assert(n==i) end
 fight()
 io.write("Combat stacks OK\n")
+
+-- Per-copy offsets can be edited in place. Hidden wraps should not dim others.
+local function spot(key)
+    return {key=key,def={kind="ready"},s={layout="top",count=1,distance=100,
+        spread=0,size=40,x=0,y=0,copyOffsets={["1"]={x=0}}}}
+end
+local first,second=spot("one"),spot("two")
+assert(ns.alertsOverlap(first,second))
+first.s.copyOffsets["1"].x=50
+assert(not ns.alertsOverlap(first,second))
+first.s.copyOffsets["1"].size=200
+assert(ns.alertsOverlap(first,second))
+first.s.copyOffsets=nil
+assert(ns.alertsOverlap(first,second))
+local attempts=0
+local wrap={SetAlpha=function() attempts=attempts+1; if attempts==1 then error("busy") end end}
+first.current={visuals={{reachWrap=wrap,IsShown=function() return true end}}}
+ns.applyReach(first)
+ns.applyReach(first)
+ns.applyReach(first)
+assert(attempts==2 and ns.knownShowing(first))
+first.current.wrapAlpha=0
+assert(not ns.knownShowing(first))

@@ -38,6 +38,25 @@ assert(S.Commit(2,b))
 S.Tick()
 assert(reads==2 and notifications==1)
 assert(S.state[1].shown and not S.state[2].shown)
+-- Live preview must not reuse stale stacks, even without a running ticker.
+stacks=1
+local visible,current=S.Preview(a)
+assert(not visible and current[1].v==1)
+S.Preview(nil)
+stacks=4
+local ticker=S.driver.scripts.OnUpdate
+local notify=S.driver.scripts.OnEvent
+ticker(S.driver,.001)
+local scans=reads
+notify(S.driver,"UNIT_AURA","target")
+ticker(S.driver,.055)
+assert(reads==scans)
+for i=1,20 do notify(S.driver,"UNIT_AURA","player") end
+ticker(S.driver,.001)
+assert(reads==scans+2,"one shared aura scan for a burst")
+ticker(S.driver,.06)
+assert(reads==scans+2)
+
 tm=104
 S.Tick()
 assert(notifications==1)
@@ -47,6 +66,22 @@ assert(S.state[1].effect==1 and notifications==2)
 restricted=true
 S.Tick()
 assert(not S.state[1].shown and not S.frames[1]:IsShown())
+-- A broken priority winner must not take the whole driver down.
+do
+ local f=S.frames[1]
+ local show,report,errors=f.Show,ns.msg,0
+ ns.msg=function() errors=errors+1 end
+ f.Show=function() error("temporary display failure") end
+ restricted=false
+ S.Tick()
+ S.Tick()
+ assert(S.state[1].drawError and S.state[2].shown and errors==1)
+ f.Show=show
+ S.Tick()
+ assert(S.state[1].shown and not S.state[1].drawError and S.state[2].suppressed)
+ ns.msg=report
+ restricted=true
+end
 local missing=S.Copy(a)
 missing.rules[1].op,missing.rules[1].value="=",0
 assert(S.Check(missing)==nil)
@@ -164,11 +199,29 @@ id.rules[1].seconds=4
 assert(P.Import(old))
 assert(S.Commit(1,id))
 local driver=S.driver
+local tickEvent=driver.scripts.OnUpdate
+tickEvent(driver,.001)
+local tickCount,realTick=0,S.Tick
+S.Tick=function() tickCount=tickCount+1;realTick() end
+driver.scripts.OnEvent(driver,"UNIT_SPELLCAST_SUCCEEDED","player","",124)
+tickEvent(driver,.001)
+assert(tickCount==0)
 driver.scripts.OnEvent(driver,"UNIT_SPELLCAST_SUCCEEDED","target","",123)
 assert(not S.Check(id))
 driver.scripts.OnEvent(driver,"UNIT_SPELLCAST_SUCCEEDED","player","",123)
+tickEvent(driver,.001)
+assert(tickCount==1 and S.state[1].shown)
+S.Tick=realTick
 assert(S.Check(id))
 tm=tm+5
+assert(not S.Check(id))
+local any=S.Copy(id)
+any.rules[1].id=0
+assert(S.Commit(1,any))
+assert(not S.Check(any))
+driver.scripts.OnEvent(driver,"UNIT_SPELLCAST_SUCCEEDED","player","",124)
+assert(S.Check(any))
+assert(S.Commit(1,id))
 assert(not S.Check(id))
 local ready=S.New("Ready",123)
 ready.rules[1].kind="ready"

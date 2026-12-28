@@ -72,11 +72,18 @@ local function itemIcon(id)
 end
 
 local function spellName(id)
-	if spellNames[id] == nil then
-		local name = C_Spell and C_Spell.GetSpellName and select(2, pcall(C_Spell.GetSpellName, id)) or nil
-		spellNames[id] = (type(name) == "string" and name ~= "" and not secret(name)) and name or false
+	local saved=spellNames[id]
+	if type(saved)=="string" then return saved end
+	local lookup=C_Spell and C_Spell.GetSpellName
+	if not lookup or (saved and now()<saved) then return nil end
+	local ok,name=pcall(lookup,id)
+	if ok and not secret(name) and type(name)=="string" and name~="" then
+		spellNames[id]=name
+		return name
 	end
-	return spellNames[id] or nil
+	-- Spell data may still be loading. Back off, never cache the error text.
+	spellNames[id]=now()+5
+	return nil
 end
 
 -------------------------------------------------------------------------------
@@ -246,7 +253,7 @@ function Buffs.Scan()
 	local active = {}
 	for id, fx in pairs(Supplies.RAID_FX) do
 		if fx.b then
-			local name = spellName(fx.b)
+			local name = not byID[fx.b] and spellName(fx.b)
 			local aura = byID[fx.b] or (name and byName[name])
 			if not aura and id == 12217 then
 				aura = byName["Drachenodemchili"] or byName["Dragonbreath Chili"]

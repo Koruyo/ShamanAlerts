@@ -337,6 +337,7 @@ function P.storm(a,ready,now)
  local c=a.current
  if not c.resetFX then return end
  if ready==false then
+  c.expected=nil -- do not carry a previous estimate across an unreadable cooldown
   local id=ns.internals.readySpell(a)
   local get=C_Spell and C_Spell.GetSpellCooldown
   if get and id then
@@ -1144,13 +1145,15 @@ function P.backupVisible(proxy,on)
  local alpha=on and ns.reachAlpha(proxy) or 0
  if proxy.def.kind=="active" then
   if c.backupAlpha~=alpha then
+   local shown=alpha>0
+   local applied=true
    for _,v in ipairs(c.visuals) do
-    v:SetShown(on)
-    if v.reachWrap then pcall(v.reachWrap.SetAlpha,v.reachWrap,alpha) end
+    if not pcall(v.SetShown,v,shown) then applied=false end
+    if v.reachWrap and not pcall(v.reachWrap.SetAlpha,v.reachWrap,alpha) then applied=false end
    end
-   if c.timers then pcall(c.timers.SetAlpha,c.timers,alpha) end
-   if c.screenEdge then c.screenEdge:SetShown(on) end
-   c.backupAlpha=alpha
+   if c.timers and not pcall(c.timers.SetAlpha,c.timers,alpha) then applied=false end
+   if c.screenEdge and not pcall(c.screenEdge.SetShown,c.screenEdge,shown) then applied=false end
+   c.backupAlpha=applied and alpha or nil
   end
   return
  end

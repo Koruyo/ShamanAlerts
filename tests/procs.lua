@@ -138,6 +138,16 @@ local backup=assert(P.backup(buff))
 assert(backup.current.visual and not backup.current.visual:IsShown())
 P.backupVisible(backup,true)
 assert(backup.current.visual:IsShown())
+do
+ local v=backup.current.visual
+ local set=v.SetShown
+ v.SetShown=function() error("temporarily unavailable") end
+ P.backupVisible(backup,false)
+ assert(backup.current.backupAlpha==nil)
+ v.SetShown=set
+ P.backupVisible(backup,false)
+ assert(not v:IsShown() and backup.current.backupAlpha==0)
+end
 ns.procRelease(backup)
 local active=ns.alerts.clearcast
 active.s.enabled=true
@@ -158,6 +168,13 @@ local fx=create("Frame")
 storm.current={resetFX=fx,frames={fx}}
 ns.internals.readySpell=function() return 17364 end
 C_Spell={GetSpellCooldown=function() return {startTime=100,duration=8} end}
+P.storm(storm,false,101)
+local cooldown=C_Spell.GetSpellCooldown
+C_Spell.GetSpellCooldown=function() error("unavailable") end
+P.storm(storm,false,102)
+P.storm(storm,true,103)
+assert(not fx:IsShown(),"unreadable cooldown must cancel reset prediction")
+C_Spell.GetSpellCooldown=cooldown
 P.storm(storm,false,101)
 P.storm(storm,true,103)
 assert(fx:IsShown())

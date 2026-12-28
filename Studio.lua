@@ -474,9 +474,9 @@ local function read(r)
 			if secret(on) or on == 0 or on == false then return end
 			left,total = remaining(start,duration)
 		else
-			if k ~= "cdm" and known(id) == 0 then return end
+			if k ~= "cdm" and ns.learnedSpellID(id) == false then return end
 			local cd = C_Spell.GetSpellCooldown(id)
-			if secret(cd) or not cd or secret(cd.isEnabled) or cd.isEnabled == false then return end
+			if secret(cd) or not cd or secret(cd.isEnabled) or cd.isEnabled == false or cd.isEnabled == 0 then return end
 			local active,gcd = safe(cd.isActive),safe(cd.isOnGCD)
 			if k == "cdm" and active and not secret(cd.isOnGCD) and not gcd and (secret(cd.duration) or secret(cd.startTime)) then
 				-- The game may draw a protected timer, but we cannot compare its seconds.
@@ -497,7 +497,9 @@ local function read(r)
 		local c = C_Spell.GetSpellCharges(id)
 		if c then return safe(c.currentCharges),safe(c.maxCharges) end
 	elseif k == "range" then return flag(C_Spell.IsSpellInRange(id,u))
-	elseif k == "usable" then return flag(C_Spell.IsSpellUsable(id))
+	elseif k == "usable" then
+		local check = C_Spell and C_Spell.IsSpellUsable or IsUsableSpell
+		if check then return flag(check(id)) end
 	elseif k == "count" then return safe((C_Item and C_Item.GetItemCount or GetItemCount)(id))
 	elseif k == "equipped" then return flag((C_Item and C_Item.IsEquippedItem or IsEquippedItem)(id))
 	elseif k == "set" then
@@ -641,7 +643,9 @@ local function progressive(a,r)
 	if s.perStack then return #ns.computeSpots(s) end
 	if s.proc and ((s.proc.mode or 1)>1 or s.proc.ghost==1) then return r.value end
 end
-function S.Evaluate(a,mock)
+function S.Evaluate(a,mock,shared)
+	-- Standalone previews must not inherit aura data from the last live tick.
+	if not mock and not shared then cache = {} end
 	local values,pass,term,unknown,blocked = {},false,true,false,nil
 	for i,r in ipairs(a.rules) do
 		local ok,v,max,left,stacks,id,native
@@ -1530,18 +1534,36 @@ local function higherPriority(i,j)
 	local a,b = data()[i],data()[j]
 	return a.priority > b.priority or a.priority == b.priority and i < j
 end
+local function drawAlert(i,a,st,dx,dy)
+	local f = frames[i] or make()
+	frames[i] = f
+	return paint(f,a,st.values,st.effect,a.x+dx,a.y-dy)
+end
 local function render(group)
 	if #group>1 then table.sort(group,higherPriority) end
-	local dx,dy = 0,0
-	for pos,i in ipairs(group) do
+	local dx,dy,visible = 0,0,false
+	for _,i in ipairs(group) do
 		local a,st = data()[i],S.state[i]
-		if pos == 1 or a.layout ~= "first" then
-			local f = frames[i] or make()
-			frames[i] = f
-			local w,h = paint(f,a,st.values,st.effect,a.x+dx,a.y-dy)
-			if a.layout == "row" then dx = dx+w+a.gap elseif a.layout == "column" then dy = dy+h+a.gap+18 end
-			if not st.previously or st.lastEffect ~= st.effect then fire(a,st,i) end
-			st.shown,st.lastEffect = true,st.effect
+		st.suppressed = visible and a.layout == "first"
+		if not st.suppressed then
+			-- A failed texture or widget must not stop unrelated displays.
+			local ok,w,h = pcall(drawAlert,i,a,st,dx,dy)
+			if ok then
+				visible = true
+				st.drawError = nil
+				if a.layout == "row" then dx = dx+w+a.gap elseif a.layout == "column" then dy = dy+h+a.gap+18 end
+				if not st.previously or st.lastEffect ~= st.effect then
+					local sent,err = pcall(fire,a,st,i)
+					if not sent and not st.notifyError then
+						st.notifyError=true
+						ns.msg(a.name.." · "..tostring(err))
+					end
+				end
+				st.shown,st.lastEffect = true,st.effect
+			elseif not st.drawError then
+				st.drawError = true
+				ns.msg(a.name.." · "..tostring(w))
+			end
 		end
 	end
 end
@@ -1580,11 +1602,11 @@ function S.Tick()
 			local ok,reason = pcall(loaded,a)
 			st.reason = ok and reason or nil
 			if not ok then st.reason = "?" end
-			st.previously,st.shown = st.shown,false
+			st.previously,st.shown,st.suppressed = st.shown,false,false
 			if st.reason then
 				st.pass,st.values,st.effect,st.block=false,nil,nil,nil
 			else
-				st.pass,st.values,st.effect,st.block = S.Evaluate(a)
+				st.pass,st.values,st.effect,st.block = S.Evaluate(a,nil,true)
 				if st.pass then
 					local k = a.group ~= "" and a.group or i
 					local group=groups[k]
@@ -1602,23 +1624,42 @@ function S.Tick()
 end
 local eventMap = { UNIT_SPELLCAST_START="cast", UNIT_SPELLCAST_SUCCEEDED="success", UNIT_SPELLCAST_INTERRUPTED="interrupted",
 	PLAYER_REGEN_DISABLED="combatStart", PLAYER_REGEN_ENABLED="combatEnd", PLAYER_DEAD="death" }
+-- Index only enabled rules of the current class. Avoid scanning every alert
+-- on every cast, and coalesce aura bursts before the next refresh.
+local watch, auraUnits, pendingCast, pendingAura = {}, {}
+local function watchRules(a)
+	for i=(a.native or 0)+1,#a.rules do
+		local r=a.rules[i]
+		local k=r.kind
+		if k=="event" then
+			watch[r.event]=watch[r.event] or {}
+			watch[r.event][r.id]=r.event..":"..r.id
+		elseif k=="buff" or k=="debuff" or k=="stacks" or k=="time" or k=="debuffTime" or k=="cdmBuff" then
+			auraUnits[r.unit]=true
+		end
+	end
+end
 local function onEvent(frame,event,unit,castID,id)
 	if event == "PLAYER_LOGIN" then S.Restart(); return end
 	if event == "PLAYER_REGEN_DISABLED" then S.Preview(nil); if S.window then S.window:Hide() end end
-	local name = eventMap[event]
-	if not name or event:find("^UNIT") and unit ~= "player" then return end
-	for index,a in ipairs(data()) do
-		if S.state[index] then
-			for _,r in ipairs(a.rules) do
-				if r.kind == "event" and name == r.event and (r.id == 0 or safe(id) == r.id) then events[name..":"..r.id] = now() end
-			end
-		end
+	if event=="UNIT_AURA" then
+		if not secret(unit) and auraUnits[unit] then pendingAura=true end
+		return
 	end
+	local ids=watch[eventMap[event]]
+	if not ids or event:find("^UNIT") and (secret(unit) or unit~="player") then return end
+	local exact=not secret(id) and ids[id]
+	if not exact and not ids[0] then return end
+	local at=now()
+	if exact then events[exact]=at end
+	if ids[0] then events[ids[0]]=at end
+	pendingCast=true
 end
 function S.Restart()
 	if not driver then return end
 	for _,st in pairs(S.state) do if st.backup then ns.procRelease(st.backup) end end
-	S.state,events,cache = {},{},{}
+	S.state,events = {},{}
+	watch,auraUnits,pendingCast,pendingAura={},{},false,false
 	S.chatAllowed = nil
 	for _,f in pairs(frames) do f:Hide() end
 	local active = false
@@ -1632,6 +1673,7 @@ function S.Restart()
 				links[a.class][a.classic]=i
 			end
 			if a.class == owner() then
+				if a.enabled then watchRules(a) end
 				if a.native then
 					native[a.classic]=a
 					if drawn(a) then overrides[a.classic]={settings=geometry(a,copy(a.graphics))} end
@@ -1671,7 +1713,8 @@ function S.Restart()
 	local elapsed = .2
 	driver:SetScript("OnUpdate",active and function(_,dt)
 		elapsed = elapsed+dt
-		if elapsed >= .15 then
+		if pendingCast or elapsed >= .15 or (pendingAura and elapsed >= .05) then
+			pendingCast,pendingAura=false,false
 			elapsed = 0
 			local ok,err = pcall(S.Tick)
 			if not ok then
@@ -1681,8 +1724,9 @@ function S.Restart()
 			end
 		end
 	end or nil)
-	for name in pairs(eventMap) do
-		if active or name == "PLAYER_REGEN_DISABLED" then driver:RegisterEvent(name) else driver:UnregisterEvent(name) end
+	if next(auraUnits) then driver:RegisterEvent("UNIT_AURA") else driver:UnregisterEvent("UNIT_AURA") end
+	for name,kind in pairs(eventMap) do
+		if watch[kind] or name == "PLAYER_REGEN_DISABLED" then driver:RegisterEvent(name) else driver:UnregisterEvent(name) end
 	end
 end
 driver = CreateFrame("Frame")

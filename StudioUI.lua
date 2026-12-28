@@ -1153,7 +1153,10 @@ local function build()
 			line=line.."   /   Test "..(visible and L("visible","sichtbar") or L("hidden","ausgeblendet"))
 		end
 		local st=index and S.state[index]
-		if st and st.pass and not st.shown and not st.reason and not dirty then line=line..L(" · group priority"," · Gruppenpriorität") end
+		if st and not dirty then
+			if st.suppressed then line=line..L(" · group priority"," · Gruppenpriorität")
+			elseif st.pass and st.drawError then line=line..L(" · display error"," · Anzeigefehler") end
+		end
 		if not simple and page==7 and st and st.ms then line=line..string.format("   ·   %.3f ms",st.ms) end
 		status:SetText("Live   "..line.."\n|cffffcc66"..warning.."|r")
 	end

@@ -70,3 +70,58 @@ assert(ns.Profiles.Export()==profile)
 known={[3599]=true}
 C_Spell.IsSpellUsable=function(id) return false,id==3599 end
 assert(ns.fireTotemAffordable()==false,"spellbook-only totem lookup")
+
+-- A single pass may ask about the same spell for the alert and rotation.
+local checks,ranges=0,0
+local inRange,canUse=false,false
+a.readySpell=300
+C_Spell.IsSpellInRange=function() ranges=ranges+1;return inRange end
+C_Spell.IsSpellUsable=function() checks=checks+1;return canUse,false end
+ns.state.readyCache={}
+for i=1,5 do
+ assert(I.spellInRange(a)==false)
+ assert(I.spellUsable(a)==false)
+ assert(I.spellUsable(a,true)==nil)
+end
+assert(checks==1 and ranges==1)
+inRange,canUse=true,true
+ns.state.readyCache={}
+assert(I.spellInRange(a) and I.spellUsable(a))
+assert(checks==2 and ranges==2)
+ns.state.readyCache=nil
+local S=ns.Studio
+local rule=S.New("Cooldown",300)
+rule.rules={S.Trigger("ready",300)}
+IsPlayerSpell=function() return false end
+C_SpellBook.IsSpellKnown=function(id) return id==300 end
+local cd={startTime=GetTime()-12,duration=12}
+C_Spell.GetSpellCooldown=function() return cd end
+assert(ns.readSpellReady(300)==true and S.Evaluate(rule)==true)
+cd.startTime=GetTime()-1
+assert(ns.readSpellReady(300)==false and S.Evaluate(rule)==false)
+cd.isEnabled=0
+assert(ns.readSpellReady(300)==nil and S.Evaluate(rule)==nil)
+cd={isActive=true,isOnGCD=true}
+assert(ns.readSpellReady(300)==true and S.Evaluate(rule)==true)
+C_Spell.IsSpellUsable=nil
+IsUsableSpell=function(id) return id==300 end
+rule.rules={S.Trigger("usable",300)}
+assert(S.Evaluate(rule)==true)
+io.write("Cooldown, spellbook and per-pass cache checks passed\n")
+
+-- Editing a custom name should affect the very next cast.
+if ns.setEditClass then ns.setEditClass("SHAMAN") end
+local storm=assert(ns.alerts.stormstrike)
+local class,spells,original=ns.state.class,C_Spell,storm.s.auraName
+ns.state.class="SHAMAN"
+C_Spell={GetSpellName=function() return "Custom spell" end}
+storm.def.gameNames={}
+storm.s.auraName="Custom spell"
+storm.usedAt=nil
+I.noteCast(999998)
+assert(storm.usedAt)
+storm.s.auraName="Another spell"
+storm.usedAt=nil
+I.noteCast(999998)
+assert(not storm.usedAt)
+ns.state.class,C_Spell,storm.s.auraName=class,spells,original
