@@ -6008,6 +6008,13 @@ function createTotemFrame(parent)
 		end)
 	end)
 
+	tip(addCheck(window, L["Mark duplicates in red"], 150, -492,
+		function() return t().markDuplicates end,
+		function(value)
+			t().markDuplicates = value
+			totems.Apply()
+		end), L["Highlights your totem when another shaman in your party casts the same one. Estimated duration. Excludes Grounding, Earthbind and Tremor."])
+
 	-- Rechte Spalte: Abklingzeiten wichtiger Totems als Symbole an der Leiste
 	local COLUMN = 356
 	addHeader(window, L["Cooldowns at the bar"], COLUMN, -36, 318)

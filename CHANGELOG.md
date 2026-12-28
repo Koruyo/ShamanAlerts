@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.87.6
+- The totem bar now marks your active totem in red with an exclamation point when it detects the same totem from another shaman in your party or raid subgroup. Grounding, Earthbind and Tremor are excluded.
+- Other shamans' totem durations are estimated. The warning can persist if a totem is destroyed early. To turn it off, uncheck “Mark duplicates in red” in the totem bar settings.
+
 ## 2.87.5
 - Reduced repeated range, resource and aura checks in combat. Advanced alerts now respond to matching casts on the next frame and group rapid aura updates.
 - Fixed stale stack previews, cooldown checks and dimming after moving or resizing individual graphics. The buff bar retries unavailable spell names.

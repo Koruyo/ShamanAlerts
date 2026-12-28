@@ -39,6 +39,7 @@ local DEFAULTS = {
 	spacing = 6,
 	barWidth = 120,
 	showNames = false,
+	markDuplicates = true,
 	showEmpty = false, -- leere Plätze als blasses, graues Totem des Elements zeigen
 	alpha = 1,
 	cooldowns = true, -- Abklingzeiten wichtiger Totems als kleine Symbole an der Leiste
@@ -148,6 +149,17 @@ local function createSlot(index)
 	slot.textLayer:SetAllPoints(slot)
 	slot.textLayer:SetFrameLevel((slot:GetFrameLevel() or 0) + 5)
 	slot.textLayer:EnableMouse(false)
+	slot.tint = slot:CreateTexture(nil, "OVERLAY")
+	slot.tint:SetAllPoints(slot.icon)
+	slot.tint:SetColorTexture(1, 0, 0, .42)
+	slot.tint:Hide()
+	slot.warning = slot.textLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	slot.warning:SetPoint("TOPRIGHT", slot.icon, "TOPRIGHT", 1, 2)
+	slot.warning:SetTextColor(1, .24, .12)
+	slot.warning:SetShadowColor(0, 0, 0, 1)
+	slot.warning:SetShadowOffset(1, -1)
+	slot.warning:SetText("!")
+	slot.warning:Hide()
 	slot.name = slot.textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	slot.name:SetWordWrap(false)
 	slots[index] = slot
@@ -628,6 +640,7 @@ local function tickBar(bar, elapsed)
 	end
 end
 
+local placed = {} -- most recent own cast per element
 local function updateSlot(index)
 	local slot = slots[index]
 	if not slot then return end
@@ -643,7 +656,8 @@ local function updateSlot(index)
 		duration = ok and object or nil
 		active = duration ~= nil
 		if active and GetTotemInfo then
-			local infoOK, _, totemName, _, _, totemIcon = pcall(GetTotemInfo, index)
+			local infoOK, _, totemName, _, total, totemIcon = pcall(GetTotemInfo, index)
+			if infoOK and not isSecret(total) and type(total)=="number" then length=total end
 			if infoOK then name, icon = totemName, totemIcon end
 		end
 	elseif GetTotemInfo then
@@ -655,6 +669,10 @@ local function updateSlot(index)
 		end
 	end
 
+	if slot.activeTotem and not active then placed[index]=nil end
+	slot.activeTotem = active
+	slot.liveName = active and not isSecret(name) and type(name)=="string" and name~="" and name or nil
+	slot.liveLength = length and length>0 and length or nil
 	if active then
 		slot.icon:SetTexture(icon)
 		slot.iconBorder:Show()
@@ -704,7 +722,6 @@ local TOTEM_SPELLS = {
 local BUFF_TOTEMS = { [8181] = true, [8071] = true, [8075] = true, [5394] = true, [5675] = true, [8184] = true, [10595] = true, [15107] = true, [8835] = true, [25908] = true }
 Totems.BUFF_GRACE = 3 -- Sekunden nach dem Setzen, bis der Buff sicher da ist
 local totemByName -- Name in der Sprache des Spiels -> { element, buff }
-local placed = {} -- je Element: { buff = true/false, at = Zeit } des zuletzt gesetzten Totems
 
 local function totemNames()
 	if totemByName then return totemByName end
@@ -715,7 +732,7 @@ local function totemNames()
 		for _, id in ipairs(ids) do
 			local ok, name = pcall(lookup, id)
 			if ok and type(name) == "string" and not isSecret(name) and name ~= "" then
-				names[name] = { element = element, buff = BUFF_TOTEMS[id] == true }
+				names[name] = { element = element, id = id, buff = BUFF_TOTEMS[id] == true }
 				found = true
 			end
 		end
@@ -732,8 +749,8 @@ function Totems.NoteCast(spellID)
 	local ok, name = pcall(lookup, spellID)
 	if not ok or isSecret(name) or type(name) ~= "string" then return false end
 	local totem = totemNames()[name]
-	if not totem then return false end
-	placed[totem.element] = { buff = totem.buff, at = GetTime and GetTime() or 0 }
+	if not totem or totem.id==1535 then return false end
+	placed[totem.element] = { id=totem.id, element=totem.element, buff = totem.buff, at = GetTime and GetTime() or 0 }
 	return true
 end
 
@@ -785,12 +802,140 @@ function Totems.IsActive(index)
 	return active
 end
 
+-- Observe local group casts only. Foreign totem lifetimes are not exposed
+-- by GetTotemInfo. Use our own readable duration or a bounded hint.
+local excluded = { [8177]=true, [2484]=true, [8143]=true }
+local effects = {
+	[8075]={8076,8162,8163,10441,25362}, [8071]={8072,8156,8157,10403,10404,10405},
+	[8835]={8836,10626,25360}, [5675]={5677,10491,10493,10494},
+	[5394]={5672,6371,6372,10460,10461}, [8184]={8185,10534,10535},
+	[8181]={8182,10476,10477}, [10595]={10596,10598,10599},
+	[15107]={15108,15109,15110}, [25908]={25909},
+}
+local observer, members, casts = nil, {}, {}
+local function roster()
+	local group = {}
+	if not settings or not settings.markDuplicates or not settings.enabled or not ns.state.isShaman
+		or not GetNumGroupMembers or not UnitClass then return group end
+	local raid = IsInRaid and IsInRaid()
+	local me = raid and UnitInRaid and UnitInRaid("player")
+	local own = me and GetRaidRosterInfo and select(3,GetRaidRosterInfo(me))
+	if raid and (isSecret(own) or not own) then return group end
+	for i=1,GetNumGroupMembers()-(raid and 0 or 1) do
+		local unit = (raid and "raid" or "party")..i
+		local sub = raid and select(3,GetRaidRosterInfo(i))
+		if i~=me and (not raid or (not isSecret(sub) and sub==own))
+			and select(2,UnitClass(unit))=="SHAMAN" and (not UnitIsConnected or UnitIsConnected(unit)) then
+			local guid = UnitGUID and UnitGUID(unit)
+			group[unit] = not isSecret(guid) and guid or unit
+			-- The same raid member may be reported with a party token.
+			if raid and UnitIsUnit then
+				for j=1,4 do
+					local same=UnitIsUnit(unit,"party"..j)
+					if not isSecret(same) and same then group["party"..j]=group[unit] end
+				end
+			end
+		end
+	end
+	return group
+end
+local function foreignAura(id)
+	local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+	if not get or not effects[id] then return false end
+	if C_Secrets and C_Secrets.ShouldAurasBeSecret then
+		local ok,hidden=pcall(C_Secrets.ShouldAurasBeSecret)
+		if not ok or isSecret(hidden) or hidden then return false end
+	end
+	for _,spell in ipairs(effects[id]) do
+		local ok,aura = pcall(get,spell)
+		if ok and not isSecret(aura) and type(aura)=="table" then
+			local unit = aura.sourceUnit
+			if not isSecret(unit) and members[unit] then return true end
+		end
+	end
+	return false
+end
+local function duplicate(index,slot,now)
+	if unlocked then return settings.markDuplicates and index==2 end
+	if not slot.activeTotem or not next(members) then return false end
+	local name = slot.liveName
+	local names = name and totemNames()
+	local t = name and (names[name] or names[name:gsub("%s+[IVX%d]+$","")])
+	if not t and (not name or (placed[index] and now-placed[index].at<2)) then t=placed[index] end
+	if not t or t.element~=index or excluded[t.id] then return false end
+	for _,key in pairs(members) do
+		local other = casts[key] and casts[key][index]
+		if other and other.id==t.id and now-other.at < (slot.liveLength or 30) then return true end
+	end
+	return foreignAura(t.id)
+end
+local function refreshMarks()
+	local now = GetTime()
+	local running = false
+	for i,slot in ipairs(slots) do
+		local mark = settings.enabled and settings.markDuplicates and duplicate(i,slot,now) or false
+		if slot.marked~=mark then
+			slot.marked=mark
+			slot.tint:SetShown(mark)
+			slot.warning:SetShown(mark)
+			slot.iconBorder:SetColorTexture(mark and 1 or 0,0,0,1)
+			local c=ELEMENTS[i].color
+			if mark then slot.bar:SetStatusBarColor(1,.08,.04,.95)
+			else slot.bar:SetStatusBarColor(c[1],c[2],c[3],.9) end
+		end
+		if slot.activeTotem and not unlocked and next(members) then running=true end
+	end
+	if observer then observer:SetShown(running) end
+end
+local function observe(self,event,unit,castID,spellID)
+	if event=="UNIT_SPELLCAST_SUCCEEDED" then
+		if isSecret(unit) or not members[unit] or isSecret(spellID) or type(spellID)~="number" then return end
+		local key=members[unit]
+		local lookup=C_Spell and C_Spell.GetSpellName
+		if not lookup then return end
+		local ok,name=pcall(lookup,spellID)
+		local t=ok and not isSecret(name) and name and totemNames()[name]
+		if not t or t.id==1535 then return end -- Fire Nova does not replace a fire totem.
+		casts[key]=casts[key] or {}
+		casts[key][t.element]={id=t.id,at=GetTime()}
+	else
+		if event=="PLAYER_ENTERING_WORLD" then casts={} end
+		local ok,group=pcall(roster)
+		members=ok and group or {}
+		local keep={}
+		for _,key in pairs(members) do keep[key]=casts[key] end
+		casts=keep
+		if next(members) then observer:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+		else observer:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED") end
+	end
+	refreshMarks()
+end
+local function trackGroup()
+	if not observer and not ns.state.isShaman then return end
+	if not observer then
+		observer=CreateFrame("Frame")
+		local elapsed=0
+		observer:SetScript("OnEvent",observe)
+		observer:SetScript("OnUpdate",function(_,dt)
+			elapsed=elapsed+dt
+			if elapsed>=.5 then elapsed=0; refreshMarks() end
+		end)
+		Totems.observer=observer
+	end
+	for _,event in ipairs({"GROUP_ROSTER_UPDATE","UNIT_CONNECTION","PLAYER_ENTERING_WORLD"}) do
+		if settings.enabled and settings.markDuplicates and ns.state.isShaman then observer:RegisterEvent(event)
+		else observer:UnregisterEvent(event) end
+	end
+	observe(observer,"refresh")
+end
+
 function Totems.Update()
 	if not frame then return end
 	local visible = (settings.enabled and ns.state.isShaman) or unlocked
 	frame:SetShown(visible and true or false)
 	if not visible then return end
 	for index = 1, slotCount() do updateSlot(index) end
+	refreshMarks()
 	Totems.UpdateCooldowns()
 end
 
@@ -799,6 +944,7 @@ local applyMouse -- steht unten bei „Verschieben“
 -- Nach jeder Änderung der Einstellungen
 function Totems.Apply()
 	if not frame then return end
+	trackGroup()
 	refreshCooldownSpells()
 	layout()
 	layoutCooldowns()
@@ -1092,6 +1238,8 @@ function Totems.Init(db)
 				end
 				return
 			end
+			if event == "SPELLS_CHANGED" then totemByName=nil end
+			if event == "PLAYER_ENTERING_WORLD" then placed={} end
 			if event == "PLAYER_TOTEM_UPDATE" and ns.updateConditions then pcall(ns.updateConditions) end
 			if event == "SPELL_UPDATE_COOLDOWN" or event == "BAG_UPDATE_COOLDOWN" then
 				Totems.UpdateCooldowns(event == "BAG_UPDATE_COOLDOWN" and "items" or nil)
