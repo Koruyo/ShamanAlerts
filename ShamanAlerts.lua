@@ -2793,12 +2793,16 @@ end
 -- AuraButton muss im Initializer eingerichtet werden, danach sperrt das Spiel ihn.
 -- Besteht das gewählte Bild aus Teilen, liegt an jedem Platz je Teil eine Ebene:
 -- Teil 1 erscheint mit den ersten Stapeln, das letzte Teil an der Schwelle.
-local function buildStacks(alert)
+local function buildStacks(alert, countOnly)
 	local settings = ns.visualSettings(alert)
 	local spots = computeSpots(settings)
 
-	local container = CreateFrame("AuraContainer", nil, UIParent, CONTAINER_TEMPLATE)
-	alert.current = { container = container, containers = { container }, frames = {}, visuals = {} }
+	-- Keep opacity on our own parent. The client owns the aura slots in combat.
+	local wrap = CreateFrame("Frame", nil, UIParent)
+	wrap:SetAllPoints(UIParent)
+	wrap:EnableMouse(false)
+	local container = CreateFrame("AuraContainer", nil, wrap, CONTAINER_TEMPLATE)
+	alert.current = { container = container, containers = { container }, frames = { wrap }, visuals = {}, stackWrap = wrap, countOnly = countOnly }
 	container:SetAllPoints(UIParent)
 	container:SetUnit(alert.def.unit)
 
@@ -2813,7 +2817,7 @@ local function buildStacks(alert)
 		table.insert(alert.current.frames,host)
 		return host
 	end
-	local special = ns.Proc.stack(alert,settings,container,spellFilter(alert),spots,procHost)
+	local special = countOnly or ns.Proc.stack(alert,settings,container,spellFilter(alert),spots,procHost)
 	for index, spot in ipairs(spots) do
 		if special then break end
 		local size=spot.size or settings.size
@@ -2829,6 +2833,7 @@ local function buildStacks(alert)
 		if parts > 1 then
 			partPath = preset.partPath:format(part)
 		end
+		local initialized
 		local slot = container:AddAuraSlot((index == 1 and "alert" or ("alert" .. index)) .. (part == 1 and "" or ("p" .. part)), alert.def.filter, {
 			candidateFilters = spellFilter(alert),
 			initializeFrame = function(button)
@@ -2862,19 +2867,21 @@ local function buildStacks(alert)
 					local set = pcall(button.SetApplicationBar, button, bar, { maxApplications = threshold, interpolation = immediate })
 					if not set then button:SetApplicationBar(bar, { maxApplications = threshold }) end
 				end)
-				if not ok then alert.initError = tostring(err) end
+				if ok then initialized=true else alert.initError = tostring(err) end
 			end,
 		})
-		if not slot then error(L["AddAuraSlot did not return a button"]) end
+		if not slot and not initialized then error(L["AddAuraSlot did not return a button"]) end
 		end
 	end
 
-	if settings.icon then
+	if alert.initError then error(alert.initError) end
+	if settings.icon or countOnly then
 		local iconHost = createLayoutFrame(UIParent)
 		iconHost:SetSize(36, 36)
 		iconHost:SetPoint("CENTER", UIParent, "CENTER", settings.x, settings.y)
 		table.insert(alert.current.frames, iconHost)
-		container:AddAuraSlot("icon", alert.def.filter, {
+		local initialized
+		local slot = container:AddAuraSlot("icon", alert.def.filter, {
 			candidateFilters = spellFilter(alert),
 			initializeFrame = function(button)
 				local ok, err = pcall(function()
@@ -2890,9 +2897,12 @@ local function buildStacks(alert)
 					applyFont(count, db.font.timerSize)
 					button:SetApplicationCount(count)
 				end)
-				if not ok then alert.initError = alert.initError or tostring(err) end
+				if ok then initialized=true else alert.initError = alert.initError or tostring(err) end
 			end,
 		})
+		if countOnly and (alert.initError or not (slot or initialized)) then
+			error(alert.initError or "No stack counter")
+		end
 	end
 
 	container:SetEnabled(true)
@@ -4563,8 +4573,8 @@ function ns.applyReach(alert)
 	current.wrapAlpha = alpha
 	if current.screenEdge and not pcall(current.screenEdge.SetAlpha,current.screenEdge,alpha) then current.wrapAlpha = nil end
 	if alert.def.kind == "stacks" then
-		-- Stapel-Alarme zeichnet das Spiel selbst: hier trägt der ganze Container die Deckkraft.
-		if current.container and not pcall(current.container.SetAlpha, current.container, alpha) then
+		local wrap = current.stackWrap or current.container
+		if wrap and not pcall(wrap.SetAlpha, wrap, alpha) then
 			current.wrapAlpha = nil -- beim nächsten Durchlauf erneut versuchen
 		end
 	else
@@ -6189,6 +6199,17 @@ end
 
 -- Beim Login und beim vollständigen Profilwechsel kommt jeder Alarm einmal
 -- an die Reihe. Ebenen und Bedingungen erst danach gemeinsam aktualisieren.
+function ns.buildStackDisplay(alert)
+	local ok, err = pcall(buildStacks, alert)
+	if ok then return end
+	-- A failed application bar must not leave a blank native container.
+	-- The client can still draw the aura icon and count without exposing stacks.
+	disableCurrent(alert)
+	alert.initError = nil
+	alert.stackBarError = tostring(err)
+	buildStacks(alert, true)
+end
+
 function Build(alert, buildingAll)
 	sharePlacement(alert)
 	if inCombat() then
@@ -6196,6 +6217,7 @@ function Build(alert, buildingAll)
 		return false
 	end
 	alert.pendingBuild = false
+	alert.stackRetried, alert.stackBarError = nil, nil
 	disableCurrent(alert)
 	alert.initError = nil
 	alert.runError = nil
@@ -6215,7 +6237,7 @@ function Build(alert, buildingAll)
 		if not ensureContainerSupport(kind == "stacks") then return false end
 	end
 
-	local ok, err = pcall(kind == "ready" and buildReady or (kind == "weapon" or kind == "totem") and buildPlain or kind == "stacks" and buildStacks or buildPresence, alert)
+	local ok, err = pcall(kind == "ready" and buildReady or (kind == "weapon" or kind == "totem") and buildPlain or kind == "stacks" and ns.buildStackDisplay or buildPresence, alert)
 	if not ok then
 		alert.initError = tostring(err)
 		disableCurrent(alert)
@@ -6695,8 +6717,11 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 			retry = ensureContainerSupport(true)
 		end
 		for _, alert in ipairs(alerts) do
-			if alert.pendingBuild or (retry and ns.alertEnabled(alert) and not alert.current and not PLAIN_KINDS[alert.def.kind]) then
+			local retryStacks = not alert.stackRetried and alert.def.kind=="stacks" and ns.alertEnabled(alert) and classOK(alert)
+				and (alert.current and alert.current.countOnly or not alert.current and alert.initError)
+			if alert.pendingBuild or retryStacks or (retry and ns.alertEnabled(alert) and not alert.current and not PLAIN_KINDS[alert.def.kind]) then
 				Build(alert)
+				if retryStacks then alert.stackRetried=true end
 			end
 		end
 		if state.pendingSounds then updateEngineSounds() end
@@ -8346,7 +8371,7 @@ ns.procRelease = disableCurrent
 function ns.procBuild(proxy)
 	local stacks=proxy.def.kind=="stacks"
 	if inCombat() or not ensureContainerSupport(stacks) then return false end
-	local ok=pcall(stacks and buildStacks or buildPresence,proxy)
+	local ok=pcall(stacks and ns.buildStackDisplay or buildPresence,proxy)
 	if ok and not stacks and proxy.s.proc then
 		ok=pcall(ns.Proc.attach,proxy,createLayoutFrame,spellFilter(proxy),CONTAINER_TEMPLATE..","..HOST_TEMPLATE)
 	end

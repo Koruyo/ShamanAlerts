@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.88.3
+- Improved Maelstrom Weapon visibility in combat by handling opacity outside the game's aura container.
+- If the stack graphic fails to initialize, the addon now tries to show the spell icon and stack count. It retries the graphic once outside combat.
+- Use `/sha maelstrom` during combat to check the display mode, threshold and opacity without reading protected stack counts.
+
 ## 2.88.2
 - Preview graphic presets before selecting them. The icon arc shows one spell icon per stack.
 - Find multipart pictures under Graphics → Stacks. A 5× badge means five parts in one picture. Hover to watch it fill.

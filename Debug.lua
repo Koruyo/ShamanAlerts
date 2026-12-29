@@ -217,3 +217,20 @@ end
 ns.commands.nova = function()
 	ns.msg(ns.novaSnapshot())
 end
+
+-- Only configuration and display state. Never inspect a protected stack count.
+function ns.maelstromSnapshot()
+	local a=ns.alerts.maelstrom
+	if not a or not a.s then return "Maelstrom -" end
+	local c=a.current
+	local settings=ns.visualSettings(a)
+	local mode=c and (c.countOnly and "counter" or "native") or
+		(ns.Studio.Replaced(a) and "advanced" or "fallback")
+	return table.concat({"Maelstrom", "combat="..try(InCombatLockdown),
+		"on="..try(ns.alertEnabled,a), "mode="..mode,
+		"threshold="..show(settings.threshold), "parts="..show(c and c.parts),
+		"allowed="..try(ns.Studio.Allowed,a), "alpha="..show(c and c.wrapAlpha),
+		"pending="..show(not not a.pendingBuild), "error="..show(not not (a.stackBarError or a.initError or a.runError))}," ")
+end
+
+ns.commands.maelstrom = function() ns.msg(ns.maelstromSnapshot()) end

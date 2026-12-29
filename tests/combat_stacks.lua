@@ -1,8 +1,10 @@
 -- Run from the addon root with Lua 5.1. Emulate the client owning the stack bars.
 local ns,frames=dofile("tests/setup.lua")
+assert(loadfile("Debug.lua"))("ShamanAlerts",ns)
 local m=ns.alerts.maelstrom
 ns.state.class="SHAMAN"
 m.s=ns.Studio.Copy(m.def.defaults)
+local broken, noReturn, counter
 local create, combat, slots, bars, reads = CreateFrame,false,false,{},0
 function InCombatLockdown() return combat end
 C_Secrets={ShouldAurasBeSecret=function() return combat end}
@@ -18,9 +20,12 @@ function CreateFrame(kind,...)
             assert(filter=="HELPFUL" and opt.candidateFilters.includeSpellIDs[408505])
             local button=create("Button")
             function button:SetApplicationBar(bar,opts)
+                if broken then error("bar unavailable") end
                 bars[#bars+1]=opts.maxApplications
             end
+            function button:SetApplicationCount(text) counter=text end
             opt.initializeFrame(button)
+            if noReturn then return end
             return button
         end or false
     end
@@ -54,7 +59,8 @@ local function fight()
     assert(ns.reachAlpha(m)==0.5)
     local attempts,opacity=0
     m.current.wrapAlpha=nil
-    m.current.container.SetAlpha=function(_,value)
+    m.current.container.SetAlpha=function() error("locked") end
+    m.current.stackWrap.SetAlpha=function(_,value)
         attempts=attempts+1
         if attempts==1 then error("temporarily unavailable") end
         opacity=value
@@ -66,6 +72,7 @@ local function fight()
     assert(ns.reachAlpha(m)==1)
     ns.applyReach(m)
     assert(opacity==1)
+    assert(ns.maelstromSnapshot():find("alpha=1"))
     combat=false
     ns.reachBand=function() return 4 end
     assert(ns.reachAlpha(m)==0)
@@ -77,6 +84,33 @@ assert(ns.flushBuild(m,true))
 assert(#bars==5)
 for i,n in ipairs(bars) do assert(n==i) end
 fight()
+-- A successful initializer can be the only indication that a slot exists.
+noReturn=true
+assert(ns.flushBuild(m,true) and not m.current.countOnly)
+broken=true
+assert(ns.flushBuild(m,true) and m.current.countOnly and counter)
+assert(ns.maelstromSnapshot():find("mode=counter"))
+fight()
+broken=false
+for i=1,#frames do
+    local f=frames[i]
+    if f.scripts.OnEvent then f.scripts.OnEvent(f,"PLAYER_REGEN_ENABLED") end
+end
+assert(m.current and not m.current.countOnly and not m.initError)
+broken=true
+assert(ns.flushBuild(m,true))
+local function leaveCombat()
+    for i=1,#frames do
+        local f=frames[i]
+        if f.scripts.OnEvent then f.scripts.OnEvent(f,"PLAYER_REGEN_ENABLED") end
+    end
+end
+leaveCombat()
+local fallback=m.current
+leaveCombat()
+assert(m.current==fallback and fallback.countOnly)
+broken=false
+assert(ns.flushBuild(m,true) and not m.current.countOnly and not m.stackBarError)
 io.write("Combat stacks OK\n")
 
 -- Per-copy offsets can be edited in place. Hidden wraps should not dim others.

@@ -185,6 +185,7 @@ local function strip(button,w,h,max,paint)
  end
 end
 local function slot(a,container,key,filter,host,fn)
+ local initialized
  local button=container:AddAuraSlot(key,a.def.filter,{candidateFilters=filter,
   initializeFrame=function(b)
    local ok,err=pcall(function()
@@ -193,9 +194,9 @@ local function slot(a,container,key,filter,host,fn)
     b:SetAllPoints(host)
     fn(b)
    end)
-   if not ok then a.initError=tostring(err) end
+   if ok then initialized=true else a.initError=tostring(err) end
   end})
- if not button then error("Missing aura slot "..key) end
+ if not button and not initialized then error("Missing aura slot "..key) end
 end
 local function lastStyle(s,p)
  local last=p.last or 1
@@ -1263,7 +1264,8 @@ function P.backupVisible(proxy,on)
   end
   return
  end
- if alpha~=c.backupAlpha and pcall(c.container.SetAlpha,c.container,alpha) then c.backupAlpha=alpha end
+ local wrap=c.stackWrap or c.container
+ if alpha~=c.backupAlpha and pcall(wrap.SetAlpha,wrap,alpha) then c.backupAlpha=alpha end
 end
 
 function P.combo(a,visual)

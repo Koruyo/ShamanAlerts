@@ -117,6 +117,7 @@ function UnitExists() return true end
 C_Secrets={ShouldAurasBeSecret=function() return combat end}
 function CreateFrame(kind,...)
  local w=create(kind,...)
+ if kind=="Frame" then w.SetAlpha=function(self,v) self.testAlpha=v end end
  if kind=="AuraContainer" then
   w.AddAuraSlot=function(_,key,filter,opt)
    local b=create("Button")
@@ -139,15 +140,15 @@ assert(registered.phase1==5 and registered.finish==5 and registered.number and r
 local a=S.New("Test",408505)
 a.rules[1].kind,a.rules[1].value="stacks",5
 local proxy=assert(P.backup(a))
-assert(proxy.current.container.testAlpha==0)
+assert(proxy.current.stackWrap.testAlpha==0)
 combat=true
 P.backupVisible(proxy,true)
-assert(proxy.current.container.testAlpha==0.5)
+assert(proxy.current.stackWrap.testAlpha==0.5)
 ns.reachBand=function() return 1 end
 P.backupVisible(proxy,true)
-assert(proxy.current.container.testAlpha==1)
+assert(proxy.current.stackWrap.testAlpha==1)
 P.backupVisible(proxy,false)
-assert(proxy.current.container.testAlpha==0)
+assert(proxy.current.stackWrap.testAlpha==0)
 assert(not P.backup(a))
 combat=false
 ns.procRelease(proxy)
