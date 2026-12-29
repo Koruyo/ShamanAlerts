@@ -1108,6 +1108,29 @@ local function paintOne(f,a,values,idx,x,y,preview)
 	f:Show()
 	return w,h
 end
+-- Prepare each possible state once, before combat. The client positions the
+-- strip. No live stack value, timers, sounds or chat are inferred from it.
+function S.StackIconPlan(a,maximum)
+	local plan={side=0}
+	for n=a.rules[1].value,maximum do
+		local pass,values,idx=S.Evaluate(a,{n})
+		if pass then
+			values[1].left=nil
+			local effect=a.effects[idx]
+			local size=a.size*a.scale/100*(effect and effect.scale/100 or 1)
+			plan.side=math.max(plan.side,math.ceil(size))
+			plan[n]={values=values,idx=idx}
+		end
+	end
+	return plan
+end
+function S.PaintStackIcon(parent,a,step)
+	local f=make(parent)
+	f.dock=parent
+	paintOne(f,a,step.values,step.idx,0,0,false)
+	return f
+end
+
 local function paint(f,a,values,idx,x,y,preview)
 	local w,h=paintOne(f,a,values,idx,x,y,preview)
 	local count=a.layers and #a.layers or 0
@@ -1978,7 +2001,7 @@ function S.Templates(class)
 		a.rules[1].id=408505
 		if not source then a.rules[1].value=5 end
 		local colorful=S.New(L("Maelstrom · colors","Mahlstrom · Farben"),408505)
-		colorful.spec,colorful.rules[1].kind,colorful.maximum,colorful.text="enhancement","stacks",5,"{stacks} / 5"
+		colorful.spec,colorful.rules[1].kind,colorful.rules[1].value,colorful.maximum,colorful.text="enhancement","stacks",3,5,"{stacks} / 5"
 		for i,c in ipairs({"gold","orange","green"}) do
 			local e=S.Effect()
 			e.value,e.color,e.scale = i+2,c,100+i*15

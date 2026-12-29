@@ -152,6 +152,49 @@ assert(proxy.current.stackWrap.testAlpha==0)
 assert(not P.backup(a))
 combat=false
 ns.procRelease(proxy)
+do
+ local colors
+ for _,item in ipairs(S.Templates("SHAMAN")) do
+  if #item.effects==3 and item.rules[1].id==408505 then colors=item end
+ end
+ assert(colors and colors.rules[1].value==3)
+ colors.enabled=true
+ local originalSpec,originalPaint,originalAuras=ns.currentSpec,S.PaintStackIcon,C_UnitAuras
+ local painted,reads={},0
+ ns.currentSpec=function() return "enhancement" end
+ C_UnitAuras={GetAuraDataByIndex=function(_,i)
+  reads=reads+1
+  if i==1 then return {spellId=408505,applications=4} end
+ end}
+ S.PaintStackIcon=function(parent,alert,step)
+  local n=step.values[1].stacks
+  local icon=originalPaint(parent,alert,step)
+  assert(icon.text:GetText()==n.." / 5")
+  painted[n]=alert.effects[step.idx] and alert.effects[step.idx].color or "base"
+  return icon
+ end
+ local index=#S.Data()+1
+ assert(S.Commit(index,colors))
+ local state=assert(S.state[index])
+ assert(state.backup and state.backup.stackIcon and not state.backup.current.countOnly)
+ assert(registered.stackColors==5 and not painted[1] and not painted[2])
+ assert(painted[3]=="gold" and painted[4]=="orange" and painted[5]=="green")
+ S.Tick()
+ assert(state.pass and state.effect==2 and state.backup.current.backupAlpha==0)
+ combat=true
+ local before=reads
+ S.Tick()
+ assert(reads==before and state.pass==nil and state.backup.current.backupAlpha==1)
+ combat=false
+ S.Tick()
+ assert(state.pass and state.effect==2 and state.backup.current.backupAlpha==0)
+ colors.rules[1].value=1
+ colors.effects[2].color="purple"
+ assert(S.Commit(index,colors))
+ assert(painted[1]=="base" and painted[2]=="base" and painted[4]=="purple")
+ assert(S.Commit(index,nil))
+ ns.currentSpec,S.PaintStackIcon,C_UnitAuras=originalSpec,originalPaint,originalAuras
+end
 a.rules[2]=S.Trigger("mana",0)
 assert(not P.backup(a))
 AnchorUtil={FlowLayoutAxis={Horizontal=1}}

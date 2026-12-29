@@ -241,6 +241,21 @@ local function draw(parent,a,s,spot,i,total,n,side,p)
  end
 end
 function P.stack(a,s,container,filter,spots,host)
+ local icon=a.stackIcon
+ if icon then
+  local plan=S.StackIconPlan(icon,5)
+  local w,h=math.max(220,plan.side+16),plan.side+100
+  local root=host(w,h,s.x,s.y)
+  slot(a,container,"stackColors",filter,root,function(button)
+   strip(button,w,h,5,function(parent,n)
+    if not plan[n] then return end
+    local cell=box(parent,w,h)
+    S.PaintStackIcon(cell,icon,plan[n])
+    return cell
+   end)
+  end)
+  return true
+ end
  local p=s.proc
  if not p then return false end
  local max=math.min(10,math.max(1,math.floor(s.threshold)))
@@ -1244,6 +1259,13 @@ function P.backup(a)
  end
  local proxy={def={key=ids[408505] and "maelstrom" or g.key,title=a.name,kind=r.kind=="buff" and "active" or "stacks",unit="player",filter=r.mine and "HELPFUL|PLAYER" or "HELPFUL",
    defaultIcon=g.def.defaultIcon},s=s}
+ -- A single spell icon can preserve its stack reactions when aura reads
+ -- are restricted. Keep custom arrangements on the regular graphics path.
+ if ids[408505] and r.kind=="stacks" and r.value<=5 and view=="icon"
+  and not a.graphics and #a.effects>0 then
+  proxy.stackIcon=a
+  s.reachDim=false
+ end
  if ns.procBuild(proxy) then return proxy end
 end
 function P.backupVisible(proxy,on)

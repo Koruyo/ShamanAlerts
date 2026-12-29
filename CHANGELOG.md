@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.88.4
+- The Maelstrom · colors template now uses the game's native stack display when combat hides stack counts. Sound and chat reactions still require readable counts.
+- New copies show a single gold icon at three stacks, orange at four and green at five. Existing alerts keep their settings. To start at three, set the stack trigger to At least 3.
+
 ## 2.88.3
 - Improved Maelstrom Weapon visibility in combat by handling opacity outside the game's aura container.
 - If the stack graphic fails to initialize, the addon now tries to show the spell icon and stack count. It retries the graphic once outside combat.
