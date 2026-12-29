@@ -140,6 +140,10 @@ For Maelstrom Weapon, choose **Graphics → One icon per stack**. Each stack add
 
 For one icon that changes color, choose **Advanced → Maelstrom · colors**. New templates start at three stacks in gold, turn orange at four and green at five. Existing alerts keep their settings. For an older template, set the stack trigger to **At least 3**. The client can display the color stages when stack counts are hidden in combat. Sound and chat reactions still require readable counts.
 
+New **Fire Nova** templates work against a single enemy. They require combat, a ready spell and an active fire totem. Existing templates retain their enemy and mana conditions.
+
+In combat, supported templates use the game's aura display for buffs, debuffs and stacks, including missing buffs and effects you can dispel. Direct spell buttons can supply range, usability and cooldown information. When the game only allows a visual threshold, the alert stays silent. Unknown conditions such as an unavailable enemy count cannot trigger a notification.
+
 For a single picture that builds up in stages, open **Graphics → Stacks**. A **5×** badge means five parts in one picture. Hover over the thumbnail to watch the parts appear. For separate spell icons, choose **One icon per stack** instead.
 
 In **Stacks and effects → Fill order**, select Original, Left to right, Right to left, Outside in or Center out. Vertical layouts automatically use Top to bottom and Bottom to top. The numbers show when each piece appears. Use **Final stack** to make the last piece glow or pulse. For five copies, turn on **One more copy per stack**. For one picture made of five parts, place it once and let the parts fill. Original order and no highlight are the defaults.

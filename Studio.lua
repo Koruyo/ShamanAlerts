@@ -417,18 +417,103 @@ local function known(id)
 	local fn = IsPlayerSpell or IsSpellKnown
 	if fn then return flag(fn(id)) end
 end
-local function read(r)
+-- Only inherit spell families for a matching template rule. Custom spell
+-- IDs, units and ownership choices remain authoritative.
+function S.RuleSource(a,r)
+	if not a or not r then return end
+	local base=S.Original(a)
+	if not base and a.class=="SHAMAN" and r.kind=="ready" and r.id==1535 then base=ns.alerts.firenova end
+	if not base then return end
+	local def,s=base.def,base.s
+	if def.kind=="ready" then
+		if def.items then
+			if r.kind=="item" then
+				for _,id in ipairs(def.items) do if id==r.id then return base end end
+			end
+		elseif r.kind=="ready" or r.kind=="range" or r.kind=="usable" or r.kind=="cooldown" then
+			if s.spellIDs and s.spellIDs[r.id] or ns.readySpellOf(base)==r.id then return base end
+		end
+		return
+	end
+	if def.unit~=r.unit or not def.filter then return end
+	local kind=def.kind=="stacks" and "stacks" or def.filter:find("HARMFUL") and "debuff" or "buff"
+	if kind~=r.kind then return end
+	if s.spellIDs and s.spellIDs[r.id] then return base end
+	if def.anyAura then
+		for _,id in ipairs(def.castIDs or {}) do if id==r.id then return base end end
+	end
+end
+
+function S.AuraFilter(r,base)
+	if base and base.def.anyAura then return base.def.filter end
+	local harmful=r.kind=="debuff" or r.kind=="debuffTime" or r.kind=="cdmBuff" and r.unit=="target"
+		or base and base.def.filter:find("HARMFUL")
+	return (harmful and "HARMFUL" or "HELPFUL")..(r.mine and "|PLAYER" or "")
+end
+
+local function itemCooldown(id)
+	local get=C_Container and C_Container.GetItemCooldown or C_Item and C_Item.GetItemCooldown or GetItemCooldown
+	if get then
+		local ok,start,duration,on=pcall(get,id)
+		if ok then
+			if not secret(on) and (on==0 or on==false) then return end
+			if not secret(on) and safe(start) and safe(duration) then return remaining(start,duration) end
+		end
+	end
+	if GetInventoryItemID and GetInventoryItemCooldown then
+		for slot=13,14 do
+			if safe(GetInventoryItemID("player",slot))==id then
+				local start,duration,on=GetInventoryItemCooldown("player",slot)
+				if not secret(on) and (on==0 or on==false) then return end
+				if not secret(on) and safe(start) and safe(duration) then return remaining(start,duration) end
+			end
+		end
+	end
+	if GetActionCooldown and ns.Hotkeys and ns.Hotkeys.DirectSlot then
+		local slot=ns.Hotkeys.DirectSlot("item",id)
+		if slot then
+			local start,duration,on=GetActionCooldown(slot)
+			if not secret(on) and on~=0 and on~=false then return remaining(start,duration) end
+		end
+	end
+end
+
+local function actionValue(k,id)
+	if not ns.Hotkeys or not ns.Hotkeys.DirectSlot then return end
+	local slot=ns.Hotkeys.DirectSlot("spell",id)
+	if not slot then return end
+	if k=="usable" and IsUsableAction then return flag(IsUsableAction(slot)) end
+	if k=="range" and IsActionInRange then return flag(IsActionInRange(slot)) end
+	if k=="ready" and GetActionCooldown then
+		local start,duration,on=GetActionCooldown(slot)
+		if secret(on) or on==0 or on==false then return end
+		local left=remaining(start,duration)
+		if left then return flag(left==0 or duration<=1.6),nil,nil,nil,id end
+	end
+end
+
+local function read(r,template)
 	local k,u,id = r.kind,r.unit,r.id
+	local base=template and S.RuleSource(template,r)
+	if base and base.def.kind=="ready" then
+		if k=="item" then id=ns.readyItem(base) or id
+		else id=ns.readySpellOf(base) or id end
+	end
 	if k=="normal" then return nil end
 	if k == "exists" then return flag(UnitExists(u) and true or false) end
 	if k == "buff" or k == "debuff" or k == "stacks" or k == "time" or k == "debuffTime" or k == "cdmBuff" then
 		if not UnitExists(u) then return end
 		local links
 		if k == "cdmBuff" then id, links = cdm(id); if not id then return end end
-		local harmful = k == "debuff" or k == "debuffTime" or (k == "cdmBuff" and u == "target")
-		local list = auras(u,(harmful and "HARMFUL" or "HELPFUL") .. (r.mine and "|PLAYER" or ""))
+		local list=auras(u,S.AuraFilter(r,base))
 		if not list then return end
+		if base and base.def.anyAura then return flag(next(list)~=nil),nil,nil,nil,id end
 		local a = list[id]
+		if not a and base then
+			for alias,on in pairs(base.s.spellIDs or {}) do
+				if on and list[alias] then a=list[alias];break end
+			end
+		end
 		if not a and links then
 			for _,link in ipairs(links) do if list[link] then a = list[link]; break end end
 		end
@@ -475,13 +560,20 @@ local function read(r)
 				local count = (C_Item and C_Item.GetItemCount or GetItemCount)(id)
 				if not safe(count) or count <= 0 then return end
 			end
-			local start,duration,on = (C_Container and C_Container.GetItemCooldown or C_Item and C_Item.GetItemCooldown or GetItemCooldown)(id)
-			if secret(on) or on == 0 or on == false then return end
-			left,total = remaining(start,duration)
+			left,total=itemCooldown(id)
+			if not left and base and base.usedAt and base.def.itemCooldown then
+				total=base.def.itemCooldown
+				left=math.max(0,base.usedAt+total-now())
+			end
 		else
 			if k ~= "cdm" and ns.learnedSpellID(id) == false then return end
-			local cd = C_Spell.GetSpellCooldown(id)
-			if secret(cd) or not cd or secret(cd.isEnabled) or cd.isEnabled == false or cd.isEnabled == 0 then return end
+			local ok,cd=pcall(C_Spell and C_Spell.GetSpellCooldown,id)
+			if k=="ready" and ok and not secret(cd) and cd==nil and ns.learnedSpellID(id)==true then return 1,0,0,nil,id end
+			if not ok or secret(cd) or not cd or secret(cd.isEnabled) then
+				if k=="ready" then return actionValue(k,id) end
+				return
+			end
+			if cd.isEnabled==false or cd.isEnabled==0 then return end
 			local active,gcd = safe(cd.isActive),safe(cd.isOnGCD)
 			if k == "cdm" and active and not secret(cd.isOnGCD) and not gcd and (secret(cd.duration) or secret(cd.startTime)) then
 				-- The game may draw a protected timer, but we cannot compare its seconds.
@@ -489,22 +581,31 @@ local function read(r)
 			end
 			if gcd or active == false then
 				left,total = 0,0
-			elseif k=="ready" and active then
+			elseif k=="ready" and active and not secret(cd.isOnGCD) then
 				return 0,nil,nil,nil,id
 			else
 				left,total = remaining(cd.startTime,cd.duration)
-				if active==nil and total and total<=1.6 then left,total=0,0 end
+				if active==nil and total and (total<=1.6 or cd.startTime<=0) then left,total=0,0 end
 			end
 		end
+		if not left and k=="ready" then return actionValue(k,id) end
 		if not left then return end
 		return k == "ready" and flag(left == 0) or left,total,left,nil,id
 	elseif k == "charges" then
 		local c = C_Spell.GetSpellCharges(id)
 		if c then return safe(c.currentCharges),safe(c.maxCharges) end
-	elseif k == "range" then return flag(C_Spell.IsSpellInRange(id,u))
+	elseif k == "range" then
+		local result
+		if base and u=="target" and ns.readySpellOf(base) then result=flag(ns.internals.spellInRange(base))
+		elseif C_Spell and C_Spell.IsSpellInRange then result=flag(C_Spell.IsSpellInRange(id,u)) end
+		if result==nil and u=="target" then return actionValue(k,id) end
+		return result
 	elseif k == "usable" then
 		local check = C_Spell and C_Spell.IsSpellUsable or IsUsableSpell
-		if check then return flag(check(id)) end
+		local result=check and flag(check(id))
+		if result==nil then result=actionValue(k,id) end
+		if result==nil and base then return flag(ns.internals.spellUsable(base)) end
+		return result
 	elseif k == "count" then return safe((C_Item and C_Item.GetItemCount or GetItemCount)(id))
 	elseif k == "equipped" then return flag((C_Item and C_Item.IsEquippedItem or IsEquippedItem)(id))
 	elseif k == "set" then
@@ -530,10 +631,10 @@ local function read(r)
 	elseif k == "cast" or k == "interrupt" then
 		if not UnitExists(u) then return end
 		local name,_,_,start,finish,_,_,blocked,spell = UnitCastingInfo(u)
-		if secret(name) then return end
-		if not name and UnitChannelInfo then name,_,_,start,finish,_,blocked,spell = UnitChannelInfo(u) end
-		if secret(name) then return end
-		if not name then return 0 end
+		if not secret(name) and not name and UnitChannelInfo then name,_,_,start,finish,_,blocked,spell = UnitChannelInfo(u) end
+		if secret(name) then
+			if not safe(spell) and (not safe(start) or not safe(finish) or finish<=now()*1000) then return end
+		elseif not name then return 0 end
 		if id > 0 and (secret(spell) or not spell) then return end
 		if id > 0 and spell ~= id then return 0 end
 		if k == "interrupt" and (secret(blocked) or blocked == nil) then return end
@@ -656,7 +757,7 @@ function S.Evaluate(a,mock,shared)
 		local ok,v,max,left,stacks,id,native
 		if mock then
 			ok,v,max,left,stacks,id = true,mock[i],a.maximum,mock[i],mock[i],r.id
-		else ok,v,max,left,stacks,id,native = pcall(read,r) end
+		else ok,v,max,left,stacks,id,native = pcall(read,r,a) end
 		if not ok or secret(v) or type(v) ~= "number" then v = nil end
 		local steps=i==1 and progressive(a,r)
 		local match = compare(v,r.op,steps and math.max(1,math.ceil(r.value/steps)) or r.value)
@@ -1119,7 +1220,17 @@ function S.StackIconPlan(a,maximum)
 			local effect=a.effects[idx]
 			local size=a.size*a.scale/100*(effect and effect.scale/100 or 1)
 			plan.side=math.max(plan.side,math.ceil(size))
-			plan[n]={values=values,idx=idx}
+			local step={values=values,idx=idx}
+			plan[n]=step
+			-- Secondary data may remain readable even when the stacks are not.
+			-- Later matching effects take precedence, as in Evaluate.
+			for i,e in ipairs(a.effects) do
+				if i>(idx or 0) and a.rules[e.trigger].join=="data" then
+					step.options=step.options or {}
+					step.options[i]=true
+					plan.side=math.max(plan.side,math.ceil(a.size*a.scale*e.scale/10000))
+				end
+			end
 		end
 	end
 	return plan
@@ -1619,6 +1730,8 @@ end
 
 local function loaded(a)
 	if not a.enabled then return "off" end
+	local source=S.RuleSource(a,a.rules[1])
+	if source and source.def.needBuffTotem and not (ns.Totems and ns.Totems.BuffTotemStanding and ns.Totems.BuffTotemStanding()) then return "totem" end
 	if a.class ~= owner() or not a.native and a.spec ~= "" and a.spec ~= ns.currentSpec() then return "spec" end
 	if a.zone ~= "" and a.zone ~= GetRealZoneText() and a.zone ~= GetZoneText() then return "zone" end
 	if a.talent > 0 and known(a.talent) ~= 1 then return "talent" end
@@ -1657,6 +1770,101 @@ local function higherPriority(i,j)
 	local a,b = data()[i],data()[j]
 	return a.priority > b.priority or a.priority == b.priority and i < j
 end
+-- Hidden health, mana and cooldowns can drive a visual threshold through
+-- client curves. Never interpret the returned alpha or fire notifications.
+local function thresholdAlpha(a,r,st,j)
+	if not (C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType) then return end
+	local k=r.kind
+	local ready=k=="ready" and r.op==">=" and r.value==1
+	if not ready and k~="health" and k~="mana" then return end
+	if not ready and (not UnitExists(r.unit) or r.value>100 or r.op=="=" or r.op=="!=") then return end
+	st.curves=st.curves or {}
+	local curve=st.curves[j]
+	if not curve then
+		curve=C_CurveUtil.CreateCurve()
+		curve:SetType(Enum.LuaCurveType.Step)
+		local down=ready or r.op=="<" or r.op=="<="
+		local edge=ready and .001 or r.value/100
+		if not ready and (r.op==">" or r.op=="<=") then edge=edge+.000001 end
+		if edge>0 then curve:AddPoint(0,down and 1 or 0) end
+		curve:AddPoint(edge,down and 0 or 1)
+		st.curves[j]=curve
+	end
+	if k=="health" and UnitHealthPercent then return UnitHealthPercent(r.unit,false,curve) end
+	if k=="mana" and UnitPowerPercent then return UnitPowerPercent(r.unit,0,true,curve) end
+	if ready and C_Spell and C_Spell.GetSpellCooldownDuration then
+		local source=S.RuleSource(a,r)
+		local id=source and ns.readySpellOf(source) or r.id
+		if ns.learnedSpellID(id)~=true then return end
+		local cd=C_Spell.GetSpellCooldown(id)
+		if secret(cd) or not cd or secret(cd.isEnabled) or cd.isEnabled==false or cd.isEnabled==0 then return end
+		local duration=C_Spell.GetSpellCooldownDuration(id)
+		if duration then return duration:EvaluateRemainingDuration(curve,0) end
+	end
+end
+
+local opposite={["<"]=">=",[">="]="<",[">"]="<=",["<="]=">"}
+local function visualReaction(a,st)
+	for index=#a.effects,(st.effect or 0)+1,-1 do
+		local e=a.effects[index]
+		local r=a.rules[e.trigger]
+		if r.join=="data" and st.values[e.trigger].v==nil and opposite[e.op] and (r.kind=="health" or r.kind=="mana") then
+			local test={unit=r.unit,kind=r.kind,op=e.op,value=e.value}
+			local match=thresholdAlpha(a,test,st,"match"..index)
+			test.op=opposite[e.op]
+			local other=thresholdAlpha(a,test,st,"other"..index)
+			if (secret(match) or match~=nil) and (secret(other) or other~=nil) then
+				return {index=index,match=match,other=other}
+			end
+		end
+	end
+end
+
+local guarded={}
+local function visualFallback(i,a,st)
+	if st.reason or st.pass~=nil or a.layout~="fixed" or a.group~="" then return false end
+	local native=st.backup and st.values[1].match==nil
+	if native then
+		local unit=a.rules[1].unit
+		if unit=="target" then
+			if not UnitExists(unit) or UnitIsDeadOrGhost and safe(UnitIsDeadOrGhost(unit)) then return false end
+			if S.RuleSource(a,a.rules[1]) and UnitCanAttack and safe(UnitCanAttack("player",unit))==false then return false end
+		end
+	end
+	local alpha,second
+	local count=0
+	for j,r in ipairs(a.rules) do
+		if r.join=="or" then return false end
+		if r.join~="data" and not (native and j==1) and not st.values[j].match then
+			if st.values[j].match==false or count>=2 then return false end
+			local value=thresholdAlpha(a,r,st,j)
+			if not secret(value) and value==nil then return false end
+			count=count+1
+			if count==1 then alpha=value else second=value end
+		end
+	end
+	if native then
+		if count>1 or st.backup.def.kind=="stacks" and count>0 then return false end
+		return true,alpha
+	end
+	if count==0 then return false end
+	local mask=guarded[i]
+	if not mask then
+		mask=CreateFrame("Frame",nil,UIParent)
+		mask:SetAllPoints(UIParent)
+		mask:SetFrameStrata("MEDIUM")
+		mask.inner=CreateFrame("Frame",nil,mask)
+		mask.inner:SetAllPoints(mask)
+		mask.frame=make(mask.inner)
+		guarded[i]=mask
+	end
+	mask:SetAlpha(alpha)
+	if count==2 then mask.inner:SetAlpha(second) else mask.inner:SetAlpha(1) end
+	paint(mask.frame,a,st.values,st.effect,a.x,a.y)
+	mask:Show()
+	return false,nil,true
+end
+
 local function drawAlert(i,a,st,dx,dy)
 	local f = frames[i] or make()
 	frames[i] = f
@@ -1726,18 +1934,28 @@ function S.Tick()
 			st.reason = ok and reason or nil
 			if not ok then st.reason = "?" end
 			st.previously,st.shown,st.suppressed = st.shown,false,false
+			local branch
 			if st.reason then
 				st.pass,st.values,st.effect,st.block=false,nil,nil,nil
 			else
 				st.pass,st.values,st.effect,st.block = S.Evaluate(a,nil,true)
-				if st.pass then
+				if st.pass~=false and st.backup and st.backup.current and st.backup.current.variants then
+					local ok,result=pcall(visualReaction,a,st)
+					if ok then branch=result end
+				end
+				if st.pass and not branch then
 					local k = a.group ~= "" and a.group or i
 					local group=groups[k]
 					if not group then group={};groups[k]=group end
 					group[#group+1]=i
 				end
 			end
-			if st.backup then ns.Proc.backupVisible(st.backup,not st.reason and st.pass==nil) end
+			local ok,use,alpha,masked=pcall(visualFallback,i,a,st)
+			if guarded[i] and not (ok and masked) then guarded[i]:Hide() end
+			if st.backup then
+				if ok and (use or st.pass and branch) then ns.Proc.backupVisible(st.backup,true,st.effect,alpha,branch)
+				else ns.Proc.backupVisible(st.backup,false) end
+			end
 			if started then st.ms = (st.ms or 0)*.9+(debugprofilestop()-started)*.1 end
 		end
 	end
@@ -1767,6 +1985,29 @@ end
 local function onEvent(frame,event,unit,castID,id)
 	if event == "PLAYER_LOGIN" then S.Restart(); return end
 	if event == "PLAYER_REGEN_DISABLED" then S.Preview(nil); if S.window then S.window:Hide() end end
+	if event=="PLAYER_TARGET_CHANGED" then
+		for _,st in pairs(S.state) do
+			local b=st.backup
+			if b and b.current and b.def.unit=="target" then
+				ns.Proc.backupVisible(b,false)
+				for _,container in ipairs(b.current.containers) do
+					pcall(container.SetUnit,container,"target")
+					pcall(container.UpdateAllAuras,container)
+				end
+			end
+		end
+		pendingAura=true
+		return
+	end
+	if (event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED") and not locked() then
+		for i,st in pairs(S.state) do
+			if st.retry then
+				st.retry=nil
+				local ok,b=pcall(ns.Proc.backup,data()[i])
+				if ok then st.backup=b end
+			end
+		end
+	end
 	if event=="UNIT_AURA" then
 		if not secret(unit) and auraUnits[unit] then pendingAura=true end
 		return
@@ -1781,6 +2022,7 @@ local function onEvent(frame,event,unit,castID,id)
 	pendingCast=true
 end
 function S.Restart(changed,deleted)
+	for _,mask in pairs(guarded) do mask:Hide() end
 	if not driver then return end
 	-- A single edit must not release another alert's native combat frames.
 	-- Only a full reload (profile, undo, login) discards all runtime state.
@@ -1827,8 +2069,8 @@ function S.Restart(changed,deleted)
 						if retained[i] then
 							S.state[i]=retained[i]
 						else
-							local ok,backup=pcall(ns.Proc.backup,a)
-							S.state[i]={backup=ok and backup or nil}
+							local ok,backup,retry=pcall(ns.Proc.backup,a)
+							S.state[i]={backup=ok and backup or nil,retry=retry or locked()}
 						end
 						active=true
 					end
@@ -1864,18 +2106,21 @@ function S.Restart(changed,deleted)
 			local ok,err = pcall(S.Tick)
 			if not ok then
 				driver:Hide()
+				for _,mask in pairs(guarded) do mask:Hide() end
 				for _,f in pairs(frames) do f:Hide() end
 				ns.msg(L("Advanced","Erweitert").." · "..tostring(err))
 			end
 		end
 	end or nil)
+	if auraUnits.target then driver:RegisterEvent("PLAYER_TARGET_CHANGED") else driver:UnregisterEvent("PLAYER_TARGET_CHANGED") end
 	if next(auraUnits) then driver:RegisterEvent("UNIT_AURA") else driver:UnregisterEvent("UNIT_AURA") end
 	for name,kind in pairs(eventMap) do
-		if watch[kind] or name == "PLAYER_REGEN_DISABLED" then driver:RegisterEvent(name) else driver:UnregisterEvent(name) end
+		if watch[kind] or name == "PLAYER_REGEN_DISABLED" or name=="PLAYER_REGEN_ENABLED" then driver:RegisterEvent(name) else driver:UnregisterEvent(name) end
 	end
 end
 driver = CreateFrame("Frame")
 driver:RegisterEvent("PLAYER_LOGIN")
+driver:RegisterEvent("PLAYER_ENTERING_WORLD")
 driver:RegisterEvent("PLAYER_REGEN_DISABLED")
 driver:SetScript("OnEvent",onEvent)
 S.driver = driver
@@ -2019,8 +2264,7 @@ function S.Templates(class)
 		choice.effects = {chain,heal}
 		add(colorful)
 		local nova = add(S.New(L("Fire Nova","Feuernova"),1535))
-		nova.rules = { S.Trigger("ready",1535), S.Trigger("totem",1), S.Trigger("enemies",10), S.Trigger("mana"), S.Trigger("combat") }
-		nova.rules[3].value,nova.rules[4].op,nova.rules[4].value = 3,">",25
+		nova.rules = { S.Trigger("ready",1535), S.Trigger("totem",1), S.Trigger("combat") }
 		nova.animation,nova.color,nova.text = "pulse","orange","{name}"
 	end
 	local hp = add(S.New(L("Low health","Wenig Leben")))

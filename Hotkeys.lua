@@ -182,9 +182,33 @@ local function scan()
 	end
 end
 
+-- Only direct spell and item buttons can corroborate availability. A macro can
+-- change its spell depending on modifiers, target or combat state.
+local direct
+function H.DirectSlot(kindWanted,id)
+	if not GetActionInfo then return end
+	if not direct then
+		direct={spell={},item={}}
+		for _,bar in ipairs(BARS) do
+			local first=bar.main and mainOffset() or bar[2]
+			for i=1,12 do
+				local ok,kind,spell=pcall(GetActionInfo,first+i)
+				if ok and not isSecret(kind) and direct[kind] and not isSecret(spell) and type(spell)=="number" then
+					direct[kind][spell]=first+i
+				end
+			end
+		end
+	end
+	local slot=direct[kindWanted][id]
+	if slot then
+		local ok,kind,spell=pcall(GetActionInfo,slot)
+		if ok and not isSecret(kind) and kind==kindWanted and not isSecret(spell) and spell==id then return slot end
+	end
+end
+
 -- Beim nächsten Nachfragen neu suchen und die Anzeigen auffrischen.
 function H.Invalidate()
-	cache = nil
+	cache,direct = nil,nil
 	if ns.state then ns.state.hotkeysDirty = true end
 end
 

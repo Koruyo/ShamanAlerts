@@ -812,14 +812,13 @@ end
 local function readActive(index)
 	if GetTotemDuration then
 		local ok, object = pcall(GetTotemDuration, index)
-		if not ok then return nil end
-		return object ~= nil
+		if ok and not isSecret(object) then return object ~= nil end
 	end
 	if GetTotemInfo then
 		local ok, has, _, start, totalTime = pcall(GetTotemInfo, index)
-		if not ok or isSecret(has) then return nil end
+		if not ok or isSecret(has) or has==nil then return nil end
 		if not has then return false end
-		if isSecret(totalTime) or type(totalTime) ~= "number" then return nil end
+		if isSecret(totalTime) or type(totalTime) ~= "number" then return has==true or nil end
 		if type(start) == "number" and not isSecret(start) then return totalTime > 0 and start + totalTime > GetTime() end
 		return totalTime > 0
 	end

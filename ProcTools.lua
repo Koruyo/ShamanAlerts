@@ -250,7 +250,25 @@ function P.stack(a,s,container,filter,spots,host)
    strip(button,w,h,5,function(parent,n)
     if not plan[n] then return end
     local cell=box(parent,w,h)
-    S.PaintStackIcon(cell,icon,plan[n])
+    local step=plan[n]
+    if step.options then
+     -- Keep the client's visibility curve separate from the icon's pulse.
+     local first=box(cell,w,h)
+     S.PaintStackIcon(first,icon,step)
+     local key=step.idx or 0
+     local variant={default=key,choices={[key]=first},selected=key}
+     for index in pairs(step.options) do
+      local f=box(cell,w,h)
+      S.PaintStackIcon(f,icon,{values=step.values,idx=index})
+      f:Hide()
+      variant.choices[index]=f
+     end
+     local c=a.current
+     c.variants=c.variants or {}
+     table.insert(c.variants,variant)
+    else
+     S.PaintStackIcon(cell,icon,step)
+    end
     return cell
    end)
   end)
@@ -1234,45 +1252,83 @@ function P.open(a,page,save,parent)
 end
 
 
--- Native backup for a single Advanced player buff or stack rule. Complex logic,
--- chat and sound still require a readable trigger. Never claim an unreadable proc.
+-- Only the first condition is delegated to the client's aura display.
+-- Additional AND conditions are checked separately, never inferred from a secret.
 function P.backup(a)
- if locked() or a.native or #a.rules~=1 or a.group~="" or a.layout~="fixed" then return end
+ if locked() or a.native or a.group~="" or a.layout~="fixed" then return end
  local r=a.rules[1]
+ local base=S.RuleSource(a,r)
  local view=S.View(a)
- if r.unit~="player" or r.op~=">=" or r.id<=0 or (r.kind~="stacks" and r.kind~="buff")
-  or (view~="icon" and view~="art" and view~="original") or r.value<1 or r.value>10
-  or r.value~=math.floor(r.value) or (r.kind=="buff" and r.value~=1) then return end
+ if (r.unit~="player" and r.unit~="target") or r.id<=0 or r.join=="data"
+  or (view~="icon" and view~="art" and view~="original") then return end
+ local kind
+ if r.kind=="stacks" and r.op==">=" and r.value>=1 and r.value<=10 and r.value==math.floor(r.value) then
+  kind="stacks"
+ elseif r.kind=="buff" or r.kind=="debuff" then
+  if r.op==">=" and r.value==1 then kind="active"
+  elseif r.op=="=" and r.value==0 then kind="missing" end
+ end
+ if not kind then return end
+ for i=2,#a.rules do
+  local join=a.rules[i].join
+  if join=="or" or not base and join~="data" then return end
+ end
  local g=S.GraphicsDraft(a)
  local s=g.s
- if not a.graphics and view~="original" then
+ if view=="original" and not a.graphics and S.Original(a) then
+  s=copy(S.Original(a).s)
+  s.x,s.y=a.x,a.y
+ elseif not a.graphics then
   s.layout,s.count,s.copyOffsets,s.perStack="center",1,{},false
  end
- local ids={[r.id]=true}
- if ids[408505] or ids[53817] or ids[344179] then ids={[408505]=true,[53817]=true,[344179]=true} end
- s.spellIDs=ids
- s.threshold=r.value
- if r.kind=="buff" then s.perStack=false end
- if view=="original" and not a.graphics and S.Original(a) then
-  local base=S.Original(a).s
-  s=copy(base);s.spellIDs=ids;s.threshold=r.value;s.x,s.y=a.x,a.y
- end
- local proxy={def={key=ids[408505] and "maelstrom" or g.key,title=a.name,kind=r.kind=="buff" and "active" or "stacks",unit="player",filter=r.mine and "HELPFUL|PLAYER" or "HELPFUL",
+ local ids=base and copy(base.s.spellIDs or {}) or {}
+ ids[r.id]=true
+ local maelstrom=ids[408505] or ids[53817] or ids[344179]
+ if maelstrom and not base then ids={[408505]=true,[53817]=true,[344179]=true} end
+ s.spellIDs,s.threshold,s.invert,s.refresh=ids,math.max(1,r.value),false,0
+ if kind~="stacks" then s.perStack=false end
+ local proxy={def={key=maelstrom and "maelstrom" or g.key,title=a.name,kind=kind,
+   unit=r.unit,filter=S.AuraFilter(r,base),anyAura=base and base.def.anyAura,
    defaultIcon=g.def.defaultIcon},s=s}
- -- A single spell icon can preserve its stack reactions when aura reads
- -- are restricted. Keep custom arrangements on the regular graphics path.
- if ids[408505] and r.kind=="stacks" and r.value<=5 and view=="icon"
+ if maelstrom and kind=="stacks" and r.value<=5 and view=="icon"
   and not a.graphics and #a.effects>0 then
   proxy.stackIcon=a
   s.reachDim=false
  end
  if ns.procBuild(proxy) then return proxy end
+ return nil,true
 end
-function P.backupVisible(proxy,on)
+function P.backupVisible(proxy,on,effect,gate,branch)
  if not proxy or not proxy.current then return end
  local c=proxy.current
  local alpha=on and ns.reachAlpha(proxy) or 0
- if proxy.def.kind=="active" then
+ if on and c.variants then
+  for _,v in ipairs(c.variants) do
+   local idx=v.choices[effect] and effect or v.default
+   local split=branch and v.choices[branch.index] and branch.index>idx
+   if idx~=v.selected or split or v.split then
+    local ok=true
+    for key,frame in pairs(v.choices) do
+     local opacity=1
+     if split and key==idx then opacity=branch.other
+     elseif split and key==branch.index then opacity=branch.match end
+     if not pcall(frame.SetAlpha,frame,opacity) or
+        not pcall(frame.SetShown,frame,key==idx or (split and key==branch.index) or false) then ok=false end
+    end
+    v.selected,v.split=ok and idx or nil,split
+    if not ok then alpha=0 end
+   end
+  end
+ end
+ if proxy.def.kind~="stacks" then
+  local gated=secret(gate) or gate~=nil
+  if gated or c.wasGated then
+   if not gated then gate=1 end
+   for _,v in ipairs(c.visuals) do
+    if not pcall(v.SetAlpha,v,gate) then alpha=0 end
+   end
+   c.wasGated=gated
+  end
   if c.backupAlpha~=alpha then
    local shown=alpha>0
    local applied=true

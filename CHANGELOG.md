@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.88.5
+- Advanced templates can now use native displays for player and target auras, missing buffs, dispels and stacks when combat hides aura data.
+- Improved spell rank, cooldown, range, usability, item and totem checks. Visual health, mana and cooldown thresholds can work when the game hides raw values. Sound and chat still require readable values.
+- Maelstrom spell selection now supports hidden stack counts. New Fire Nova templates work against single targets. Existing alerts and profiles keep their settings.
+
 ## 2.88.4
 - The Maelstrom · colors template now uses the game's native stack display when combat hides stack counts. Sound and chat reactions still require readable counts.
 - New copies show a single gold icon at three stacks, orange at four and green at five. Existing alerts keep their settings. To start at three, set the stack trigger to At least 3.
